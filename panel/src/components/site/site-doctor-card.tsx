@@ -256,7 +256,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
                     cx="40"
                     cy="40"
                     r={radius}
-                    className={cn("transition-all duration-700 ease-out", scoreInfo.stroke)}
+                    className={cn("transition-colors duration-700 ease-out", scoreInfo.stroke)}
                     strokeWidth="7"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
@@ -265,10 +265,10 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className={cn("text-xl font-bold tracking-tight", scoreInfo.text)}>
+                  <span className={cn("text-xl font-medium tracking-tight", scoreInfo.text)}>
                     {score}
                   </span>
-                  <span className="text-[10px] uppercase font-semibold text-muted-foreground">Score</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">Score</span>
                 </div>
               </div>
 
@@ -295,7 +295,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
             {/* Issues List */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-semibold text-muted-foreground">
                   Diagnosed Checks
                 </span>
                 <span className="text-xs text-muted-foreground">

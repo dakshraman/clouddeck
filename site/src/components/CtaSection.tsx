@@ -37,7 +37,7 @@ export function CtaSection() {
               <span>100% Free &amp; Open Source</span>
             </span>
 
-            <h2 className="mt-5 text-2xl font-semibold tracking-tight sm:text-4xl text-[#F4F8FA]">
+            <h2 className="mt-5 text-2xl font-semibold  sm:text-4xl text-[#F4F8FA]">
               Ready to take control of your websites?
             </h2>
 
@@ -52,14 +52,14 @@ export function CtaSection() {
                 className="flex w-full max-w-lg items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#080C10] px-4 py-2.5 text-xs sm:text-sm shadow-inner transition-colors"
               >
                 <div className="flex items-center gap-2 overflow-hidden font-mono">
-                  <span className="text-[#74B8CC] select-none font-bold">$</span>
+                  <span className="text-[#74B8CC] select-none font-medium">$</span>
                   <span className="truncate text-[#F4F8FA]">{installCommand}</span>
                 </div>
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   type="button"
                   onClick={handleCopy}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-all ${
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1 text-xs font-medium transition-colors ${
                     copied
                       ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
                       : "border-white/10 bg-white/5 text-[#8FA6B5] hover:bg-white/10 hover:text-[#F4F8FA]"
@@ -101,7 +101,7 @@ export function CtaSection() {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 href="#install"
-                className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-all shadow-md"
+                className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-2.5 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-colors shadow-md"
               >
                 <span>Read Full Install Guide</span>
                 <ArrowRight className="h-4 w-4" />
@@ -113,7 +113,7 @@ export function CtaSection() {
                 href="https://github.com/dakshraman/clouddeck"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-xs sm:text-sm font-medium text-[#F4F8FA] hover:bg-white/10 hover:border-white/20 transition-all"
+                className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-xs sm:text-sm font-medium text-[#F4F8FA] hover:bg-white/10 hover:border-white/20 transition-colors"
               >
                 <Github className="h-4 w-4 text-[#8FA6B5]" />
                 <span>Star on GitHub</span>

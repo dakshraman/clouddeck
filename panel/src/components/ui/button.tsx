@@ -5,19 +5,19 @@ import { Spinner } from "@/components/ui/spinner";
 
 export const buttonVariants = cva(
   [
-    "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-full font-medium",
+    "inline-flex cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium",
     "transition-[background-color,border-color,color,box-shadow,transform] duration-150",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-    "disabled:pointer-events-none disabled:opacity-50 active:translate-y-px",
+    "disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]",
   ].join(" "),
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground shadow-sm hover:bg-primary/85",
+        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
         secondary: "border border-border bg-secondary text-secondary-foreground hover:bg-accent",
         outline: "border border-border bg-transparent text-foreground hover:bg-accent",
         ghost: "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        danger: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/85",
+        danger: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
       size: {
         sm: "h-8 px-3 text-xs",

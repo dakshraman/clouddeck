@@ -288,7 +288,7 @@ export function CpanelImporterCard() {
         {/* Migration History */}
         {history.length > 0 && (
           <div className="space-y-3 pt-2 border-t border-border/60">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               Recent Account Migrations
             </span>
             <div className="space-y-2">

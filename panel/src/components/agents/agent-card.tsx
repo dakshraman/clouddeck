@@ -205,7 +205,7 @@ export function AgentCard({
             ) : null}
 
             <div>
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
                 Capabilities
               </p>
               <div className="flex flex-wrap gap-1.5">

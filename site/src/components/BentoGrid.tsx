@@ -38,7 +38,7 @@ export function BentoGrid() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Built for Everyone</span>
           </div>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#F4F8FA] sm:text-4xl">
+          <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
             Powerful features. Zero unnecessary complexity.
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">
@@ -52,7 +52,7 @@ export function BentoGrid() {
             <button
               type="button"
               onClick={() => setActiveCategory("features")}
-              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-all ${
+              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                 activeCategory === "features"
                   ? "bg-[#18232F] text-[#F4F8FA] shadow-sm border border-white/10 font-semibold text-[#74B8CC]"
                   : "text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -63,7 +63,7 @@ export function BentoGrid() {
             <button
               type="button"
               onClick={() => setActiveCategory("hosting")}
-              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-all ${
+              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                 activeCategory === "hosting"
                   ? "bg-[#18232F] text-[#F4F8FA] shadow-sm border border-white/10 font-semibold text-[#74B8CC]"
                   : "text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -74,7 +74,7 @@ export function BentoGrid() {
             <button
               type="button"
               onClick={() => setActiveCategory("security")}
-              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-all ${
+              className={`rounded-lg px-4 py-2 text-xs sm:text-sm font-medium transition-colors ${
                 activeCategory === "security"
                   ? "bg-[#18232F] text-[#F4F8FA] shadow-sm border border-white/10 font-semibold text-[#74B8CC]"
                   : "text-[#8FA6B5] hover:text-[#F4F8FA]"

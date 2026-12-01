@@ -471,7 +471,7 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                  <tr className="text-xs text-muted-foreground">
                     <th className="px-5 py-3 text-left font-medium">User</th>
                     <th className="px-5 py-3 text-right font-medium">Actions</th>
                   </tr>

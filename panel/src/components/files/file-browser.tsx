@@ -643,7 +643,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
       <div className={treeOpen ? "flex flex-col gap-4 lg:flex-row" : undefined}>
         {treeOpen ? (
           <Card className="h-fit w-full shrink-0 p-2 lg:w-60">
-            <p className="px-1.5 pb-1 pt-0.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <p className="px-1.5 pb-1 pt-0.5 text-xs font-medium text-muted-foreground">
               Folders
             </p>
             <FolderTree
@@ -1077,7 +1077,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr className="text-xs text-muted-foreground">
                       <th className="w-10 px-3 py-3">
                         <input
                           type="checkbox"

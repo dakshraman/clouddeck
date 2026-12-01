@@ -105,7 +105,7 @@ export function StatsCard({ domain }: { domain: string }) {
             </dl>
 
             <div>
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 Per day
               </h3>
               {stats.perDay.length === 0 ? (
@@ -133,7 +133,7 @@ export function StatsCard({ domain }: { domain: string }) {
             </div>
 
             <div>
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 Top paths
               </h3>
               {stats.topPaths.length === 0 ? (

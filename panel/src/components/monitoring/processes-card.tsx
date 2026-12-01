@@ -112,7 +112,7 @@ export function ProcessesCard({
         <div className="overflow-x-auto border-t border-border">
           <table aria-label="Top processes" className="w-full min-w-[840px] text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
                 <th scope="col" className="w-20 px-5 py-3 font-medium">
                   PID
                 </th>

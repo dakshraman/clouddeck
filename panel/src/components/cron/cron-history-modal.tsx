@@ -92,7 +92,7 @@ export function CronHistoryModal({ jobId, jobTitle, open, onClose }: CronHistory
           ) : (
             <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-xs">
-                <thead className="bg-muted/40 uppercase tracking-wide text-muted-foreground font-medium border-b border-border">
+                <thead className="bg-muted/40 text-muted-foreground font-medium border-b border-border">
                   <tr>
                     <th className="px-3.5 py-2.5">Time</th>
                     <th className="px-3.5 py-2.5">Command</th>

@@ -320,7 +320,7 @@ export default function FtpPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Passwd file
                 </p>
                 <FileText size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -336,7 +336,7 @@ export default function FtpPage() {
 
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Run as</p>
+                <p className="text-xs font-medium text-muted-foreground">Run as</p>
                 <User size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
               <p
@@ -573,7 +573,7 @@ export default function FtpPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                        <tr className="text-xs text-muted-foreground">
                           <th className="px-5 py-3 text-left font-medium">Login</th>
                           <th className="px-5 py-3 text-left font-medium">Site</th>
                           <th className="px-5 py-3 text-left font-medium">Path</th>

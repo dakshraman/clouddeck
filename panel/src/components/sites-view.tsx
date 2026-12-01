@@ -287,7 +287,7 @@ export function SitesView() {
           <div className="overflow-x-auto">
             <table className="min-w-[800px] w-full text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-xs text-muted-foreground">
                   <th className="px-5 py-3 text-left font-medium">Domain</th>
                   <th className="px-5 py-3 text-left font-medium">Application / Runtime</th>
                   <th className="px-5 py-3 text-left font-medium">SSL</th>

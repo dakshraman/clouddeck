@@ -149,7 +149,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Activity size={13} className="text-indigo-400" /> Total Requests
                 </span>
-                <p className="text-2xl font-bold font-mono text-foreground">
+                <p className="text-2xl font-medium font-mono text-foreground">
                   {totalReq.toLocaleString()}
                 </p>
                 <p className="text-[11px] text-muted-foreground">HTTP traffic in last {period}</p>
@@ -159,7 +159,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <Users size={13} className="text-emerald-400" /> Unique Visitors
                 </span>
-                <p className="text-2xl font-bold font-mono text-foreground">
+                <p className="text-2xl font-medium font-mono text-foreground">
                   {(analytics?.uniqueVisitors || 0).toLocaleString()}
                 </p>
                 <p className="text-[11px] text-muted-foreground">Distinct IP / User-Agents</p>
@@ -169,7 +169,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <TrendingUp size={13} className="text-blue-400" /> Bandwidth Served
                 </span>
-                <p className="text-2xl font-bold font-mono text-foreground">
+                <p className="text-2xl font-medium font-mono text-foreground">
                   {formatBytes(analytics?.totalBandwidthBytes || 0)}
                 </p>
                 <p className="text-[11px] text-muted-foreground">Egress data transfer</p>
@@ -179,7 +179,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                   <ShieldCheck size={13} className="text-emerald-500" /> Success Rate
                 </span>
-                <p className="text-2xl font-bold font-mono text-foreground">
+                <p className="text-2xl font-medium font-mono text-foreground">
                   {successPct}%
                 </p>
                 <p className="text-[11px] text-muted-foreground">2xx & 3xx responses</p>
@@ -216,7 +216,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                         >
                           <div
                             style={{ height: `${heightPct}%` }}
-                            className="w-full rounded-t-sm bg-indigo-500/80 hover:bg-indigo-400 transition-all cursor-pointer"
+                            className="w-full rounded-t-sm bg-indigo-500/80 hover:bg-indigo-400 transition-colors cursor-pointer"
                           />
                           {/* Hover Tooltip */}
                           <div className="absolute -top-12 z-10 hidden group-hover:flex flex-col items-center rounded-md bg-black/90 px-2 py-1 text-[10px] text-white whitespace-nowrap shadow-md pointer-events-none">
@@ -237,14 +237,14 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
 
             {/* Status Codes Breakdown */}
             <div className="rounded-lg border border-border/80 bg-card/60 p-4 space-y-3">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <h4 className="text-xs font-semibold text-muted-foreground">
                 HTTP Response Status Codes
               </h4>
               <div className="grid gap-2 sm:grid-cols-4">
                 <div className="flex items-center justify-between rounded-md border border-emerald-500/20 bg-emerald-500/5 p-2.5">
                   <div className="space-y-0.5">
                     <span className="text-xs font-semibold text-emerald-400">2xx Success</span>
-                    <p className="text-lg font-bold font-mono text-foreground">{sc["2xx"].toLocaleString()}</p>
+                    <p className="text-lg font-medium font-mono text-foreground">{sc["2xx"].toLocaleString()}</p>
                   </div>
                   <Badge variant="green" className="text-[10px]">Normal</Badge>
                 </div>
@@ -252,7 +252,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <div className="flex items-center justify-between rounded-md border border-blue-500/20 bg-blue-500/5 p-2.5">
                   <div className="space-y-0.5">
                     <span className="text-xs font-semibold text-blue-400">3xx Redirect</span>
-                    <p className="text-lg font-bold font-mono text-foreground">{sc["3xx"].toLocaleString()}</p>
+                    <p className="text-lg font-medium font-mono text-foreground">{sc["3xx"].toLocaleString()}</p>
                   </div>
                   <Badge variant="indigo" className="text-[10px]">Redirect</Badge>
                 </div>
@@ -260,7 +260,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <div className="flex items-center justify-between rounded-md border border-amber-500/20 bg-amber-500/5 p-2.5">
                   <div className="space-y-0.5">
                     <span className="text-xs font-semibold text-amber-400">4xx Client Error</span>
-                    <p className="text-lg font-bold font-mono text-foreground">{sc["4xx"].toLocaleString()}</p>
+                    <p className="text-lg font-medium font-mono text-foreground">{sc["4xx"].toLocaleString()}</p>
                   </div>
                   <Badge variant="amber" className="text-[10px]">404/403</Badge>
                 </div>
@@ -268,7 +268,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 <div className="flex items-center justify-between rounded-md border border-red-500/20 bg-red-500/5 p-2.5">
                   <div className="space-y-0.5">
                     <span className="text-xs font-semibold text-red-400">5xx Server Error</span>
-                    <p className="text-lg font-bold font-mono text-foreground">{sc["5xx"].toLocaleString()}</p>
+                    <p className="text-lg font-medium font-mono text-foreground">{sc["5xx"].toLocaleString()}</p>
                   </div>
                   <Badge variant="red" className="text-[10px]">Server Fault</Badge>
                 </div>
@@ -279,7 +279,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Top URLs */}
               <div className="rounded-lg border border-border/80 bg-card p-4 space-y-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                   <FileText size={13} className="text-indigo-400" /> Top Requested Paths
                 </span>
                 {(!analytics?.topUrls || analytics.topUrls.length === 0) ? (
@@ -313,7 +313,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
               <div className="space-y-4">
                 {/* Referrers */}
                 <div className="rounded-lg border border-border/80 bg-card p-4 space-y-3">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Compass size={13} className="text-blue-400" /> Top Inbound Referrers
                   </span>
                   {(!analytics?.referrers || analytics.referrers.length === 0) ? (
@@ -339,7 +339,7 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
                 {/* Bot & Crawler Breakdown */}
                 {analytics?.bots && analytics.bots.length > 0 && (
                   <div className="rounded-lg border border-border/80 bg-card p-4 space-y-3">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                       <Bot size={13} className="text-purple-400" /> Bots & AI Crawlers
                     </span>
                     <div className="grid grid-cols-2 gap-2 text-xs">

@@ -40,7 +40,7 @@ export function LocalDevSuite() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Local Workstation Development</span>
           </div>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#F4F8FA] sm:text-4xl">
+          <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
             The easiest way to develop on your computer
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">

@@ -202,7 +202,7 @@ export function TourGallery() {
             <Sparkles className="h-3.5 w-3.5" />
             <span>Interactive Feature Tour</span>
           </div>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#F4F8FA] sm:text-4xl">
+          <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
             Everything made simple, fast, and visual
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">
@@ -224,7 +224,7 @@ export function TourGallery() {
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setActiveTab(sub.id)}
-                className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-all ${
+                className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                   isActive
                     ? "border-[#74B8CC]/60 bg-[#121A22] shadow-lg shadow-[#74B8CC]/10 ring-1 ring-[#74B8CC]/30"
                     : "border-white/10 bg-[#0D131A] hover:border-white/20 hover:bg-[#101720]"
@@ -240,12 +240,12 @@ export function TourGallery() {
                   >
                     <SubIcon className="h-4 w-4" />
                   </div>
-                  <span className="text-[10px] uppercase font-semibold tracking-wider text-[#546C7B]">
+                  <span className="text-[10px]  font-semibold  text-[#546C7B]">
                     {sub.tag}
                   </span>
                 </div>
                 <span
-                  className={`mt-3 text-xs font-medium tracking-tight transition-colors ${
+                  className={`mt-3 text-xs font-medium  transition-colors ${
                     isActive ? "text-[#F4F8FA] font-semibold" : "text-[#8FA6B5] group-hover:text-[#F4F8FA]"
                   }`}
                 >
@@ -275,7 +275,7 @@ export function TourGallery() {
                     <span>{current.label}</span>
                   </div>
 
-                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-[#F4F8FA]">
+                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold  text-[#F4F8FA]">
                     {current.title}
                   </h3>
 
@@ -310,7 +310,7 @@ export function TourGallery() {
                     <div className="flex items-center justify-between pb-3 border-b border-white/10">
                       <span className="text-xs font-semibold text-[#F4F8FA]">Live Website Preview</span>
                       <span className="text-[11px] text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-full flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] animate-ping" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] " />
                         Online &amp; Fast
                       </span>
                     </div>
@@ -512,7 +512,7 @@ export function TourGallery() {
                         whileTap={{ scale: 0.95 }}
                         type="button"
                         onClick={handleRollback}
-                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           rollbackSuccess
                             ? "border-[#10B981] bg-[#10B981]/15 text-[#10B981]"
                             : "border-white/10 bg-white/5 text-[#F4F8FA] hover:bg-white/10"

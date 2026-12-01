@@ -60,7 +60,7 @@ function SiteCronSection({ entry, busy, pendingDelete, rowErrors, onDelete }: Si
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/20 text-xs uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b border-border bg-muted/20 text-xs text-muted-foreground">
                 <th className="px-5 py-3 text-left font-medium">Schedule</th>
                 <th className="px-5 py-3 text-left font-medium">Command</th>
                 <th className="px-5 py-3 text-left font-medium">Run as</th>

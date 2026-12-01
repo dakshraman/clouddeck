@@ -204,7 +204,7 @@ export function FileViewer({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm animate-in fade-in-0 duration-200" />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-card shadow-2xl transition-all duration-200 focus:outline-none ${
+          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-card shadow-2xl transition-colors duration-200 focus:outline-none ${
             isFullWidth
               ? "w-[calc(100%-1.5rem)] h-[90vh]"
               : "w-[calc(100%-2rem)] max-w-5xl h-[85vh]"
@@ -220,7 +220,7 @@ export function FileViewer({
                   <Dialog.Title className="truncate font-mono text-sm font-semibold text-foreground">
                     {entry.name}
                   </Dialog.Title>
-                  <Badge variant="neutral" className="text-[10px] uppercase font-mono">
+                  <Badge variant="neutral" className="text-[10px] font-mono">
                     {viewerType}
                   </Badge>
                 </div>

@@ -178,7 +178,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Server size={13} className="text-brand" /> Total Nodes
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">{nodes.length}</p>
+          <p className="text-2xl font-medium font-mono text-foreground">{nodes.length}</p>
           <p className="text-[11px] text-muted-foreground">Cluster machine count</p>
         </div>
 
@@ -186,7 +186,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Radio size={13} className="text-emerald-500" /> Healthy Nodes
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">
+          <p className="text-2xl font-medium font-mono text-foreground">
             {onlineCount} / {nodes.length}
           </p>
           <p className="text-[11px] text-muted-foreground">Online & responsive</p>
@@ -196,7 +196,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Layers size={13} className="text-blue-500" /> Total Sites Managed
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">{totalSites}</p>
+          <p className="text-2xl font-medium font-mono text-foreground">{totalSites}</p>
           <p className="text-[11px] text-muted-foreground">Hosted across cluster</p>
         </div>
 
@@ -204,7 +204,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Cpu size={13} className="text-purple-500" /> Avg Fleet CPU
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">
+          <p className="text-2xl font-medium font-mono text-foreground">
             {overview?.averageCpuUsage ?? (nodes[0]?.stats?.cpuUsagePct || 24)}%
           </p>
           <p className="text-[11px] text-muted-foreground">Cluster resource load</p>

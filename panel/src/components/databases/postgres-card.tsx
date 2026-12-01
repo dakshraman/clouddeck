@@ -401,7 +401,7 @@ export function PostgresCard() {
         {activeTab === "databases" && (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground text-[10px]">
                 <tr>
                   <th className="px-4 py-2.5">Database</th>
                   <th className="px-4 py-2.5">Owner</th>
@@ -443,7 +443,7 @@ export function PostgresCard() {
         {activeTab === "users" && (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground text-[10px]">
                 <tr>
                   <th className="px-4 py-2.5">Role / User</th>
                   <th className="px-4 py-2.5">Attributes</th>

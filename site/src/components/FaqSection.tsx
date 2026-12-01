@@ -48,7 +48,7 @@ export function FaqSection() {
           <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-mono font-medium text-[#74B8CC]">
             <span>Frequently Asked Questions</span>
           </div>
-          <h2 id="faq-heading" className="mt-4 text-2xl font-semibold tracking-tight text-[#F4F8FA] sm:text-4xl">
+          <h2 id="faq-heading" className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
             Questions and technical details
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">

@@ -243,7 +243,7 @@ export function InstallAppCard({
       <Card>
         <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
           <div>
-            <CardTitle className="text-base font-bold text-foreground">Available Application Stacks</CardTitle>
+            <CardTitle className="text-base font-medium text-foreground">Available Application Stacks</CardTitle>
             <CardDescription className="text-xs">
               Interactive 1-click installer for industry-standard CMS and web application frameworks.
             </CardDescription>
@@ -275,11 +275,11 @@ export function InstallAppCard({
             {INDUSTRIAL_APPS.map((tmpl) => (
               <div
                 key={tmpl.id}
-                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-brand/50 hover:bg-muted/10 shadow-xs"
+                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:border-brand/50 hover:bg-muted/10 shadow-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-foreground">{tmpl.name}</span>
+                    <span className="text-sm font-medium text-foreground">{tmpl.name}</span>
                     <div className="flex items-center gap-1.5">
                       {tmpl.requiresDatabase ? (
                         <Badge variant="indigo" className="text-[10px] gap-1 py-0.5">
@@ -322,7 +322,7 @@ export function InstallAppCard({
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl my-8">
             <div className="flex items-start justify-between gap-3 border-b border-border/50 pb-3">
               <div>
-                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <h3 className="text-base font-medium text-foreground flex items-center gap-2">
                   <Server size={18} className="text-brand" />
                   Install {selectedTemplate.name}
                 </h3>

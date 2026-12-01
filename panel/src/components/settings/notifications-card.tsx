@@ -407,7 +407,7 @@ export function NotificationsCard() {
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <Cpu size={14} className="text-brand" /> CPU Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-brand">
+                  <span className="font-mono text-xs font-medium text-brand">
                     {config.thresholds.cpuPercent}%
                   </span>
                 </div>
@@ -439,7 +439,7 @@ export function NotificationsCard() {
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <ShieldAlert size={14} className="text-amber-500" /> RAM Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-amber-500">
+                  <span className="font-mono text-xs font-medium text-amber-500">
                     {config.thresholds.ramPercent}%
                   </span>
                 </div>
@@ -471,7 +471,7 @@ export function NotificationsCard() {
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <HardDrive size={14} className="text-red-500" /> Disk Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-red-500">
+                  <span className="font-mono text-xs font-medium text-red-500">
                     {config.thresholds.diskPercent}%
                   </span>
                 </div>

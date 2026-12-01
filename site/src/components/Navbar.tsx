@@ -20,7 +20,7 @@ export function Navbar() {
             className="h-7 w-7 rounded-lg shadow-sm shrink-0"
           />
           <div className="flex flex-col">
-            <span className="text-sm font-semibold tracking-tight text-[#F4F8FA]">
+            <span className="text-sm font-semibold  text-[#F4F8FA]">
               CloudDeck
             </span>
           </div>

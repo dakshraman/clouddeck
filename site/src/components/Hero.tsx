@@ -95,10 +95,10 @@ export function Hero() {
         >
           <a
             href="#tour"
-            className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-[#8FA6B5] hover:border-[#74B8CC]/40 hover:text-[#F4F8FA] hover:bg-white/10 transition-all shadow-sm"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-medium text-[#8FA6B5] hover:border-[#74B8CC]/40 hover:text-[#F4F8FA] hover:bg-white/10 transition-colors shadow-sm"
           >
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
+              <span className=" absolute inline-flex h-full w-full rounded-full bg-[#10B981] opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#10B981]" />
             </span>
             <span className="font-semibold text-[#F4F8FA]">100% Free &amp; Open Source</span>
@@ -116,7 +116,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1 }}
-            className="text-3xl font-semibold tracking-tight text-[#F4F8FA] sm:text-5xl sm:leading-[1.15]"
+            className="text-3xl font-semibold  text-[#F4F8FA] sm:text-5xl sm:leading-[1.15]"
           >
             Run all your websites &amp; apps <br className="hidden sm:inline" />
             <span className="bg-gradient-to-r from-[#F4F8FA] via-[#74B8CC] to-[#FAAA93] bg-clip-text text-transparent">
@@ -170,7 +170,7 @@ export function Hero() {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             href="#install"
-            className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-3 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-all shadow-lg shadow-[#74B8CC]/15"
+            className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-3 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-colors shadow-lg shadow-[#74B8CC]/15"
           >
             <Sparkles className="h-4 w-4" />
             <span>Start Free in 2 Minutes</span>
@@ -181,7 +181,7 @@ export function Hero() {
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             href="#tour"
-            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-xs sm:text-sm font-medium text-[#F4F8FA] hover:bg-white/10 hover:border-white/20 transition-all"
+            className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-xs sm:text-sm font-medium text-[#F4F8FA] hover:bg-white/10 hover:border-white/20 transition-colors"
           >
             <MousePointerClick className="h-3.5 w-3.5 text-[#74B8CC]" />
             <span>Explore Live Demo Tour</span>
@@ -200,7 +200,7 @@ export function Hero() {
             className="flex w-full max-w-xl items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0D131A] px-4 py-2.5 shadow-subtle sm:px-5 transition-colors"
           >
             <div className="flex items-center gap-2.5 overflow-hidden font-mono text-xs sm:text-sm">
-              <span className="text-[#74B8CC] select-none font-bold">$</span>
+              <span className="text-[#74B8CC] select-none font-medium">$</span>
               <span className="truncate text-[#F4F8FA]">{installCommand}</span>
             </div>
 
@@ -208,7 +208,7 @@ export function Hero() {
               whileTap={{ scale: 0.95 }}
               type="button"
               onClick={handleCopy}
-              className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                 copied
                   ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
                   : "border-white/10 bg-white/5 text-[#8FA6B5] hover:bg-white/10 hover:text-[#F4F8FA]"
@@ -302,7 +302,7 @@ export function Hero() {
                   {liveReqCount.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-mono text-[#74B8CC] flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#74B8CC] animate-ping" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#74B8CC] " />
                   Streaming
                 </span>
               </div>
@@ -330,7 +330,7 @@ export function Hero() {
             <button
               type="button"
               onClick={() => setActiveTab("overview")}
-              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-all ${
+              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors ${
                 activeTab === "overview"
                   ? "border-[#74B8CC] text-[#F4F8FA] bg-white/[0.03]"
                   : "border-transparent text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -342,7 +342,7 @@ export function Hero() {
             <button
               type="button"
               onClick={() => setActiveTab("sites")}
-              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-all ${
+              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors ${
                 activeTab === "sites"
                   ? "border-[#74B8CC] text-[#F4F8FA] bg-white/[0.03]"
                   : "border-transparent text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -354,7 +354,7 @@ export function Hero() {
             <button
               type="button"
               onClick={() => setActiveTab("services")}
-              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-all ${
+              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors ${
                 activeTab === "services"
                   ? "border-[#74B8CC] text-[#F4F8FA] bg-white/[0.03]"
                   : "border-transparent text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -366,7 +366,7 @@ export function Hero() {
             <button
               type="button"
               onClick={() => setActiveTab("terminal")}
-              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-all ${
+              className={`flex items-center gap-2 border-b-2 px-3 py-2.5 text-xs font-medium transition-colors ${
                 activeTab === "terminal"
                   ? "border-[#74B8CC] text-[#F4F8FA] bg-white/[0.03]"
                   : "border-transparent text-[#8FA6B5] hover:text-[#F4F8FA]"
@@ -468,9 +468,9 @@ export function Hero() {
                     <div className="col-span-2 text-right">Status</div>
                   </div>
 
-                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-all">
+                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-colors">
                     <div className="col-span-5 sm:col-span-4 flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-[#10B981] animate-pulse" />
+                      <span className="h-2 w-2 rounded-full bg-[#10B981] " />
                       <span className="text-[#F4F8FA] font-medium truncate">my-company.com</span>
                     </div>
                     <div className="col-span-3 sm:col-span-3 text-[#74B8CC]">WordPress / PHP 8.4</div>
@@ -480,9 +480,9 @@ export function Hero() {
                     <div className="col-span-2 text-right text-[#10B981] font-medium">Active</div>
                   </motion.div>
 
-                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-all">
+                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-colors">
                     <div className="col-span-5 sm:col-span-4 flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-[#10B981] animate-pulse" />
+                      <span className="h-2 w-2 rounded-full bg-[#10B981] " />
                       <span className="text-[#F4F8FA] font-medium truncate">store.brand.io</span>
                     </div>
                     <div className="col-span-3 sm:col-span-3 text-[#FAAA93]">Next.js / Node 22</div>
@@ -492,9 +492,9 @@ export function Hero() {
                     <div className="col-span-2 text-right text-[#10B981] font-medium">Active</div>
                   </motion.div>
 
-                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-all">
+                  <motion.div whileHover={{ scale: 1.005 }} className="grid grid-cols-12 gap-2 py-2 px-2 rounded-lg bg-white/[0.01] hover:bg-white/[0.03] items-center border border-white/5 transition-colors">
                     <div className="col-span-5 sm:col-span-4 flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-[#10B981] animate-pulse" />
+                      <span className="h-2 w-2 rounded-full bg-[#10B981] " />
                       <span className="text-[#F4F8FA] font-medium truncate">docs.clientportal.net</span>
                     </div>
                     <div className="col-span-3 sm:col-span-3 text-[#74B8CC]">Static Landing Page</div>

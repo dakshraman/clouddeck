@@ -166,7 +166,7 @@ export function SecurityCard({ domain }: { domain: string }) {
           <div className="overflow-x-auto border-t border-border">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-xs text-muted-foreground">
                   <th className="py-3 pr-5 text-left font-medium">IP address</th>
                   <th className="py-3 pr-5 text-left font-medium">Note</th>
                   <th className="py-3 pr-5 text-left font-medium">Created</th>
