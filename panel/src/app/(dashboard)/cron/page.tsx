@@ -301,10 +301,10 @@ export default function CronPage() {
   return (
     <>
       <PageHeader
-        title="Cron Jobs & Scheduled Tasks"
+        title="Scheduled tasks"
         description="Automated system tasks, recurring maintenance scripts, and per-site cron fragments."
         actions={
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
@@ -340,7 +340,7 @@ export default function CronPage() {
           onClick={() => setActiveTab("system")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
             activeTab === "system"
-              ? "border-primary text-foreground font-medium"
+              ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -356,7 +356,7 @@ export default function CronPage() {
           onClick={() => setActiveTab("sites")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
             activeTab === "sites"
-              ? "border-primary text-foreground font-medium"
+              ? "border-primary text-foreground"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >

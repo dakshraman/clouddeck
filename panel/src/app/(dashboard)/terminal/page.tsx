@@ -23,7 +23,6 @@ import {
   Square,
   Terminal as TerminalIcon,
   Trash2,
-  Sparkles,
 } from "lucide-react";
 
 type LoadState = "loading" | "ready" | "error";
@@ -469,7 +468,7 @@ function TerminalContent() {
       ) : null}
 
       {state === "loading" ? (
-        <Card className="overflow-hidden border-border/60 shadow-lg">
+        <Card className="overflow-hidden border-border/60">
           <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/30 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <Skeleton className="h-6 w-32" />
@@ -495,12 +494,12 @@ function TerminalContent() {
         <div ref={shellRef} className={cn("w-full transition-colors duration-200", fullPage && "flex h-screen flex-col bg-background")}>
           <div
             className={cn(
-              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] shadow-2xl transition-colors",
-              fullPage && "h-screen rounded-none border-0 shadow-none",
+              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] transition-colors",
+              fullPage && "h-screen rounded-none border-0",
             )}
           >
             {/* macOS & Developer Terminal Title Bar */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/70 px-4 py-3 backdrop-blur-md">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 bg-zinc-950/70 px-4 py-3">
               <div className="flex items-center gap-3">
                 {/* Traffic Light Window Controls */}
                 <div className="flex items-center gap-1.5" aria-label="Terminal window controls">
@@ -509,7 +508,7 @@ function TerminalContent() {
                     onClick={() => stopSession(true)}
                     title={phase === "running" ? "End session (Ctrl+D)" : "Terminal offline"}
                     className={cn(
-                      "h-3 w-3 rounded-full transition-transform",
+                      "h-3 w-3 rounded-full transition-colors",
                       phase === "running" ? "bg-rose-500/90 hover:bg-rose-600" : "bg-zinc-700",
                     )}
                   />
@@ -517,13 +516,13 @@ function TerminalContent() {
                     type="button"
                     onClick={handleClear}
                     title="Clear screen buffer (Ctrl+L)"
-                    className="h-3 w-3 rounded-full bg-amber-500/90 transition-transform hover:bg-amber-600"
+                    className="h-3 w-3 rounded-full bg-amber-500/90 transition-colors hover:bg-amber-600"
                   />
                   <button
                     type="button"
                     onClick={() => void toggleFullPage()}
                     title="Toggle fullscreen mode"
-                    className="h-3 w-3 rounded-full bg-emerald-500/90 transition-transform hover:bg-emerald-600"
+                    className="h-3 w-3 rounded-full bg-emerald-500/90 transition-colors hover:bg-emerald-600"
                   />
                 </div>
 
@@ -562,7 +561,7 @@ function TerminalContent() {
                     />
                     <span
                       className={cn(
-                        "text-[10px] font-medium r",
+                        "text-[10px] font-medium",
                         phase === "running"
                           ? "text-emerald-400"
                           : phase === "starting"
@@ -668,7 +667,6 @@ function TerminalContent() {
             {phase === "running" ? (
               <div className="flex flex-wrap items-center gap-1.5 border-b border-zinc-900/80 bg-zinc-950/40 px-4 py-1.5">
                 <span className="flex items-center gap-1 font-mono text-[11px] text-zinc-500">
-                  <Sparkles size={11} className="text-[#faaa93]" />
                   <span>Quick:</span>
                 </span>
                 {QUICK_COMMANDS.map((qc) => (
@@ -727,8 +725,8 @@ function TerminalContent() {
                     />
 
                     {overlayVisible ? (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#080c14]/95 px-6 text-center backdrop-blur-sm">
-                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/80 text-[#74b8cc] shadow-xl">
+                      <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[#080c14]/95 px-6 text-center">
+                        <span className="flex h-14 w-14 items-center justify-center rounded-2xl border border-zinc-800 bg-zinc-900/80 text-[#74b8cc]">
                           <TerminalIcon size={26} aria-hidden="true" />
                         </span>
                         <div>
@@ -765,7 +763,7 @@ export default function TerminalPage() {
   return (
     <Suspense
       fallback={
-        <Card className="overflow-hidden border-border/60 shadow-lg">
+        <Card className="overflow-hidden border-border/60">
           <div className="p-5">
             <Skeleton className="h-[74vh] min-h-[460px] w-full rounded-lg" />
           </div>

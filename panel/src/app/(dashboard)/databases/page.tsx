@@ -145,8 +145,8 @@ export default function DatabasesPage() {
               : "text-muted-foreground hover:bg-muted/30 hover:text-foreground"
           }`}
         >
-          <Database size={15} className="text-sky-400" />
-          PostgreSQL Engine
+          <Database size={15} />
+          PostgreSQL
         </button>
       </div>
 
@@ -168,7 +168,7 @@ export default function DatabasesPage() {
 
       {state === "ready" && status && !status.available ? (
         <Alert variant="info" className="mb-6">
-          <p className="font-medium">The agent cannot reach MariaDB/MySQL.</p>
+          <p>The agent cannot reach MariaDB/MySQL.</p>
           <p className="mt-1">
             Database and user management is disabled. Make sure the database server is running, and
             check the agent configuration: the client binary path (
@@ -189,7 +189,7 @@ export default function DatabasesPage() {
       ) : null}
 
       {state === "loading" ? (
-        <>
+        <div className="space-y-6">
           <Card className="p-5">
             <div className="grid gap-3">
               <Skeleton className="h-8" />
@@ -197,18 +197,18 @@ export default function DatabasesPage() {
               <Skeleton className="h-8" />
             </div>
           </Card>
-          <Card className="mt-6 p-5">
+          <Card className="p-5">
             <div className="grid gap-3">
               <Skeleton className="h-8" />
               <Skeleton className="h-8" />
               <Skeleton className="h-8" />
             </div>
           </Card>
-        </>
+        </div>
       ) : null}
 
       {state === "ready" ? (
-        <>
+        <div className="space-y-6">
           <DatabasesCard
             databases={databases}
             error={databasesError}
@@ -216,27 +216,17 @@ export default function DatabasesPage() {
             onRefresh={refresh}
             pmaInstalled={Boolean(pmaStatus?.installed)}
           />
-          <div className="mt-6">
-            <UsersCard
-              users={users}
-              databases={databases}
-              error={usersError}
-              disabled={!available}
-              onRefresh={refresh}
-            />
-          </div>
-          {pmaStatus && !pmaStatus.installed ? (
-            <div className="mt-6">
-              <PmaCard onInstalled={refresh} />
-            </div>
-          ) : null}
-          <div className="mt-6">
-            <RemoteMysqlCard available={available} />
-          </div>
-          <div className="mt-6">
-            <S3BackupCard databases={databases} />
-          </div>
-        </>
+          <UsersCard
+            users={users}
+            databases={databases}
+            error={usersError}
+            disabled={!available}
+            onRefresh={refresh}
+          />
+          {pmaStatus && !pmaStatus.installed ? <PmaCard onInstalled={refresh} /> : null}
+          <RemoteMysqlCard available={available} />
+          <S3BackupCard databases={databases} />
+        </div>
       ) : null}
       </>
       )}

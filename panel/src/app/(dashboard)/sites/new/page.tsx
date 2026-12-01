@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/page-header";
 import { TaskLog } from "@/components/task-log";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/components/ui/cn";
-import { Globe, Server, Sparkles, Layers, CheckCircle2, ExternalLink, Eye, Zap, Copy, DownloadCloud } from "lucide-react";
+import { Globe, Server, Layers, CheckCircle2, ExternalLink, Eye, Zap, Copy, DownloadCloud, Boxes } from "lucide-react";
 import { INDUSTRIAL_APPS, type IndustrialAppTemplate } from "@/lib/templates";
 import { CpanelImporterCard } from "@/components/migration/cpanel-importer-card";
 
@@ -376,7 +376,7 @@ export default function NewSitePage() {
         {result === "succeeded" ? (
           <Alert variant="success" className="mb-5">
             <div className="grid gap-2">
-              <span className="font-medium">Application site created successfully and live!</span>
+              <span className="font-medium">Site created.</span>
               {scaffoldSummary.length > 0 ? (
                 <ul className="list-inside list-disc text-xs space-y-1 mt-1 text-foreground/90">
                   {scaffoldSummary.map((item, idx) => (
@@ -401,8 +401,8 @@ export default function NewSitePage() {
           <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="text-sm font-medium text-foreground">
-                  Application Stack Provisioning
+                <span className="text-sm text-foreground">
+                  Provisioning
                 </span>
                 {appProvisioningStep ? (
                   <>
@@ -475,7 +475,7 @@ export default function NewSitePage() {
                     <button
                       type="button"
                       onClick={() => copyHostsCmd(createdDomain)}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-mono font-medium text-brand hover:bg-brand/20 transition"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-mono text-brand transition-colors hover:bg-brand/20"
                     >
                       <Copy size={12} /> {copiedHosts ? "Copied PowerShell Cmd!" : "Copy PowerShell Command"}
                     </button>
@@ -493,7 +493,7 @@ export default function NewSitePage() {
                   </div>
                   <span className="text-sm font-medium text-foreground">Assigned Nameservers &amp; Server IP</span>
                 </div>
-                <Badge variant="green">Ready for Traffic</Badge>
+                <Badge variant="green">Ready</Badge>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-3 text-xs">
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-2.5">
@@ -581,8 +581,8 @@ export default function NewSitePage() {
   return (
     <>
       <PageHeader
-        title="New Site & Application"
-        description="Deploy famous industrial apps with 1-click scaffolding or configure custom runtime environments."
+        title="New site"
+        description="Create a site with an application template, or configure a runtime manually."
       />
 
       <div className="mb-6 flex items-center gap-2 border-b border-border pb-3">
@@ -593,39 +593,39 @@ export default function NewSitePage() {
             if (selectedTemplate) chooseTemplate(selectedTemplate);
           }}
           className={cn(
-            "flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer",
+            "flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors cursor-pointer",
             mode === "preset"
-              ? "bg-[#235361] text-white shadow-sm"
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted/30 hover:text-foreground"
           )}
         >
-          <Sparkles size={16} className="text-[#FAAA93]" />
-          Famous Industrial Apps
+          <Boxes size={16} />
+          Application templates
         </button>
         <button
           type="button"
           onClick={() => setMode("custom")}
           className={cn(
-            "flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer",
+            "flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors cursor-pointer",
             mode === "custom"
-              ? "bg-[#235361] text-white shadow-sm"
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted/30 hover:text-foreground"
           )}
         >
-          <Layers size={16} className="text-[#74B8CC]" />
-          Custom / Manual Stack
+          <Layers size={16} />
+          Custom runtime
         </button>
         <button
           type="button"
           onClick={() => setMode("cpanel")}
           className={cn(
-            "flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer",
+            "flex items-center gap-2 px-4 py-2 text-sm rounded-lg transition-colors cursor-pointer",
             mode === "cpanel"
-              ? "bg-[#235361] text-white shadow-sm"
+              ? "bg-primary text-primary-foreground"
               : "text-muted-foreground hover:bg-muted/30 hover:text-foreground"
           )}
         >
-          <DownloadCloud size={16} className="text-orange-400" />
+          <DownloadCloud size={16} />
           Import from cPanel
         </button>
       </div>
@@ -639,8 +639,8 @@ export default function NewSitePage() {
         <CardBody>
           <form onSubmit={onSubmit} className="grid gap-6">
             <div className="grid gap-1.5">
-              <Label htmlFor="domain" className="text-base font-medium">
-                Domain Name
+              <Label htmlFor="domain">
+                Domain
               </Label>
               <Input
                 id="domain"
@@ -661,7 +661,7 @@ export default function NewSitePage() {
 
             {mode === "preset" ? (
               <div className="grid gap-3">
-                <Label className="text-base font-medium">Choose Industrial App Template</Label>
+                <Label>Application template</Label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {INDUSTRIAL_APPS.map((tmpl) => {
                     const isSelected = selectedTemplate?.id === tmpl.id;
@@ -673,7 +673,7 @@ export default function NewSitePage() {
                         className={cn(
                           "flex flex-col text-left p-3.5 rounded-xl border transition-colors cursor-pointer relative",
                           isSelected
-                            ? "border-[#74B8CC] bg-[#74B8CC]/10 shadow-sm"
+                            ? "border-brand bg-brand/10"
                             : "border-border bg-card/40 hover:bg-muted/30"
                         )}
                       >
@@ -682,7 +682,7 @@ export default function NewSitePage() {
                             {tmpl.name}
                           </span>
                           {isSelected ? (
-                            <CheckCircle2 size={16} className="text-[#74B8CC]" />
+                            <CheckCircle2 size={16} className="text-brand" />
                           ) : (
                             <Badge variant="neutral" className="text-[10px] font-mono">
                               {tmpl.category}
@@ -700,8 +700,8 @@ export default function NewSitePage() {
                 {selectedTemplate ? (
                   <div className="mt-2 rounded-xl border border-border/80 bg-muted/20 p-4 grid gap-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-medium text-[#74B8CC]">
-                        Template Configuration • {selectedTemplate.name}
+                      <span className="text-xs font-medium text-brand">
+                        Template: {selectedTemplate.name}
                       </span>
                       <Badge variant="indigo">Runtime: {selectedTemplate.runtime}</Badge>
                     </div>
@@ -715,7 +715,7 @@ export default function NewSitePage() {
                           type="checkbox"
                           checked={autoCreateDb}
                           onChange={(e) => setAutoCreateDb(e.target.checked)}
-                          className="rounded border-border text-[#235361] focus:ring-[#74B8CC]"
+                          className="rounded border-border text-primary focus:ring-brand"
                         />
                         <span>Automatically create dedicated MySQL database & user with strong credentials</span>
                       </label>
@@ -725,7 +725,7 @@ export default function NewSitePage() {
               </div>
             ) : (
               <div className="grid gap-3">
-                <Label className="text-base font-medium">Select Runtime Stack</Label>
+                <Label>Runtime stack</Label>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {(Object.keys(KIND_COPY) as RuntimeChoice[]).map((choice) => {
                     const info = runtimes?.runtimes.find((entry) => entry.kind === choice);
@@ -748,7 +748,7 @@ export default function NewSitePage() {
                         className={cn(
                           "flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-left transition-colors",
                           runtime === choice
-                            ? "border-[#74B8CC] bg-[#74B8CC]/10"
+                            ? "border-brand bg-brand/10"
                             : "border-border bg-muted/20 hover:bg-accent",
                           unavailable && "cursor-not-allowed opacity-50"
                         )}
@@ -796,7 +796,7 @@ export default function NewSitePage() {
                     <button
                       type="button"
                       onClick={() => void loadVersions()}
-                      className="cursor-pointer text-[#74B8CC] underline-offset-2 hover:underline"
+                      className="cursor-pointer text-brand underline-offset-2 hover:underline"
                     >
                       Retry
                     </button>
@@ -845,7 +845,7 @@ export default function NewSitePage() {
                     disabled={submitting}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Supervised via <span className="font-mono font-medium">{runtimes?.supervisor.backend ?? "systemd"}</span> and proxied through Nginx. Use <code className="text-[#74B8CC]">$PORT</code> to bind to the assigned port.
+                    Supervised via <span className="font-mono font-medium">{runtimes?.supervisor.backend ?? "systemd"}</span> and proxied through Nginx. Use <code className="text-brand">$PORT</code> to bind to the assigned port.
                   </p>
                 </div>
               </div>
@@ -891,8 +891,8 @@ export default function NewSitePage() {
             {formError ? <Alert variant="error">{formError}</Alert> : null}
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button type="submit" loading={submitting} size="md" className="bg-[#235361] hover:bg-[#1a3f4a] text-white">
-                Create & Deploy Application
+              <Button type="submit" loading={submitting} size="md">
+                Create site
               </Button>
               <Link href="/sites" className={buttonClass("ghost", "md")}>
                 Cancel

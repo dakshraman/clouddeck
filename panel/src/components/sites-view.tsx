@@ -240,8 +240,8 @@ export function SitesView() {
               )}
             >
               <Globe size={13} aria-hidden="true" />
-              All Sites
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+              All sites
+              <span className="font-mono text-[10px] text-muted-foreground">
                 {sites.length}
               </span>
             </button>
@@ -257,7 +257,7 @@ export function SitesView() {
             >
               <Cpu size={13} aria-hidden="true" />
               Applications
-              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="font-mono text-[10px] text-muted-foreground">
                 {appSitesCount}
               </span>
             </button>
@@ -340,11 +340,11 @@ export function SitesView() {
                                   {app.name || app.kind}
                                 </Badge>
                                 {app.status.state === "running" ? (
-                                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" title="Running" />
+                                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-500 ring-2 ring-emerald-500/30" title="Running" />
                                 ) : app.status.state === "error" ? (
-                                  <span className="inline-block h-2 w-2 rounded-full bg-red-500" title="Error" />
+                                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-red-500 ring-2 ring-red-500/30" title="Error" />
                                 ) : (
-                                  <span className="inline-block h-2 w-2 rounded-full bg-amber-500" title="Stopped" />
+                                  <span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500 ring-2 ring-amber-500/30" title="Stopped" />
                                 )}
                               </Link>
                             ))}

@@ -5,8 +5,8 @@ export default function ServersPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Fleet Clusters"
-        description="Unified multi-server management, health monitoring, and node orchestration."
+        title="Servers"
+        description="Servers in your fleet, their health, and node roles."
       />
       <FleetManager />
     </div>

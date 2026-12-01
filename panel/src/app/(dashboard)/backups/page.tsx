@@ -4,14 +4,10 @@ import { CloudDestinationsCard } from "@/components/backups/cloud-destinations-c
 
 export default function BackupsPage() {
   return (
-    <>
+    <div className="space-y-6">
       <BackupsView />
-      <div className="mt-6">
-        <CloudDestinationsCard />
-      </div>
-      <div className="mt-6">
-        <BackupScheduleCard />
-      </div>
-    </>
+      <CloudDestinationsCard />
+      <BackupScheduleCard />
+    </div>
   );
 }

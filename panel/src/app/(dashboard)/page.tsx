@@ -68,9 +68,9 @@ function MeterRow({
           {Math.round(percent)}%
         </span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-sm bg-muted">
         <div
-          className={cn("h-full rounded-full transition-colors duration-500", toneBar[tone])}
+          className={cn("h-full rounded-sm transition-colors duration-500", toneBar[tone])}
           style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
         />
       </div>
@@ -180,7 +180,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        description="Manage your sites, data, and server services from one place."
+        description="Sites, databases, mail, and server status."
         actions={
           <Link href="/sites/new" className={buttonClass("primary", "md")}>
             <Plus size={16} aria-hidden="true" />

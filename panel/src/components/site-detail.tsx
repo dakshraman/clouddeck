@@ -374,7 +374,7 @@ export function SiteDetail({
           All sites
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-xl font-medium  text-foreground">
+          <h1 className="font-mono text-xl text-foreground">
             {site.domain}
           </h1>
           <Badge variant={siteStatusVariant(site.status)}>{titleCase(site.status)}</Badge>

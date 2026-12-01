@@ -196,7 +196,7 @@ export default function AgentsPage() {
   return (
     <>
       <PageHeader
-        title="AI Agents & LLM Tools"
+        title="AI agents"
         description="Autonomous coding agents, AI pair programmers, and local open-weight LLMs installed directly on this server."
         actions={
           <Button variant="secondary" size="md" onClick={() => void load()} disabled={loading || busyAgent !== null}>
@@ -239,7 +239,7 @@ export default function AgentsPage() {
 
       {/* Agents Grid Header */}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-medium text-foreground">Installed & Available Coding Agents</h2>
+        <h2 className="text-sm text-foreground">Coding agents</h2>
         <span className="text-xs text-muted-foreground">{displayedAgents.length} curated agents</span>
       </div>
 
