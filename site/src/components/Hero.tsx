@@ -13,7 +13,6 @@ import {
   Database,
   Cpu,
   ExternalLink,
-  Sparkles,
   MousePointerClick,
   Zap,
   CheckCircle2,
@@ -57,34 +56,6 @@ export function Hero() {
 
   return (
     <section id="top" className="relative pt-8 pb-14 sm:pt-14 sm:pb-20 overflow-hidden">
-      {/* Dynamic Background Idle Atmosphere */}
-      <div className="pointer-events-none absolute inset-0 -z-10 flex items-center justify-center">
-        <motion.div
-          animate={{
-            scale: [1, 1.08, 1],
-            opacity: [0.15, 0.25, 0.15],
-          }}
-          transition={{
-            duration: 8,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-          className="h-[480px] w-[640px] rounded-full bg-gradient-to-tr from-[#74B8CC]/20 via-[#235361]/15 to-transparent blur-[120px]"
-        />
-        <motion.div
-          animate={{
-            scale: [1.05, 0.95, 1.05],
-            opacity: [0.1, 0.2, 0.1],
-          }}
-          transition={{
-            duration: 11,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-          className="absolute right-1/4 top-1/4 h-[350px] w-[350px] rounded-full bg-[#FAAA93]/10 blur-[100px]"
-        />
-      </div>
-
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Friendly Top Pill */}
         <motion.div
@@ -119,8 +90,8 @@ export function Hero() {
             className="text-3xl font-semibold  text-[#F4F8FA] sm:text-5xl sm:leading-[1.15]"
           >
             Run all your websites &amp; apps <br className="hidden sm:inline" />
-            <span className="bg-gradient-to-r from-[#F4F8FA] via-[#74B8CC] to-[#FAAA93] bg-clip-text text-transparent">
-              without server headaches.
+            <span className="text-[#74B8CC]">
+              without server headaches
             </span>
           </motion.h1>
 
@@ -167,18 +138,16 @@ export function Hero() {
           className="mt-7 flex flex-wrap items-center justify-center gap-3.5"
         >
           <motion.a
-            whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             href="#install"
-            className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-3 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-colors shadow-lg shadow-[#74B8CC]/15"
+            className="flex items-center gap-2 rounded-xl bg-[#74B8CC] px-6 py-3 text-xs sm:text-sm font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-colors"
           >
-            <Sparkles className="h-4 w-4" />
+            <Terminal className="h-4 w-4" />
             <span>Start Free in 2 Minutes</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </motion.a>
 
           <motion.a
-            whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
             href="#tour"
             className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-xs sm:text-sm font-medium text-[#F4F8FA] hover:bg-white/10 hover:border-white/20 transition-colors"

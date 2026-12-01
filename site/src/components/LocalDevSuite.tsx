@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Copy, Check, Apple, Laptop, ShieldCheck, FolderSync, Zap, Sparkles } from "lucide-react";
+import { Copy, Check, Apple, Laptop, ShieldCheck, FolderSync, Zap } from "lucide-react";
 
 export function LocalDevSuite() {
   const [copiedWin, setCopiedWin] = useState(false);
@@ -37,7 +37,6 @@ export function LocalDevSuite() {
         {/* Section Header */}
         <div className="text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#74B8CC]">
-            <Sparkles className="h-3.5 w-3.5" />
             <span>Local Workstation Development</span>
           </div>
           <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
@@ -51,7 +50,7 @@ export function LocalDevSuite() {
         {/* 2 Platform Cards */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Windows WSL 2 Card */}
-          <motion.div whileHover={{ y: -4 }} className="deck-card p-6 sm:p-8 flex flex-col justify-between">
+          <div className="deck-card p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -114,10 +113,10 @@ export function LocalDevSuite() {
                 </motion.button>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* macOS Card */}
-          <motion.div whileHover={{ y: -4 }} className="deck-card p-6 sm:p-8 flex flex-col justify-between">
+          <div className="deck-card p-6 sm:p-8 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -180,7 +179,7 @@ export function LocalDevSuite() {
                 </motion.button>
               </div>
             </div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

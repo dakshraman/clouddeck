@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { Check, Sparkles } from "lucide-react";
+import { Check } from "lucide-react";
 
 export function Comparison() {
   const rows = [
@@ -69,7 +69,6 @@ export function Comparison() {
         {/* Section Header */}
         <div className="text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#74B8CC]">
-            <Sparkles className="h-3.5 w-3.5" />
             <span>Honest Comparison</span>
           </div>
           <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">

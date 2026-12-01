@@ -199,7 +199,6 @@ export function TourGallery() {
         {/* Section Header */}
         <div className="text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#74B8CC]">
-            <Sparkles className="h-3.5 w-3.5" />
             <span>Interactive Feature Tour</span>
           </div>
           <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
@@ -221,12 +220,11 @@ export function TourGallery() {
                 role="tab"
                 aria-selected={isActive}
                 type="button"
-                whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setActiveTab(sub.id)}
                 className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                   isActive
-                    ? "border-[#74B8CC]/60 bg-[#121A22] shadow-lg shadow-[#74B8CC]/10 ring-1 ring-[#74B8CC]/30"
+                    ? "border-[#74B8CC]/60 bg-[#121A22] ring-1 ring-[#74B8CC]/30"
                     : "border-white/10 bg-[#0D131A] hover:border-white/20 hover:bg-[#101720]"
                 }`}
               >

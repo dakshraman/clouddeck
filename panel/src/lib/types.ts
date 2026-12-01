@@ -1296,15 +1296,20 @@ export interface WebmailSsoResponse {
 // ---- Wave 3: Anti-Spam & Reputation ----
 export interface SpamConfig {
   enabled: boolean;
-  engine: "rspamd" | "spamassassin" | string;
-  spamScoreThreshold: number;
-  rejectScoreThreshold: number;
-  greylistingEnabled: boolean;
+  tagScore: number;
+  rejectScore: number;
+  greylisting: boolean;
+  autoLearn?: boolean;
+  whitelistDomains?: string[];
+  blacklistDomains?: string[];
+  updatedAt?: string;
 }
 
 export interface SpamStatusResponse {
-  config: SpamConfig;
+  installed?: boolean;
   running: boolean;
+  engine?: "rspamd" | "spamassassin" | string;
+  config: SpamConfig;
 }
 
 // ---- Wave 4: Multi-Tenant RBAC & Users ----

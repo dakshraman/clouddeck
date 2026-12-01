@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Copy, Check, ArrowRight, Github, Sparkles, Heart } from "lucide-react";
+import { Copy, Check, ArrowRight, Github, Heart } from "lucide-react";
 
 export function CtaSection() {
   const [copied, setCopied] = useState(false);
@@ -28,12 +28,8 @@ export function CtaSection() {
           transition={{ duration: 0.6 }}
           className="rounded-2xl border border-white/10 bg-[#0D131A] p-6 text-center text-[#F4F8FA] shadow-2xl sm:p-12 relative overflow-hidden"
         >
-          {/* Subtle Ambient Glow */}
-          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-48 w-96 rounded-full bg-[#74B8CC]/15 blur-3xl" />
-
           <div className="relative z-10">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#74B8CC]">
-              <Sparkles className="h-3.5 w-3.5" />
               <span>100% Free &amp; Open Source</span>
             </span>
 
