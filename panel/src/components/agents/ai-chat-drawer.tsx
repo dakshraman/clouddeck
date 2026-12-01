@@ -35,7 +35,7 @@ export function AiChatDrawer() {
     {
       role: "assistant",
       content:
-        "Hello! I am your CloudDeck AI Assistant. I have live visibility into server health, hosted sites, runtimes, and background tasks. How can I assist you today?",
+        "CloudDeck AI Assistant. Live visibility into server health, hosted sites, runtimes, and background tasks.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -118,10 +118,10 @@ export function AiChatDrawer() {
         <button
           type="button"
           onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-2 rounded-full border border-primary/30 bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg transition-all hover:scale-105 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+          className="group flex items-center gap-2 rounded-full border border-primary/30 bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg transition-colors hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
           aria-label="Open AI Assistant"
         >
-          <Sparkles size={16} className="animate-pulse" aria-hidden="true" />
+          <Sparkles size={16} aria-hidden="true" />
           <span>AI Assistant</span>
           <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
         </button>
@@ -143,7 +143,7 @@ export function AiChatDrawer() {
                   <Bot size={18} aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
                     CloudDeck AI Assistant
                     <Badge variant="neutral" className="text-[10px] font-mono py-0">
                       {activeModel}
@@ -229,7 +229,7 @@ export function AiChatDrawer() {
             {/* Suggestion Chips */}
             {messages.length <= 2 ? (
               <div className="border-t border-border/50 bg-muted/10 p-3">
-                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                <p className="mb-2 text-[10px] font-medium text-muted-foreground flex items-center gap-1">
                   <Wand2 size={11} aria-hidden="true" />
                   Suggested Inquiries
                 </p>

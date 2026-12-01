@@ -162,7 +162,7 @@ export function CloudDeckLogo({
     <div className={cn("inline-flex items-center gap-2.5", containerClassName ?? className)}>
       {svgElement}
       <div className={cn("grid min-w-0 leading-tight", textClassName)}>
-        <span className="truncate font-semibold tracking-tight text-foreground">
+        <span className="truncate font-medium  text-foreground">
           CloudDeck
         </span>
         {subtitle && (

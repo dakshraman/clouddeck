@@ -162,7 +162,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
         <div className="flex items-center justify-between pb-4 border-b border-border">
           <div className="flex items-center gap-2.5">
             <Clock size={20} className="text-primary" />
-            <h3 className="text-lg font-semibold text-foreground">
+            <h3 className="text-lg font-medium text-foreground">
               {isEditing ? "Edit Scheduled Task" : "Add Scheduled Task"}
             </h3>
           </div>
@@ -212,7 +212,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
           {/* Five Cron Expression Fields */}
           <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Cron Expression
               </span>
               <span className="font-mono text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded">
@@ -289,7 +289,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
             </div>
 
             <p className="text-xs text-muted-foreground pt-1 flex items-center gap-1.5">
-              <span className="font-semibold text-foreground">Meaning:</span>
+              <span className="font-medium text-foreground">Meaning:</span>
               <span>{describeCron(schedule)}</span>
             </p>
           </div>

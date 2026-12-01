@@ -239,7 +239,7 @@ export default function AgentsPage() {
 
       {/* Agents Grid Header */}
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-foreground">Installed & Available Coding Agents</h2>
+        <h2 className="text-sm font-medium text-foreground">Installed & Available Coding Agents</h2>
         <span className="text-xs text-muted-foreground">{displayedAgents.length} curated agents</span>
       </div>
 

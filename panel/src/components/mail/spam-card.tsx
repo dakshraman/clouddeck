@@ -90,7 +90,7 @@ export function SpamCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -111,7 +111,7 @@ export function SpamCard() {
             {/* Toggle Switch */}
             <div className="flex items-center justify-between rounded-lg border border-border/80 bg-muted/20 p-4">
               <div className="space-y-0.5">
-                <span className="text-sm font-semibold text-foreground">Anti-Spam Engine</span>
+                <span className="text-sm font-medium text-foreground">Anti-Spam Engine</span>
                 <p className="text-xs text-muted-foreground">
                   Score incoming messages using SPF, DKIM, DMARC, and Rspamd statistical filters.
                 </p>
@@ -132,10 +132,10 @@ export function SpamCard() {
               {/* Spam Threshold */}
               <div className="rounded-lg border border-border/80 bg-card p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <Filter size={14} className="text-amber-500" /> Mark as Spam Score
                   </span>
-                  <span className="font-mono text-xs font-bold text-amber-500">
+                  <span className="font-mono text-xs font-medium text-amber-500">
                     {config.spamScoreThreshold.toFixed(1)}
                   </span>
                 </div>
@@ -162,10 +162,10 @@ export function SpamCard() {
               {/* Reject Threshold */}
               <div className="rounded-lg border border-border/80 bg-card p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <ShieldAlert size={14} className="text-red-500" /> Outright Reject Score
                   </span>
-                  <span className="font-mono text-xs font-bold text-red-500">
+                  <span className="font-mono text-xs font-medium text-red-500">
                     {config.rejectScoreThreshold.toFixed(1)}
                   </span>
                 </div>

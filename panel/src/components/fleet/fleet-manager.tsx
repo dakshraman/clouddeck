@@ -163,7 +163,7 @@ export function FleetManager() {
         <Alert variant="success">
           <div className="flex items-center justify-between w-full">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold underline ml-2">
+            <button type="button" onClick={() => setNotice(null)} className="text-xs font-medium underline ml-2">
               Dismiss
             </button>
           </div>
@@ -178,7 +178,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Server size={13} className="text-brand" /> Total Nodes
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">{nodes.length}</p>
+          <p className="text-2xl font-medium font-mono text-foreground">{nodes.length}</p>
           <p className="text-[11px] text-muted-foreground">Cluster machine count</p>
         </div>
 
@@ -186,7 +186,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Radio size={13} className="text-emerald-500" /> Healthy Nodes
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">
+          <p className="text-2xl font-medium font-mono text-foreground">
             {onlineCount} / {nodes.length}
           </p>
           <p className="text-[11px] text-muted-foreground">Online & responsive</p>
@@ -196,7 +196,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Layers size={13} className="text-blue-500" /> Total Sites Managed
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">{totalSites}</p>
+          <p className="text-2xl font-medium font-mono text-foreground">{totalSites}</p>
           <p className="text-[11px] text-muted-foreground">Hosted across cluster</p>
         </div>
 
@@ -204,7 +204,7 @@ export function FleetManager() {
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
             <Cpu size={13} className="text-purple-500" /> Avg Fleet CPU
           </span>
-          <p className="text-2xl font-bold font-mono text-foreground">
+          <p className="text-2xl font-medium font-mono text-foreground">
             {overview?.averageCpuUsage ?? (nodes[0]?.stats?.cpuUsagePct || 24)}%
           </p>
           <p className="text-[11px] text-muted-foreground">Cluster resource load</p>
@@ -247,7 +247,7 @@ export function FleetManager() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
+                <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Node</th>
                     <th className="px-4 py-3">Status</th>
@@ -268,7 +268,7 @@ export function FleetManager() {
                         <td className="px-4 py-3">
                           <div className="flex flex-col">
                             <div className="flex items-center gap-2">
-                              <span className="font-semibold text-foreground">{node.name}</span>
+                              <span className="font-medium text-foreground">{node.name}</span>
                               {node.isCurrent && (
                                 <Badge variant="green" className="text-[10px]">
                                   This Node
@@ -377,7 +377,7 @@ export function FleetManager() {
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95">
-            <Dialog.Title className="text-base font-semibold text-foreground flex items-center gap-2">
+            <Dialog.Title className="text-base font-medium text-foreground flex items-center gap-2">
               <Server size={18} className="text-brand" /> Connect Fleet Server Node
             </Dialog.Title>
             <p className="text-xs text-muted-foreground mt-1">
@@ -388,7 +388,7 @@ export function FleetManager() {
               {modalError && <Alert variant="error">{modalError}</Alert>}
 
               <div className="space-y-1">
-                <Label htmlFor="node-name" className="text-xs font-semibold">
+                <Label htmlFor="node-name" className="text-xs font-medium">
                   Node Identifier Name
                 </Label>
                 <Input
@@ -403,7 +403,7 @@ export function FleetManager() {
 
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2 space-y-1">
-                  <Label htmlFor="node-host" className="text-xs font-semibold">
+                  <Label htmlFor="node-host" className="text-xs font-medium">
                     Host / IP Address
                   </Label>
                   <Input
@@ -416,7 +416,7 @@ export function FleetManager() {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="node-port" className="text-xs font-semibold">
+                  <Label htmlFor="node-port" className="text-xs font-medium">
                     Port
                   </Label>
                   <Input
@@ -430,7 +430,7 @@ export function FleetManager() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="node-key" className="text-xs font-semibold">
+                <Label htmlFor="node-key" className="text-xs font-medium">
                   Agent Authentication Key / Token
                 </Label>
                 <Input
@@ -443,7 +443,7 @@ export function FleetManager() {
               </div>
 
               <div className="space-y-1">
-                <Label htmlFor="node-tags" className="text-xs font-semibold">
+                <Label htmlFor="node-tags" className="text-xs font-medium">
                   Tags (comma separated)
                 </Label>
                 <Input

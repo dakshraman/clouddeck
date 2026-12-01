@@ -27,7 +27,7 @@ export function AppSidebar({ username, email }: { username: string; email: strin
                   <CloudDeckLogo size={18} aria-hidden="true" />
                 </span>
                 <span className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]/sidebar:hidden">
-                  <span className="truncate text-sm font-semibold tracking-tight">CloudDeck</span>
+                  <span className="truncate text-sm font-medium ">CloudDeck</span>
                   <span className="truncate text-[11px] text-sidebar-foreground/60">
                     Hosting console
                   </span>

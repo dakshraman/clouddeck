@@ -459,7 +459,7 @@ export function AppStoreView() {
         <Alert variant="success">
           <div className="flex items-center justify-between w-full">
             <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-xs font-semibold underline ml-2 cursor-pointer">
+            <button type="button" onClick={() => setNotice(null)} className="text-xs font-medium underline ml-2 cursor-pointer">
               Dismiss
             </button>
           </div>
@@ -476,7 +476,7 @@ export function AppStoreView() {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-foreground">Docker Compose Orchestrator</h3>
+              <h3 className="text-sm font-medium text-foreground">Docker Compose Orchestrator</h3>
               <Badge variant={dockerAvailable ? "green" : "amber"} className="text-[10px]">
                 {dockerAvailable ? "Engine Ready" : "Docker Missing"}
               </Badge>
@@ -509,7 +509,7 @@ export function AppStoreView() {
               className={cn(
                 "rounded-md px-3 py-1.5 font-medium transition-colors cursor-pointer",
                 activeTab === "catalog"
-                  ? "bg-card text-foreground font-semibold shadow-xs"
+                  ? "bg-card text-foreground font-medium shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -521,7 +521,7 @@ export function AppStoreView() {
               className={cn(
                 "rounded-md px-3 py-1.5 font-medium transition-colors cursor-pointer flex items-center gap-1.5",
                 activeTab === "installed"
-                  ? "bg-card text-foreground font-semibold shadow-xs"
+                  ? "bg-card text-foreground font-medium shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
@@ -578,7 +578,7 @@ export function AppStoreView() {
             {filteredCatalog.map((tpl) => (
               <div
                 key={tpl.id}
-                className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-xs hover:border-brand/50 hover:shadow-md transition-all"
+                className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-xs hover:border-brand/50 hover:shadow-md transition-colors"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -591,7 +591,7 @@ export function AppStoreView() {
                   </div>
 
                   <div>
-                    <h4 className="font-semibold text-foreground text-sm flex items-center gap-1.5">
+                    <h4 className="font-medium text-foreground text-sm flex items-center gap-1.5">
                       {tpl.name}
                     </h4>
                     <p className="text-[11px] text-brand/90 font-medium mt-0.5">
@@ -675,7 +675,7 @@ export function AppStoreView() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
+                  <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Application</th>
                       <th className="px-4 py-3">Status</th>
@@ -699,7 +699,7 @@ export function AppStoreView() {
                                 <Package size={14} />
                               </div>
                               <div>
-                                <p className="font-semibold text-foreground">{app.name}</p>
+                                <p className="font-medium text-foreground">{app.name}</p>
                                 <p className="text-[10px] text-muted-foreground font-mono">{app.templateId}</p>
                               </div>
                             </div>
@@ -718,7 +718,7 @@ export function AppStoreView() {
                               <span
                                 className={cn(
                                   "mr-1 h-1.5 w-1.5 rounded-full inline-block",
-                                  app.status === "running" ? "bg-emerald-500 animate-pulse" : "bg-gray-400",
+                                  app.status === "running" ? "bg-emerald-500" : "bg-gray-400",
                                 )}
                               />
                               {app.status.toUpperCase()}
@@ -828,7 +828,7 @@ export function AppStoreView() {
                     <Package size={20} />
                   </div>
                   <div>
-                    <Dialog.Title className="text-base font-semibold text-foreground">
+                    <Dialog.Title className="text-base font-medium text-foreground">
                       Deploy {installModalTemplate.name}
                     </Dialog.Title>
                     <p className="text-xs text-muted-foreground">
@@ -848,7 +848,7 @@ export function AppStoreView() {
 
                 {/* Routing & Domain */}
                 <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <Globe size={13} className="text-brand" /> Network & Reverse Proxy Routing
                   </span>
 
@@ -885,7 +885,7 @@ export function AppStoreView() {
                 {/* Environment Variables */}
                 {installModalTemplate.envVars && installModalTemplate.envVars.length > 0 && (
                   <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                       <Lock size={13} className="text-amber-500" /> Environment Variables (.env)
                     </span>
 
@@ -940,7 +940,7 @@ export function AppStoreView() {
                     <FileCode size={20} />
                   </div>
                   <div>
-                    <Dialog.Title className="text-base font-semibold text-foreground">
+                    <Dialog.Title className="text-base font-medium text-foreground">
                       Deploy Custom Docker Compose
                     </Dialog.Title>
                     <p className="text-xs text-muted-foreground">
@@ -1061,7 +1061,7 @@ export function AppStoreView() {
               <div className="flex items-center justify-between border-b border-border p-4">
                 <div className="flex items-center gap-2">
                   <Terminal className="h-5 w-5 text-brand" />
-                  <Dialog.Title className="text-sm font-semibold text-foreground">
+                  <Dialog.Title className="text-sm font-medium text-foreground">
                     Container Logs — {viewingLogsApp.name} (Port {viewingLogsApp.port})
                   </Dialog.Title>
                 </div>

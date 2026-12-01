@@ -221,7 +221,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                   <ShieldCheck size={20} aria-hidden="true" />
                 </div>
                 <div>
-                  <Dialog.Title className="text-base font-semibold text-foreground">
+                  <Dialog.Title className="text-base font-medium text-foreground">
                     Enable Two-Factor Authentication
                   </Dialog.Title>
                   <Dialog.Description className="text-xs text-muted-foreground">
@@ -271,7 +271,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">Or enter key manually</Label>
                   <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2">
-                    <code className="select-all font-mono text-xs font-semibold tracking-wider text-foreground">
+                    <code className="select-all font-mono text-xs font-medium text-foreground">
                       {setupData.secret}
                     </code>
                     <Button
@@ -353,7 +353,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                   <ShieldAlert size={20} aria-hidden="true" />
                 </div>
                 <div>
-                  <Dialog.Title className="text-base font-semibold text-foreground">
+                  <Dialog.Title className="text-base font-medium text-foreground">
                     Disable Two-Factor Authentication
                   </Dialog.Title>
                   <Dialog.Description className="text-xs text-muted-foreground">

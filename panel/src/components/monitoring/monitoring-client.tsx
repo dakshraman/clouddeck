@@ -430,10 +430,10 @@ export function MonitoringClient() {
             />
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Host</p>
+                <p className="text-xs font-medium text-muted-foreground">Host</p>
                 <Server size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
-              <p className="mt-3 truncate font-mono text-lg font-semibold text-foreground">
+              <p className="mt-3 truncate font-mono text-lg font-medium text-foreground">
                 {system.hostname}
               </p>
               <p className="mt-1 truncate text-xs text-muted-foreground">

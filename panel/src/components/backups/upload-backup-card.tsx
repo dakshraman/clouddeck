@@ -272,7 +272,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-border">
                   <div
-                    className="h-full bg-brand transition-all duration-150 ease-out"
+                    className="h-full bg-brand transition-colors duration-150 ease-out"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
@@ -303,7 +303,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
               <CheckCircle2 size={22} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="grid gap-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">Archive Uploaded Successfully</span>
+                  <span className="text-sm font-medium text-foreground">Archive Uploaded Successfully</span>
                   <Badge variant="green" className="text-[10px]">
                     {uploadedArchive.id.endsWith(".zip") ? "ZIP" : "Legacy"}
                   </Badge>
@@ -320,7 +320,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
             {confirmRestore ? (
               <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 grid gap-3">
                 <div>
-                  <h4 className="text-sm font-semibold text-amber-950 dark:text-amber-300">Confirm Restore</h4>
+                  <h4 className="text-sm font-medium text-amber-950 dark:text-amber-300">Confirm Restore</h4>
                   <p className="text-xs text-amber-900/90 dark:text-amber-200/90 mt-1">
                     Restoring will overwrite existing data for <strong>{uploadedArchive.source}</strong> on the server with
                     the contents of this archive.

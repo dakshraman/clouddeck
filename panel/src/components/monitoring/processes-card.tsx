@@ -21,8 +21,8 @@ interface ProcessesCardProps {
 }
 
 function toneClass(percent: number): string {
-  if (percent >= 90) return "text-red-700 dark:text-red-400 font-semibold";
-  if (percent >= 70) return "text-amber-800 dark:text-amber-400 font-semibold";
+  if (percent >= 90) return "text-red-700 dark:text-red-400 font-medium";
+  if (percent >= 70) return "text-amber-800 dark:text-amber-400 font-medium";
   return "text-foreground";
 }
 
@@ -65,7 +65,7 @@ export function ProcessesCard({
               aria-pressed={sort === value}
               onClick={() => onSortChange(value)}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                "rounded-md px-3 py-1 text-xs font-medium transition-colors",
                 sort === value
                   ? "bg-secondary text-secondary-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -112,7 +112,7 @@ export function ProcessesCard({
         <div className="overflow-x-auto border-t border-border">
           <table aria-label="Top processes" className="w-full min-w-[840px] text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
                 <th scope="col" className="w-20 px-5 py-3 font-medium">
                   PID
                 </th>

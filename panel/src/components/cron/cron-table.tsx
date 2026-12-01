@@ -88,7 +88,7 @@ export function CronTable({
       <Card>
         <CardBody className="py-12 text-center space-y-2">
           <Clock size={36} className="mx-auto text-muted-foreground/60" />
-          <h4 className="text-base font-semibold text-foreground">No scheduled tasks configured</h4>
+          <h4 className="text-base font-medium text-foreground">No scheduled tasks configured</h4>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             Create automated recurring cron jobs like backups, queue workers, SSL renewals, or database cleanup.
           </p>
@@ -114,7 +114,7 @@ export function CronTable({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border bg-muted/30 text-xs uppercase tracking-wide text-muted-foreground">
+            <tr className="border-b border-border bg-muted/30 text-xs text-muted-foreground">
               <th className="px-5 py-3 text-left font-medium">Status</th>
               <th className="px-5 py-3 text-left font-medium">Task / Command</th>
               <th className="px-5 py-3 text-left font-medium">Schedule</th>
@@ -162,7 +162,7 @@ export function CronTable({
                   {/* Schedule */}
                   <td className="px-5 py-3.5 whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded bg-muted text-foreground border border-border">
+                      <span className="font-mono text-xs font-medium px-2 py-0.5 rounded bg-muted text-foreground border border-border">
                         {job.schedule}
                       </span>
                     </div>

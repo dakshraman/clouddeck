@@ -374,7 +374,7 @@ export function SiteDetail({
           All sites
         </Link>
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-mono text-xl font-medium  text-foreground">
             {site.domain}
           </h1>
           <Badge variant={siteStatusVariant(site.status)}>{titleCase(site.status)}</Badge>
@@ -418,7 +418,7 @@ export function SiteDetail({
             <HelpCircle size={15} className="mt-0.5 shrink-0" aria-hidden="true" />
             <div>
               <span>Testing a custom domain? Add </span>
-              <code className="rounded bg-background/80 px-1 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+              <code className="rounded bg-background/80 px-1 py-0.5 font-mono text-[11px] font-medium text-foreground">
                 &lt;server_ip&gt; {site.domain}
               </code>
               <span> to your </span>

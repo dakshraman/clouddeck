@@ -142,7 +142,7 @@ export function CachingCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -168,7 +168,7 @@ export function CachingCard() {
                   <span>Engine</span>
                   <Database size={14} />
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {redis?.daemon || "Redis / Valkey"}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -181,7 +181,7 @@ export function CachingCard() {
                   <span>Memory Usage</span>
                   <Cpu size={14} />
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {redis?.memoryUsedHuman || "0 B"}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -194,7 +194,7 @@ export function CachingCard() {
                   <span>Cached Keys</span>
                   <Layers size={14} />
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {redis?.totalKeys?.toLocaleString() ?? 0}
                 </p>
                 <p className="text-xs text-muted-foreground">
@@ -207,7 +207,7 @@ export function CachingCard() {
                   <span>TCP Port</span>
                   <Zap size={14} />
                 </div>
-                <p className="text-sm font-semibold text-foreground">
+                <p className="text-sm font-medium text-foreground">
                   {redis?.port ? `127.0.0.1:${redis.port}` : "127.0.0.1:6379"}
                 </p>
                 <p className="text-xs text-muted-foreground">Localhost binding</p>
@@ -217,7 +217,7 @@ export function CachingCard() {
             {/* UNIX Domain Socket Copy */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border/80 bg-card p-3.5">
               <div className="space-y-0.5 min-w-0">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   UNIX Socket Path (Recommended for zero network overhead)
                 </span>
                 <p className="font-mono text-sm text-foreground break-all">{socketPath}</p>

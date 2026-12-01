@@ -180,7 +180,7 @@ export function PanelSSLDialog({
                 <ShieldCheck size={20} aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground">
+                <Dialog.Title className="text-base font-medium text-foreground">
                   {isCurrentlyActive ? "Manage Panel SSL" : "Install Panel SSL"}
                 </Dialog.Title>
                 <p id="panel-ssl-description" className="text-xs text-muted-foreground">
@@ -215,7 +215,7 @@ export function PanelSSLDialog({
                     <ShieldCheck size={20} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <h3 className="text-sm font-semibold text-emerald-950 dark:text-emerald-300">
+                    <h3 className="text-sm font-medium text-emerald-950 dark:text-emerald-300">
                       Panel HTTPS Active!
                     </h3>
                     <p className="mt-0.5 text-xs text-emerald-900/90 dark:text-emerald-400/90 leading-relaxed">
@@ -260,8 +260,8 @@ export function PanelSSLDialog({
               <div className="rounded-lg border border-border bg-card/60 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
-                    <span className="text-xs font-semibold text-foreground">
+                    <span className="flex h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                    <span className="text-xs font-medium text-foreground">
                       Current SSL Certificate
                     </span>
                   </div>
@@ -347,7 +347,7 @@ export function PanelSSLDialog({
                   <div className="w-full border-t border-border" />
                 </div>
                 <div className="relative flex justify-center">
-                  <span className="bg-popover px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  <span className="bg-popover px-2 text-[11px] font-medium text-muted-foreground">
                     Replace or Reinstall Certificate
                   </span>
                 </div>

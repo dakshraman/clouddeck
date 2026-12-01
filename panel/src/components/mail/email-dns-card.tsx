@@ -176,7 +176,7 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
         <div className="px-5 pb-5 pt-5">
           <div className="rounded-lg border border-border bg-background/40 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">DKIM</p>
+              <p className="text-xs font-medium text-muted-foreground">DKIM</p>
               {dkim ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={dkim.enabled ? "green" : "neutral"}>
@@ -330,7 +330,7 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
 
           {result ? (
             <div className="mt-4 grid gap-3 rounded-lg border border-border bg-background/40 p-4">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 Applied records
               </p>
               {appliedEntries.length === 0 ? (

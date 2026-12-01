@@ -59,13 +59,13 @@ export function UsageCard({ domain }: { domain: string }) {
           <dl className="grid gap-4 sm:grid-cols-3">
             <div>
               <dt className="text-xs text-muted-foreground">Size</dt>
-              <dd className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              <dd className="mt-1 text-2xl font-medium tabular-nums text-foreground">
                 {formatBytes(usage.bytes)}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Files</dt>
-              <dd className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+              <dd className="mt-1 text-2xl font-medium tabular-nums text-foreground">
                 {usage.files.toLocaleString()}
               </dd>
             </div>

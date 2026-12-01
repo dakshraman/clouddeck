@@ -144,7 +144,7 @@ export function InstalledAppCard({
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
             <Layers size={20} />
           </div>
-          <h3 className="mt-2.5 text-sm font-semibold text-foreground">
+          <h3 className="mt-2.5 text-sm font-medium text-foreground">
             No Application Installed on {domain}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">
@@ -168,7 +168,7 @@ export function InstalledAppCard({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base font-bold text-foreground">
+                <CardTitle className="text-base font-medium text-foreground">
                   {appInfo.name || "Installed Application"}
                 </CardTitle>
                 <Badge variant="green" className="text-xs">
@@ -221,14 +221,14 @@ export function InstalledAppCard({
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Webroot</div>
+              <div className="text-[11px] font-medium text-muted-foreground r">Webroot</div>
               <div className="mt-1 font-mono text-xs text-foreground truncate" title={appInfo.webroot}>
                 {appInfo.webroot || `/www/wwwroot/${domain}`}
               </div>
             </div>
 
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Site Access</div>
+              <div className="text-[11px] font-medium text-muted-foreground r">Site Access</div>
               <div className="mt-1 flex items-center gap-2 text-xs">
                 <a
                   href={`http://${domain}`}
@@ -245,7 +245,7 @@ export function InstalledAppCard({
 
             {appInfo.adminUrl ? (
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Admin Dashboard</div>
+                <div className="text-[11px] font-medium text-muted-foreground r">Admin Dashboard</div>
                 <div className="mt-1 flex items-center gap-2 text-xs">
                   <a
                     href={appInfo.adminUrl}
@@ -263,7 +263,7 @@ export function InstalledAppCard({
 
             {hasDb ? (
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Database</div>
+                <div className="text-[11px] font-medium text-muted-foreground r">Database</div>
                 <div className="mt-1 flex items-center justify-between">
                   <span className="font-mono text-xs text-foreground truncate">{meta.dbName}</span>
                   <button
@@ -281,7 +281,7 @@ export function InstalledAppCard({
           {showCreds && hasDb ? (
             <div className="rounded-xl border border-border/80 bg-muted/30 p-4">
               <div className="flex items-center justify-between pb-2 mb-3 border-b border-border/40">
-                <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
+                <h4 className="text-xs font-medium text-foreground r">
                   Database &amp; App Credentials
                 </h4>
                 <div className="flex items-center gap-2">
@@ -299,7 +299,7 @@ export function InstalledAppCard({
                 <div className="flex items-center justify-between bg-background p-2 rounded border border-border/60">
                   <span className="text-muted-foreground">Database:</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-foreground font-semibold">{meta.dbName}</span>
+                    <span className="text-foreground font-medium">{meta.dbName}</span>
                     <button
                       type="button"
                       onClick={() => copyText("dbName", meta.dbName)}
@@ -313,7 +313,7 @@ export function InstalledAppCard({
                 <div className="flex items-center justify-between bg-background p-2 rounded border border-border/60">
                   <span className="text-muted-foreground">DB User:</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-foreground font-semibold">{meta.dbUser}</span>
+                    <span className="text-foreground font-medium">{meta.dbUser}</span>
                     <button
                       type="button"
                       onClick={() => copyText("dbUser", meta.dbUser)}
@@ -328,7 +328,7 @@ export function InstalledAppCard({
                   <div className="flex items-center justify-between bg-background p-2 rounded border border-border/60">
                     <span className="text-muted-foreground">Admin User:</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-foreground font-semibold">{meta.admin}</span>
+                      <span className="text-foreground font-medium">{meta.admin}</span>
                       <button
                         type="button"
                         onClick={() => copyText("admin", meta.admin)}
@@ -344,7 +344,7 @@ export function InstalledAppCard({
                   <div className="flex items-center justify-between bg-background p-2 rounded border border-border/60">
                     <span className="text-muted-foreground">Admin Email:</span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-foreground font-semibold">{meta.email}</span>
+                      <span className="text-foreground font-medium">{meta.email}</span>
                       <button
                         type="button"
                         onClick={() => copyText("email", meta.email)}
@@ -368,7 +368,7 @@ export function InstalledAppCard({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5 text-danger">
                 <AlertTriangle size={20} />
-                <h3 className="text-base font-semibold text-foreground">
+                <h3 className="text-base font-medium text-foreground">
                   Uninstall {appInfo.name}?
                 </h3>
               </div>
@@ -384,7 +384,7 @@ export function InstalledAppCard({
 
             <p className="mt-2.5 text-xs text-muted-foreground">
               This action will remove the application configuration and stop all running processes for{" "}
-              <span className="font-semibold text-foreground">{domain}</span>.
+              <span className="font-medium text-foreground">{domain}</span>.
             </p>
 
             {uninstallError ? (

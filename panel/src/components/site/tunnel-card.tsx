@@ -132,12 +132,11 @@ export function TunnelCard({ domain }: TunnelCardProps) {
                 <Radio size={18} />
               </div>
               <div>
-                <div className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <div className="text-sm font-medium text-foreground flex items-center gap-2">
                   <span>Live Public Tunnel (Ngrok-style)</span>
                   {isTunnelActive ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500">
                       <span className="relative flex h-2 w-2">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                         <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                       </span>
                       Active Tunnel
@@ -186,7 +185,7 @@ export function TunnelCard({ domain }: TunnelCardProps) {
                 <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 block">
                   Live Public URL (Worldwide SSL)
                 </span>
-                <span className="font-mono text-sm font-semibold text-foreground break-all select-all">
+                <span className="font-mono text-sm font-medium text-foreground break-all select-all">
                   {tunnel.publicUrl}
                 </span>
               </div>
@@ -224,7 +223,7 @@ export function TunnelCard({ domain }: TunnelCardProps) {
 
         {/* Local Hosts Snippet */}
         <div className="rounded-lg border border-border/80 bg-muted/10 p-3.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground pb-1.5">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground pb-1.5">
             <Terminal size={14} className="text-muted-foreground" />
             <span>Local Hosts Configuration Snippets</span>
           </div>

@@ -98,7 +98,7 @@ export function DashboardToolbox() {
             <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
               <h2
                 id={`toolbox-${section.id}`}
-                className="text-[13px] font-semibold tracking-tight text-card-foreground"
+                className="text-[13px] font-medium  text-card-foreground"
               >
                 {section.title}
               </h2>

@@ -52,9 +52,9 @@ export function ThemePicker() {
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-2xl shadow-black/40 ring-1 ring-border/60 backdrop-blur-xl"
+          className="z-50 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-lg ring-1 ring-border/60 backdrop-blur-sm"
         >
-          <DropdownMenu.Label className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+          <DropdownMenu.Label className="px-2.5 pb-1.5 pt-1 text-[11px] font-medium text-muted-foreground">
             Theme
           </DropdownMenu.Label>
           <DropdownMenu.RadioGroup

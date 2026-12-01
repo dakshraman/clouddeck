@@ -215,7 +215,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
               <span>{toastMessage.text}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setToastMessage(null)}
               >
                 Dismiss
@@ -256,7 +256,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
                     cx="40"
                     cy="40"
                     r={radius}
-                    className={cn("transition-all duration-700 ease-out", scoreInfo.stroke)}
+                    className={cn("transition-colors duration-700 ease-out", scoreInfo.stroke)}
                     strokeWidth="7"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
@@ -265,16 +265,16 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className={cn("text-xl font-bold tracking-tight", scoreInfo.text)}>
+                  <span className={cn("text-xl font-medium ", scoreInfo.text)}>
                     {score}
                   </span>
-                  <span className="text-[10px] uppercase font-semibold text-muted-foreground">Score</span>
+                  <span className="text-[10px] font-medium text-muted-foreground">Score</span>
                 </div>
               </div>
 
               {/* Summary Stats */}
               <div className="flex-1 text-center sm:text-left space-y-1">
-                <h4 className="text-sm font-semibold text-foreground">
+                <h4 className="text-sm font-medium text-foreground">
                   {score === 100
                     ? "Perfect Health"
                     : `${issues.length} ${issues.length === 1 ? "Issue" : "Issues"} Detected`}
@@ -295,7 +295,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
             {/* Issues List */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   Diagnosed Checks
                 </span>
                 <span className="text-xs text-muted-foreground">
@@ -333,7 +333,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
                           <IssueSeverityIcon severity={issue.severity} />
                           <div className="space-y-0.5 min-w-0 flex-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-sm font-semibold text-foreground">
+                              <span className="text-sm font-medium text-foreground">
                                 {issue.title}
                               </span>
                               <IssueSeverityBadge severity={issue.severity} />

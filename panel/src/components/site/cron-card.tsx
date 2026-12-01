@@ -198,7 +198,7 @@ export function CronCard({ domain }: { domain: string }) {
           <div className="overflow-x-auto border-t border-border">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                <tr className="text-xs text-muted-foreground">
                   <th className="py-3 pr-5 text-left font-medium">Schedule</th>
                   <th className="py-3 pr-5 text-left font-medium">Command</th>
                   <th className="py-3 pr-5 text-left font-medium">Run as</th>

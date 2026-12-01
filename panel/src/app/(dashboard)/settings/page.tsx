@@ -177,7 +177,7 @@ function SectionCard({
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+      <dt className="text-[11px] text-muted-foreground">{label}</dt>
       <dd className="mt-1 truncate text-sm text-foreground">{children}</dd>
     </div>
   );
@@ -500,7 +500,7 @@ export default function SettingsPage() {
             ) : me ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-sm font-semibold uppercase text-foreground/90">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-sm font-medium text-foreground/90">
                     {me.user.username.slice(0, 1)}
                   </span>
                   <div className="min-w-0">
@@ -673,7 +673,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-foreground">Panel HTTPS Active</p>
+                      <p className="text-sm font-medium text-foreground">Panel HTTPS Active</p>
                       <Badge variant="green">HTTPS Active</Badge>
                       <Badge variant="neutral" className="capitalize">
                         {sslStatus.type.replace("-", " ")}
@@ -723,7 +723,7 @@ export default function SettingsPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-sm font-semibold text-foreground">Panel SSL Not Active</p>
+                      <p className="text-sm font-medium text-foreground">Panel SSL Not Active</p>
                       <Badge variant="amber">HTTP Insecure</Badge>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground leading-relaxed">

@@ -271,7 +271,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div className="flex min-w-0 flex-col">
               <div className="flex items-center gap-2">
-                <span className="truncate font-mono text-sm font-semibold text-foreground">
+                <span className="truncate font-mono text-sm font-medium text-foreground">
                   {name}
                 </span>
 
@@ -281,7 +281,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
                     className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:text-amber-300"
                     title="Unsaved changes"
                   >
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-600 dark:bg-amber-400" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
                     Unsaved
                   </span>
                 ) : null}
@@ -444,7 +444,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
                 <CircleAlert size={20} aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-sm font-medium text-foreground">
                   Discard unsaved changes?
                 </h3>
                 <p className="mt-1 text-xs text-muted-foreground">

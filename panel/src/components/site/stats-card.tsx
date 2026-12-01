@@ -92,20 +92,20 @@ export function StatsCard({ domain }: { domain: string }) {
             <dl className="grid gap-4 sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-muted-foreground">Requests</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+                <dd className="mt-1 text-2xl font-medium tabular-nums text-foreground">
                   {stats.requests.toLocaleString()}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Data served</dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
+                <dd className="mt-1 text-2xl font-medium tabular-nums text-foreground">
                   {formatBytes(stats.bytes)}
                 </dd>
               </div>
             </dl>
 
             <div>
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 Per day
               </h3>
               {stats.perDay.length === 0 ? (
@@ -133,7 +133,7 @@ export function StatsCard({ domain }: { domain: string }) {
             </div>
 
             <div>
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              <h3 className="text-xs font-medium text-muted-foreground">
                 Top paths
               </h3>
               {stats.topPaths.length === 0 ? (

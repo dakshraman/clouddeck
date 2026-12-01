@@ -492,10 +492,10 @@ function TerminalContent() {
       ) : null}
 
       {state === "ready" && status ? (
-        <div ref={shellRef} className={cn("w-full transition-all duration-200", fullPage && "flex h-screen flex-col bg-background")}>
+        <div ref={shellRef} className={cn("w-full transition-colors duration-200", fullPage && "flex h-screen flex-col bg-background")}>
           <div
             className={cn(
-              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] shadow-2xl transition-all",
+              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] shadow-2xl transition-colors",
               fullPage && "h-screen rounded-none border-0 shadow-none",
             )}
           >
@@ -509,7 +509,7 @@ function TerminalContent() {
                     onClick={() => stopSession(true)}
                     title={phase === "running" ? "End session (Ctrl+D)" : "Terminal offline"}
                     className={cn(
-                      "h-3 w-3 rounded-full transition-transform hover:scale-110 active:scale-95",
+                      "h-3 w-3 rounded-full transition-transform",
                       phase === "running" ? "bg-rose-500/90 hover:bg-rose-600" : "bg-zinc-700",
                     )}
                   />
@@ -517,13 +517,13 @@ function TerminalContent() {
                     type="button"
                     onClick={handleClear}
                     title="Clear screen buffer (Ctrl+L)"
-                    className="h-3 w-3 rounded-full bg-amber-500/90 transition-transform hover:scale-110 active:scale-95 hover:bg-amber-600"
+                    className="h-3 w-3 rounded-full bg-amber-500/90 transition-transform hover:bg-amber-600"
                   />
                   <button
                     type="button"
                     onClick={() => void toggleFullPage()}
                     title="Toggle fullscreen mode"
-                    className="h-3 w-3 rounded-full bg-emerald-500/90 transition-transform hover:scale-110 active:scale-95 hover:bg-emerald-600"
+                    className="h-3 w-3 rounded-full bg-emerald-500/90 transition-transform hover:bg-emerald-600"
                   />
                 </div>
 
@@ -533,7 +533,7 @@ function TerminalContent() {
                 <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
                   <div className="flex items-center gap-1.5 text-zinc-300">
                     <TerminalIcon size={14} className="text-[#74b8cc]" aria-hidden="true" />
-                    <span className="font-semibold">{status.user || "root"}</span>
+                    <span className="font-medium">{status.user || "root"}</span>
                     <span className="text-zinc-600">@</span>
                     <span className="text-[#faaa93]">clouddeck</span>
                   </div>
@@ -554,15 +554,15 @@ function TerminalContent() {
                       className={cn(
                         "h-2 w-2 rounded-full",
                         phase === "running"
-                          ? "bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.6)] animate-pulse"
+                          ? "bg-emerald-400 "
                           : phase === "starting"
-                          ? "bg-amber-400 animate-pulse"
+                          ? "bg-amber-400"
                           : "bg-zinc-600",
                       )}
                     />
                     <span
                       className={cn(
-                        "text-[10px] font-semibold uppercase tracking-wider",
+                        "text-[10px] font-medium r",
                         phase === "running"
                           ? "text-emerald-400"
                           : phase === "starting"
@@ -676,7 +676,7 @@ function TerminalContent() {
                     key={qc.cmd}
                     type="button"
                     onClick={() => sendCommand(qc.cmd)}
-                    className="rounded border border-zinc-800/80 bg-zinc-900/70 px-2 py-0.5 font-mono text-[11px] text-zinc-300 transition-colors hover:border-[#74b8cc]/50 hover:bg-zinc-800 hover:text-[#74b8cc] active:scale-95"
+                    className="rounded border border-zinc-800/80 bg-zinc-900/70 px-2 py-0.5 font-mono text-[11px] text-zinc-300 transition-colors hover:border-[#74b8cc]/50 hover:bg-zinc-800 hover:text-[#74b8cc]"
                   >
                     {qc.label}
                   </button>
@@ -732,7 +732,7 @@ function TerminalContent() {
                           <TerminalIcon size={26} aria-hidden="true" />
                         </span>
                         <div>
-                          <p className="text-base font-semibold text-zinc-100">Open Shell on CloudDeck</p>
+                          <p className="text-base font-medium text-zinc-100">Open Shell on CloudDeck</p>
                           <p className="mt-1 max-w-sm text-xs text-zinc-400">
                             Session launches as <span className="font-mono text-zinc-200">{status.user || "root"}</span> with{" "}
                             <span className="font-mono text-zinc-200">{status.shell || "/bin/bash"}</span> in{" "}

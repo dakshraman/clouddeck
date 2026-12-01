@@ -163,7 +163,7 @@ export function AgentCard({
               </span>
               <div>
                 <div className="flex items-center gap-2">
-                  <CardTitle className="text-base font-semibold">{agent.name}</CardTitle>
+                  <CardTitle className="text-base font-medium">{agent.name}</CardTitle>
                   {agent.installed ? (
                     <Badge variant="green" className="flex items-center gap-1 text-[11px]">
                       <CheckCircle2 size={11} aria-hidden="true" />
@@ -185,7 +185,7 @@ export function AgentCard({
               <div className="grid gap-1.5 rounded-lg border border-border/60 bg-muted/30 p-3 font-mono text-xs">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Version:</span>
-                  <span className="font-semibold text-foreground">{agent.version || "detected"}</span>
+                  <span className="font-medium text-foreground">{agent.version || "detected"}</span>
                 </div>
                 {agent.path ? (
                   <div className="flex items-center justify-between">
@@ -205,7 +205,7 @@ export function AgentCard({
             ) : null}
 
             <div>
-              <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <p className="mb-1.5 text-[11px] font-medium text-muted-foreground">
                 Capabilities
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -307,7 +307,7 @@ export function AgentCard({
                   <Cpu size={18} aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-semibold text-foreground">Ollama Model Manager</h3>
+                  <h3 className="text-sm font-medium text-foreground">Ollama Model Manager</h3>
                   <p className="text-[11px] text-muted-foreground">Download and inspect local open-weight coding models</p>
                 </div>
               </div>
@@ -334,7 +334,7 @@ export function AgentCard({
 
             {/* Pull Model Form */}
             <div className="mb-4 rounded-lg border border-border/80 bg-muted/20 p-3.5">
-              <label htmlFor="model-input" className="mb-1 block text-xs font-semibold text-foreground">
+              <label htmlFor="model-input" className="mb-1 block text-xs font-medium text-foreground">
                 Pull Model by Tag
               </label>
               <div className="flex items-center gap-2 mb-2">
@@ -383,7 +383,7 @@ export function AgentCard({
             {/* Installed Models List */}
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                   <HardDrive size={13} className="text-muted-foreground" />
                   Installed Models ({ollamaModels.length})
                 </span>

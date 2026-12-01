@@ -204,7 +204,7 @@ export function FileViewer({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm animate-in fade-in-0 duration-200" />
         <Dialog.Content
-          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-card shadow-2xl transition-all duration-200 focus:outline-none ${
+          className={`fixed left-1/2 top-1/2 z-50 flex max-h-[92vh] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-card shadow-2xl transition-colors duration-200 focus:outline-none ${
             isFullWidth
               ? "w-[calc(100%-1.5rem)] h-[90vh]"
               : "w-[calc(100%-2rem)] max-w-5xl h-[85vh]"
@@ -217,10 +217,10 @@ export function FileViewer({
               <FileGlyph name={entry.name} size={20} />
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <Dialog.Title className="truncate font-mono text-sm font-semibold text-foreground">
+                  <Dialog.Title className="truncate font-mono text-sm font-medium text-foreground">
                     {entry.name}
                   </Dialog.Title>
-                  <Badge variant="neutral" className="text-[10px] uppercase font-mono">
+                  <Badge variant="neutral" className="text-[10px] font-mono">
                     {viewerType}
                   </Badge>
                 </div>
@@ -404,7 +404,7 @@ export function FileViewer({
                   <FileGlyph name={entry.name} size={48} />
                 </div>
                 <div className="text-center">
-                  <p className="font-mono text-base font-semibold text-foreground">{entry.name}</p>
+                  <p className="font-mono text-base font-medium text-foreground">{entry.name}</p>
                   <p className="mt-1 text-xs text-muted-foreground font-mono">{formatBytes(entry.sizeBytes)}</p>
                 </div>
                 <audio src={rawUrl} controls className="w-full max-w-md">
@@ -429,7 +429,7 @@ export function FileViewer({
                     <a
                       href={downloadUrl}
                       download={entry.name}
-                      className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-brand-foreground hover:bg-brand/90 transition"
+                      className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-brand-foreground hover:bg-brand/90 transition"
                     >
                       <Download size={14} />
                       Download File
@@ -438,7 +438,7 @@ export function FileViewer({
                       href={rawUrl}
                       target="_blank"
                       rel="noreferrer noopener"
-                      className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted transition"
+                      className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition"
                     >
                       <ExternalLink size={14} />
                       Open Raw
@@ -479,7 +479,7 @@ export function FileViewer({
                   <FileGlyph name={entry.name} size={48} />
                 </div>
                 <div>
-                  <h3 className="font-mono text-base font-semibold text-foreground">
+                  <h3 className="font-mono text-base font-medium text-foreground">
                     {entry.name}
                   </h3>
                   <p className="mt-1 font-mono text-xs text-muted-foreground">
@@ -490,7 +490,7 @@ export function FileViewer({
                   <a
                     href={downloadUrl}
                     download={entry.name}
-                    className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-brand-foreground hover:bg-brand/90 transition"
+                    className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-xs font-medium text-brand-foreground hover:bg-brand/90 transition"
                   >
                     <Download size={14} />
                     Download File
@@ -499,7 +499,7 @@ export function FileViewer({
                     href={rawUrl}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2 text-xs font-semibold text-foreground hover:bg-muted transition"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-2 text-xs font-medium text-foreground hover:bg-muted transition"
                   >
                     <ExternalLink size={14} />
                     Open Raw

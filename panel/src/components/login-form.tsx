@@ -93,13 +93,13 @@ export function LoginForm() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sidebar-primary-foreground shadow-lg shadow-brand/20">
             <CloudDeckLogo size={18} aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-foreground">CloudDeck</span>
+          <span className="text-lg font-medium  text-foreground">CloudDeck</span>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/60 p-6 shadow-xl shadow-black/20">
           {!requires2FA ? (
             <>
-              <h1 className="text-base font-semibold text-foreground">Sign in</h1>
+              <h1 className="text-base font-medium text-foreground">Sign in</h1>
               <p className="mt-1 text-sm text-muted-foreground">Use your panel account to continue.</p>
 
               <form onSubmit={onSubmit} className="mt-6 grid gap-4">
@@ -150,7 +150,7 @@ export function LoginForm() {
                 <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-brand">
                   <ShieldCheck size={15} aria-hidden="true" />
                 </span>
-                <h1 className="text-base font-semibold text-foreground">Two-Factor Authentication</h1>
+                <h1 className="text-base font-medium text-foreground">Two-Factor Authentication</h1>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 Enter the 6-digit code from your authenticator app for{" "}

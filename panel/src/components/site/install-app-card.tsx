@@ -243,7 +243,7 @@ export function InstallAppCard({
       <Card>
         <CardHeader className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
           <div>
-            <CardTitle className="text-base font-bold text-foreground">Available Application Stacks</CardTitle>
+            <CardTitle className="text-base font-medium text-foreground">Available Application Stacks</CardTitle>
             <CardDescription className="text-xs">
               Interactive 1-click installer for industry-standard CMS and web application frameworks.
             </CardDescription>
@@ -258,7 +258,7 @@ export function InstallAppCard({
               <div className="grid gap-2">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 size={16} className="text-green-500" />
-                  <span className="font-semibold text-foreground">
+                  <span className="font-medium text-foreground">
                     Successfully installed {installSuccess.templateName}!
                   </span>
                 </div>
@@ -275,11 +275,11 @@ export function InstallAppCard({
             {INDUSTRIAL_APPS.map((tmpl) => (
               <div
                 key={tmpl.id}
-                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-all hover:border-brand/50 hover:bg-muted/10 shadow-xs"
+                className="flex flex-col justify-between rounded-xl border border-border bg-card p-4 transition-colors hover:border-brand/50 hover:bg-muted/10 shadow-xs"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-foreground">{tmpl.name}</span>
+                    <span className="text-sm font-medium text-foreground">{tmpl.name}</span>
                     <div className="flex items-center gap-1.5">
                       {tmpl.requiresDatabase ? (
                         <Badge variant="indigo" className="text-[10px] gap-1 py-0.5">
@@ -322,7 +322,7 @@ export function InstallAppCard({
           <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl my-8">
             <div className="flex items-start justify-between gap-3 border-b border-border/50 pb-3">
               <div>
-                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                <h3 className="text-base font-medium text-foreground flex items-center gap-2">
                   <Server size={18} className="text-brand" />
                   Install {selectedTemplate.name}
                 </h3>
@@ -351,7 +351,7 @@ export function InstallAppCard({
                 <div className="inline-block animate-spin text-brand mb-2">
                   <RefreshCw size={22} />
                 </div>
-                <p className="text-sm font-semibold text-foreground">{installStep}</p>
+                <p className="text-sm font-medium text-foreground">{installStep}</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Please hold on while CloudDeck prepares and configures your application.
                 </p>
@@ -361,7 +361,7 @@ export function InstallAppCard({
                 {/* General Settings */}
                 <div className="grid gap-3">
                   <div className="grid gap-1">
-                    <Label htmlFor="app-title" className="text-xs font-semibold">
+                    <Label htmlFor="app-title" className="text-xs font-medium">
                       Site / Application Title
                     </Label>
                     <Input
@@ -375,7 +375,7 @@ export function InstallAppCard({
                   {selectedTemplate.id === "wordpress" || selectedTemplate.id === "django" ? (
                     <>
                       <div className="grid gap-1">
-                        <Label htmlFor="admin-user" className="text-xs font-semibold">
+                        <Label htmlFor="admin-user" className="text-xs font-medium">
                           Admin Username
                         </Label>
                         <Input
@@ -387,7 +387,7 @@ export function InstallAppCard({
                       </div>
 
                       <div className="grid gap-1">
-                        <Label htmlFor="admin-email" className="text-xs font-semibold">
+                        <Label htmlFor="admin-email" className="text-xs font-medium">
                           Admin Email
                         </Label>
                         <Input
@@ -401,7 +401,7 @@ export function InstallAppCard({
 
                       <div className="grid gap-1">
                         <div className="flex items-center justify-between">
-                          <Label htmlFor="admin-pass" className="text-xs font-semibold">
+                          <Label htmlFor="admin-pass" className="text-xs font-medium">
                             Admin Password
                           </Label>
                           <button
@@ -436,7 +436,7 @@ export function InstallAppCard({
                   {selectedTemplate.id === "laravel" ? (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="grid gap-1">
-                        <Label htmlFor="laravel-env" className="text-xs font-semibold">
+                        <Label htmlFor="laravel-env" className="text-xs font-medium">
                           Environment
                         </Label>
                         <Select
@@ -454,7 +454,7 @@ export function InstallAppCard({
                   {APP_KINDS.has(selectedTemplate.runtime) ? (
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="grid gap-1">
-                        <Label htmlFor="app-port" className="text-xs font-semibold">
+                        <Label htmlFor="app-port" className="text-xs font-medium">
                           Internal Daemon Port
                         </Label>
                         <Input
@@ -467,7 +467,7 @@ export function InstallAppCard({
                       </div>
                       {selectedTemplate.id === "docker" ? (
                         <div className="grid gap-1">
-                          <Label htmlFor="docker-img" className="text-xs font-semibold">
+                          <Label htmlFor="docker-img" className="text-xs font-medium">
                             Docker Image
                           </Label>
                           <Input
@@ -485,7 +485,7 @@ export function InstallAppCard({
                 {/* Database Settings Section */}
                 {selectedTemplate.requiresDatabase ? (
                   <div className="rounded-xl border border-border/80 bg-muted/20 p-4 grid gap-3">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <Database size={14} className="text-indigo-400" />
                       <span>Automated MySQL Database Setup</span>
                     </div>

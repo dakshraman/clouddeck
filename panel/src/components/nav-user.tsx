@@ -43,7 +43,7 @@ export function NavUser({ username, email }: { username: string; email: string |
               className="aria-expanded:bg-sidebar-accent"
               aria-label={`Account menu for ${username}`}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-accent text-[11px] font-semibold text-sidebar-accent-foreground">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sidebar-border bg-sidebar-accent text-[11px] font-medium text-sidebar-accent-foreground">
                 {initial}
               </span>
               <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]/sidebar:hidden">
@@ -66,15 +66,15 @@ export function NavUser({ username, email }: { username: string; email: string |
               align="end"
               sideOffset={8}
               collisionPadding={12}
-              className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground shadow-2xl shadow-black/40 ring-1 ring-border/60 backdrop-blur-xl"
+              className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover/95 p-1.5 text-popover-foreground backdrop-blur-sm ring-1 ring-border/60 backdrop-blur-sm"
             >
               <DropdownMenu.Label className="p-1">
                 <span className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-2 py-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand/25 bg-brand/10 text-xs font-semibold text-brand">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand/25 bg-brand/10 text-xs font-medium text-brand">
                     {initial}
                   </span>
                   <span className="grid min-w-0">
-                    <span className="truncate text-sm font-semibold text-foreground">
+                    <span className="truncate text-sm font-medium text-foreground">
                       {username}
                     </span>
                     <span className="truncate text-xs text-muted-foreground">

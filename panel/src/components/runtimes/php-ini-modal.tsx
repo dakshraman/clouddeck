@@ -189,7 +189,7 @@ export function PhpIniModal({
                 <Sliders size={20} aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground">
+                <Dialog.Title className="text-base font-medium text-foreground">
                   Visual php.ini Editor
                 </Dialog.Title>
                 <p id="php-ini-modal-desc" className="text-xs text-muted-foreground">
@@ -259,7 +259,7 @@ export function PhpIniModal({
                 {/* upload_max_filesize */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <Upload size={13} className="text-muted-foreground" />
                       upload_max_filesize
                     </Label>
@@ -298,7 +298,7 @@ export function PhpIniModal({
                 {/* post_max_size */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <HardDrive size={13} className="text-muted-foreground" />
                       post_max_size
                     </Label>
@@ -337,7 +337,7 @@ export function PhpIniModal({
                 {/* memory_limit */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <Database size={13} className="text-muted-foreground" />
                       memory_limit
                     </Label>
@@ -376,7 +376,7 @@ export function PhpIniModal({
                 {/* max_execution_time */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <Clock size={13} className="text-muted-foreground" />
                       max_execution_time
                     </Label>
@@ -415,7 +415,7 @@ export function PhpIniModal({
                 {/* max_input_vars */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <Sliders size={13} className="text-muted-foreground" />
                       max_input_vars
                     </Label>
@@ -454,7 +454,7 @@ export function PhpIniModal({
                 {/* display_errors */}
                 <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                   <div className="flex items-center justify-between">
-                    <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                       <AlertCircle size={13} className="text-muted-foreground" />
                       display_errors
                     </Label>
@@ -482,7 +482,7 @@ export function PhpIniModal({
               {/* date.timezone */}
               <div className="space-y-1.5 rounded-lg border border-border/80 bg-card/60 p-3">
                 <div className="flex items-center justify-between">
-                  <Label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                     <Clock size={13} className="text-muted-foreground" />
                     date.timezone
                   </Label>

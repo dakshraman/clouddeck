@@ -123,7 +123,7 @@ export function WebmailCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -139,13 +139,13 @@ export function WebmailCard() {
         ) : (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
             <div className="space-y-0.5">
-              <span className="text-xs font-semibold text-foreground">
+              <span className="text-xs font-medium text-foreground">
                 Client: <span className="font-mono capitalize">{data?.client || "Roundcube"}</span>
                 {data?.version && <span className="text-muted-foreground ml-1">(v{data.version})</span>}
               </span>
               <p className="text-xs text-muted-foreground">
                 Accessible to all virtual mailboxes at{" "}
-                <span className="font-mono text-foreground font-semibold">{data?.url || "/webmail"}</span>
+                <span className="font-mono text-foreground font-medium">{data?.url || "/webmail"}</span>
               </p>
             </div>
 

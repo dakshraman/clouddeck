@@ -101,7 +101,7 @@ export function AiLogInvestigatorModal({
                 <Sparkles size={20} aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground flex items-center gap-2">
+                <Dialog.Title className="text-base font-medium text-foreground flex items-center gap-2">
                   AI Log Investigator
                   {result?.severity && (
                     <Badge
@@ -156,10 +156,10 @@ export function AiLogInvestigatorModal({
               <div className="space-y-4">
                 {/* Root Cause Banner */}
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-1.5">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-medium text-muted-foreground">
                     Identified Root Cause
                   </span>
-                  <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
                     <AlertCircle size={16} className="text-amber-500 shrink-0" />
                     {result.rootCause}
                   </h4>
@@ -171,7 +171,7 @@ export function AiLogInvestigatorModal({
                 {/* Fix Suggestions */}
                 {result.fixSuggestions && result.fixSuggestions.length > 0 && (
                   <div className="space-y-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-medium text-muted-foreground">
                       Recommended Fixes
                     </span>
                     <ul className="space-y-1.5">
@@ -192,7 +192,7 @@ export function AiLogInvestigatorModal({
                 {result.remediationCommand && (
                   <div className="rounded-lg border border-brand/30 bg-brand/5 p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-brand flex items-center gap-1.5">
+                      <span className="text-xs font-medium text-brand flex items-center gap-1.5">
                         <Terminal size={14} /> 1-Click Automated Remediation
                       </span>
                       <Button

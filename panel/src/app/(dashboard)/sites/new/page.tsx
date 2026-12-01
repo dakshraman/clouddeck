@@ -376,7 +376,7 @@ export default function NewSitePage() {
         {result === "succeeded" ? (
           <Alert variant="success" className="mb-5">
             <div className="grid gap-2">
-              <span className="font-semibold">Application site created successfully and live!</span>
+              <span className="font-medium">Application site created successfully and live!</span>
               {scaffoldSummary.length > 0 ? (
                 <ul className="list-inside list-disc text-xs space-y-1 mt-1 text-foreground/90">
                   {scaffoldSummary.map((item, idx) => (
@@ -401,14 +401,14 @@ export default function NewSitePage() {
           <div className="mt-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/40 px-5 py-3">
               <div className="flex min-w-0 items-center gap-2.5">
-                <span className="text-sm font-semibold text-foreground">
+                <span className="text-sm font-medium text-foreground">
                   Application Stack Provisioning
                 </span>
                 {appProvisioningStep ? (
                   <>
                     <Badge variant="indigo">Installing</Badge>
                     <Spinner size={13} className="text-brand" />
-                    <span className="text-xs text-muted-foreground animate-pulse truncate max-w-xs">{appProvisioningStep}</span>
+                    <span className="text-xs text-muted-foreground truncate max-w-xs">{appProvisioningStep}</span>
                   </>
                 ) : (
                   <Badge variant="green">Installed</Badge>
@@ -439,18 +439,18 @@ export default function NewSitePage() {
             {isLocalDomain(createdDomain) ? (
               <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/20 pb-2.5">
-                  <div className="flex items-center gap-2 text-amber-500 font-semibold text-sm">
+                  <div className="flex items-center gap-2 text-amber-500 font-medium text-sm">
                     <Globe size={18} />
-                    <span>Local Custom Domain Resolution Notice: <span className="font-mono text-foreground font-bold">{createdDomain}</span></span>
+                    <span>Local Custom Domain Resolution Notice: <span className="font-mono text-foreground font-medium">{createdDomain}</span></span>
                   </div>
                   <Badge variant="amber">Local Domain (.{createdDomain.split(".").pop() || "local"})</Badge>
                 </div>
                 <p className="mt-2 text-xs text-foreground/90 leading-relaxed">
-                  Because <code className="font-mono font-semibold">.{createdDomain.split(".").pop()}</code> is a local development domain, Windows cannot resolve it over public internet DNS without a local host mapping. You have 3 instant ways to test your site:
+                  Because <code className="font-mono font-medium">.{createdDomain.split(".").pop()}</code> is a local development domain, Windows cannot resolve it over public internet DNS without a local host mapping. You have 3 instant ways to test your site:
                 </p>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3 text-xs">
                   <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm">
-                    <div className="font-semibold text-brand flex items-center gap-1.5">
+                    <div className="font-medium text-brand flex items-center gap-1.5">
                       <Eye size={14} /> 1. In-Panel Preview (Instant)
                     </div>
                     <p className="mt-1 text-muted-foreground text-[11px] leading-normal">
@@ -458,7 +458,7 @@ export default function NewSitePage() {
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm">
-                    <div className="font-semibold text-sky-500 flex items-center gap-1.5">
+                    <div className="font-medium text-sky-500 flex items-center gap-1.5">
                       <Zap size={14} /> 2. Live Public Tunnel
                     </div>
                     <p className="mt-1 text-muted-foreground text-[11px] leading-normal">
@@ -466,7 +466,7 @@ export default function NewSitePage() {
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/80 bg-card p-3 shadow-sm">
-                    <div className="font-semibold text-emerald-500 flex items-center gap-1.5">
+                    <div className="font-medium text-emerald-500 flex items-center gap-1.5">
                       <ExternalLink size={14} /> 3. Direct in Windows
                     </div>
                     <p className="mt-1 text-muted-foreground text-[11px] leading-normal">
@@ -475,7 +475,7 @@ export default function NewSitePage() {
                     <button
                       type="button"
                       onClick={() => copyHostsCmd(createdDomain)}
-                      className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-mono font-bold text-brand hover:bg-brand/20 transition"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-brand/40 bg-brand/10 px-2.5 py-1 text-[11px] font-mono font-medium text-brand hover:bg-brand/20 transition"
                     >
                       <Copy size={12} /> {copiedHosts ? "Copied PowerShell Cmd!" : "Copy PowerShell Command"}
                     </button>
@@ -491,22 +491,22 @@ export default function NewSitePage() {
                   <div className="rounded-md bg-brand/10 p-1.5 text-brand">
                     <Globe size={16} />
                   </div>
-                  <span className="text-sm font-semibold text-foreground">Assigned Nameservers &amp; Server IP</span>
+                  <span className="text-sm font-medium text-foreground">Assigned Nameservers &amp; Server IP</span>
                 </div>
                 <Badge variant="green">Ready for Traffic</Badge>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-3 text-xs">
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-2.5">
                   <div className="text-muted-foreground font-medium">Primary NS (NS1)</div>
-                  <div className="mt-1 font-mono font-semibold text-foreground truncate">{nameservers?.nameserver1 || "ns1.yourdomain.com"}</div>
+                  <div className="mt-1 font-mono font-medium text-foreground truncate">{nameservers?.nameserver1 || "ns1.yourdomain.com"}</div>
                 </div>
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-2.5">
                   <div className="text-muted-foreground font-medium">Secondary NS (NS2)</div>
-                  <div className="mt-1 font-mono font-semibold text-foreground truncate">{nameservers?.nameserver2 || "ns2.yourdomain.com"}</div>
+                  <div className="mt-1 font-mono font-medium text-foreground truncate">{nameservers?.nameserver2 || "ns2.yourdomain.com"}</div>
                 </div>
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-2.5">
                   <div className="text-muted-foreground font-medium">Server IP</div>
-                  <div className="mt-1 font-mono font-semibold text-foreground truncate">{nameservers?.serverIP || "127.0.0.1"}</div>
+                  <div className="mt-1 font-mono font-medium text-foreground truncate">{nameservers?.serverIP || "127.0.0.1"}</div>
                 </div>
               </div>
             </div>
@@ -554,7 +554,7 @@ export default function NewSitePage() {
               </p>
               <p className="mt-1">
                 For local development or testing, add{" "}
-                <code className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                <code className="rounded bg-background px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
                   &lt;server_ip&gt; {createdDomain}
                 </code>{" "}
                 to your <code className="font-mono text-[11px]">/etc/hosts</code> or Windows{" "}
@@ -639,7 +639,7 @@ export default function NewSitePage() {
         <CardBody>
           <form onSubmit={onSubmit} className="grid gap-6">
             <div className="grid gap-1.5">
-              <Label htmlFor="domain" className="text-base font-semibold">
+              <Label htmlFor="domain" className="text-base font-medium">
                 Domain Name
               </Label>
               <Input
@@ -661,7 +661,7 @@ export default function NewSitePage() {
 
             {mode === "preset" ? (
               <div className="grid gap-3">
-                <Label className="text-base font-semibold">Choose Industrial App Template</Label>
+                <Label className="text-base font-medium">Choose Industrial App Template</Label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {INDUSTRIAL_APPS.map((tmpl) => {
                     const isSelected = selectedTemplate?.id === tmpl.id;
@@ -671,20 +671,20 @@ export default function NewSitePage() {
                         type="button"
                         onClick={() => chooseTemplate(tmpl)}
                         className={cn(
-                          "flex flex-col text-left p-3.5 rounded-xl border transition-all cursor-pointer relative",
+                          "flex flex-col text-left p-3.5 rounded-xl border transition-colors cursor-pointer relative",
                           isSelected
                             ? "border-[#74B8CC] bg-[#74B8CC]/10 shadow-sm"
                             : "border-border bg-card/40 hover:bg-muted/30"
                         )}
                       >
                         <div className="flex items-center justify-between mb-1.5">
-                          <span className="font-semibold text-foreground text-sm flex items-center gap-1.5">
+                          <span className="font-medium text-foreground text-sm flex items-center gap-1.5">
                             {tmpl.name}
                           </span>
                           {isSelected ? (
                             <CheckCircle2 size={16} className="text-[#74B8CC]" />
                           ) : (
-                            <Badge variant="neutral" className="text-[10px] uppercase font-mono">
+                            <Badge variant="neutral" className="text-[10px] font-mono">
                               {tmpl.category}
                             </Badge>
                           )}
@@ -700,7 +700,7 @@ export default function NewSitePage() {
                 {selectedTemplate ? (
                   <div className="mt-2 rounded-xl border border-border/80 bg-muted/20 p-4 grid gap-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[#74B8CC]">
+                      <span className="text-xs font-medium text-[#74B8CC]">
                         Template Configuration • {selectedTemplate.name}
                       </span>
                       <Badge variant="indigo">Runtime: {selectedTemplate.runtime}</Badge>
@@ -725,7 +725,7 @@ export default function NewSitePage() {
               </div>
             ) : (
               <div className="grid gap-3">
-                <Label className="text-base font-semibold">Select Runtime Stack</Label>
+                <Label className="text-base font-medium">Select Runtime Stack</Label>
                 <div className="grid gap-2.5 sm:grid-cols-2">
                   {(Object.keys(KIND_COPY) as RuntimeChoice[]).map((choice) => {
                     const info = runtimes?.runtimes.find((entry) => entry.kind === choice);
@@ -853,7 +853,7 @@ export default function NewSitePage() {
 
             {/* DNS & Mail Integration Options */}
             <div className="grid gap-3 rounded-xl border border-border bg-muted/20 p-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 Automated DNS &amp; Mail Stack Configuration
               </div>
               <label className="flex items-start gap-3 cursor-pointer">

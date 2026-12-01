@@ -120,7 +120,7 @@ export function ApiKeyVaultCard() {
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-semibold">AI Provider Key Vault</CardTitle>
+              <CardTitle className="text-base font-medium">AI Provider Key Vault</CardTitle>
               <Badge variant="neutral" className="text-[11px]">
                 {configuredCount} configured
               </Badge>
@@ -173,7 +173,7 @@ export function ApiKeyVaultCard() {
                   <div className="mb-1.5 flex items-center justify-between">
                     <label
                       htmlFor={`key-${k.name}`}
-                      className="text-xs font-semibold text-foreground flex items-center gap-1.5"
+                      className="text-xs font-medium text-foreground flex items-center gap-1.5"
                     >
                       <KeyRound size={12} className="text-muted-foreground" aria-hidden="true" />
                       {meta.label}

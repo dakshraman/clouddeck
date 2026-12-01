@@ -170,7 +170,7 @@ export function UsersRbacCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -183,7 +183,7 @@ export function UsersRbacCard() {
 
         {showAddForm && (
           <div className="rounded-lg border border-border/80 bg-muted/20 p-5 space-y-4">
-            <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
               <UserCheck size={16} className="text-brand" /> Provision Client Sub-Account
             </h4>
 
@@ -324,7 +324,7 @@ export function UsersRbacCard() {
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground text-[10px] r">
                 <tr>
                   <th className="px-4 py-2.5">User</th>
                   <th className="px-4 py-2.5">Role</th>
@@ -337,7 +337,7 @@ export function UsersRbacCard() {
                 {users.map((u) => (
                   <tr key={u.username} className="hover:bg-muted/10 transition-colors">
                     <td className="px-4 py-3">
-                      <div className="font-semibold text-foreground font-mono">{u.username}</div>
+                      <div className="font-medium text-foreground font-mono">{u.username}</div>
                       {u.email && <div className="text-[11px] text-muted-foreground">{u.email}</div>}
                     </td>
                     <td className="px-4 py-3">

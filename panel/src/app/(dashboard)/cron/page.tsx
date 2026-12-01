@@ -60,7 +60,7 @@ function SiteCronSection({ entry, busy, pendingDelete, rowErrors, onDelete }: Si
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/20 text-xs uppercase tracking-wide text-muted-foreground">
+              <tr className="border-b border-border bg-muted/20 text-xs text-muted-foreground">
                 <th className="px-5 py-3 text-left font-medium">Schedule</th>
                 <th className="px-5 py-3 text-left font-medium">Command</th>
                 <th className="px-5 py-3 text-left font-medium">Run as</th>
@@ -340,7 +340,7 @@ export default function CronPage() {
           onClick={() => setActiveTab("system")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
             activeTab === "system"
-              ? "border-primary text-foreground font-semibold"
+              ? "border-primary text-foreground font-medium"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >
@@ -356,7 +356,7 @@ export default function CronPage() {
           onClick={() => setActiveTab("sites")}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
             activeTab === "sites"
-              ? "border-primary text-foreground font-semibold"
+              ? "border-primary text-foreground font-medium"
               : "border-transparent text-muted-foreground hover:text-foreground"
           }`}
         >

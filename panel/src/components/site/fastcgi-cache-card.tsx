@@ -152,7 +152,7 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -173,7 +173,7 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
             {/* Toggle Switch */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/80 bg-muted/20 p-4">
               <div className="space-y-1">
-                <span className="text-sm font-semibold text-foreground">
+                <span className="text-sm font-medium text-foreground">
                   Nginx FastCGI Microcache
                 </span>
                 <p className="text-xs text-muted-foreground">
@@ -199,10 +199,10 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-lg border border-border/60 bg-card p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <Clock size={14} className="text-muted-foreground" /> Cache TTL
                   </span>
-                  <span className="font-mono text-xs text-brand font-semibold">
+                  <span className="font-mono text-xs text-brand font-medium">
                     {config.durationMinutes} min
                   </span>
                 </div>
@@ -225,7 +225,7 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
 
               <div className="rounded-lg border border-border/60 bg-card p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <Layers size={14} className="text-muted-foreground" /> Auto-Bypass Cookies
                   </span>
                   <Badge variant="neutral" className="text-[10px]">

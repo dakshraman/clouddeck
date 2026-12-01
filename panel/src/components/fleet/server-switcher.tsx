@@ -73,14 +73,14 @@ export function ServerSwitcher() {
               className={cn(
                 "h-2 w-2 rounded-full",
                 currentNode.status === "online"
-                  ? "bg-emerald-500 animate-pulse"
+                  ? "bg-emerald-500"
                   : currentNode.status === "degraded"
                     ? "bg-amber-500"
                     : "bg-red-500",
               )}
             />
             <Server size={13} className="text-muted-foreground" />
-            <span className="font-semibold text-foreground max-w-[120px] sm:max-w-[150px] truncate">
+            <span className="font-medium text-foreground max-w-[120px] sm:max-w-[150px] truncate">
               {currentNode.name}
             </span>
           </div>
@@ -95,7 +95,7 @@ export function ServerSwitcher() {
           className="z-50 min-w-[260px] max-w-[320px] rounded-xl border border-border bg-card p-1.5 shadow-xl animate-in fade-in-80 zoom-in-95"
         >
           <div className="px-2 py-1.5 border-b border-border/60 mb-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <p className="text-[10px] font-medium text-muted-foreground">
               Cluster Fleet Nodes ({nodes.length})
             </p>
           </div>

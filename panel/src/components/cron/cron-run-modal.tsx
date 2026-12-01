@@ -37,7 +37,7 @@ export function CronRunModal({ result, open, onClose }: CronRunModalProps) {
               {result.success ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
             </div>
             <div>
-              <h3 className="text-base font-semibold text-foreground">Task Execution Result</h3>
+              <h3 className="text-base font-medium text-foreground">Task Execution Result</h3>
               <p className="text-xs text-muted-foreground">Executed directly on host system</p>
             </div>
           </div>

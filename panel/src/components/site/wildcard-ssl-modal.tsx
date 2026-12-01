@@ -143,7 +143,7 @@ export function WildcardSslModal({
                 <ShieldCheck size={20} />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground">
+                <Dialog.Title className="text-base font-medium text-foreground">
                   Wildcard SSL Certificate (*.{domain})
                 </Dialog.Title>
                 <p className="text-xs text-muted-foreground">
@@ -164,7 +164,7 @@ export function WildcardSslModal({
           {result ? (
             <div className="py-6 space-y-4">
               <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-emerald-400 space-y-2">
-                <div className="flex items-center gap-2 font-semibold text-sm">
+                <div className="flex items-center gap-2 font-medium text-sm">
                   <CheckCircle2 size={18} />
                   <span>Wildcard Certificate Active!</span>
                 </div>
@@ -191,7 +191,7 @@ export function WildcardSslModal({
 
               {/* Provider Selection */}
               <div className="space-y-2">
-                <Label className="text-xs font-semibold">DNS Provider (DNS-01 Challenge)</Label>
+                <Label className="text-xs font-medium">DNS Provider (DNS-01 Challenge)</Label>
                 <div className="grid grid-cols-2 gap-2">
                   {providers.map((p) => {
                     const active = p.id === selectedProvider;
@@ -206,7 +206,7 @@ export function WildcardSslModal({
                             : "border-border bg-card/60 hover:bg-muted/30 text-muted-foreground"
                         }`}
                       >
-                        <span className="font-semibold text-foreground flex items-center justify-between">
+                        <span className="font-medium text-foreground flex items-center justify-between">
                           {p.name}
                           {p.configured && <Badge variant="green" className="text-[10px] ml-1">Configured</Badge>}
                         </span>

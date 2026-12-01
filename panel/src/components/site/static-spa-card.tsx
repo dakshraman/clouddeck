@@ -33,7 +33,7 @@ export function StaticSpaCard({ domain, onOpenGitTab }: StaticSpaCardProps) {
       <CardBody className="grid gap-6">
         <div className="rounded-xl border border-border/80 bg-muted/20 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#74b8cc] flex items-center gap-1.5">
+            <span className="text-xs font-medium text-[#74b8cc] flex items-center gap-1.5">
               <Zap size={14} /> Client-Side Routing Fallback
             </span>
             <span className="flex items-center gap-1 text-xs text-emerald-500 font-medium">
@@ -49,20 +49,20 @@ export function StaticSpaCard({ domain, onOpenGitTab }: StaticSpaCardProps) {
 
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-border/60 bg-card/60 p-3">
-            <span className="text-[11px] font-medium uppercase text-muted-foreground">Frameworks Supported</span>
-            <p className="mt-1 text-sm font-semibold text-foreground">React, Vue, Vite, Svelte, Astro</p>
+            <span className="text-[11px] font-medium text-muted-foreground">Frameworks Supported</span>
+            <p className="mt-1 text-sm font-medium text-foreground">React, Vue, Vite, Svelte, Astro</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Or any static HTML5 bundle</p>
           </div>
           <div className="rounded-lg border border-border/60 bg-card/60 p-3">
-            <span className="text-[11px] font-medium uppercase text-muted-foreground">Webroot Path</span>
+            <span className="text-[11px] font-medium text-muted-foreground">Webroot Path</span>
             <p className="mt-1 font-mono text-xs text-foreground truncate" title={`/www/wwwroot/${domain}`}>
               /www/wwwroot/{domain}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">Isolated directory</p>
           </div>
           <div className="rounded-lg border border-border/60 bg-card/60 p-3">
-            <span className="text-[11px] font-medium uppercase text-muted-foreground">Server Overhead</span>
-            <p className="mt-1 text-sm font-semibold text-emerald-500">0 MB (Zero Process)</p>
+            <span className="text-[11px] font-medium text-muted-foreground">Server Overhead</span>
+            <p className="mt-1 text-sm font-medium text-emerald-500">0 MB (Zero Process)</p>
             <p className="mt-0.5 text-xs text-muted-foreground">Direct Nginx kernel sendfile</p>
           </div>
         </div>

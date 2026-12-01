@@ -165,7 +165,7 @@ export function NotificationsCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -179,7 +179,7 @@ export function NotificationsCard() {
         <form onSubmit={handleSave} className="grid gap-6">
           {/* Notification Channels */}
           <div className="space-y-4">
-            <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
               <MessageSquare size={16} className="text-muted-foreground" />
               Webhook Channels
             </h4>
@@ -395,7 +395,7 @@ export function NotificationsCard() {
 
           {/* Trigger Thresholds */}
           <div className="space-y-4 pt-2 border-t border-border/60">
-            <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+            <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
               <Radio size={16} className="text-muted-foreground" />
               Alert Thresholds & Cooldown
             </h4>
@@ -404,10 +404,10 @@ export function NotificationsCard() {
               {/* CPU */}
               <div className="rounded-lg border border-border/80 bg-card p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <Cpu size={14} className="text-brand" /> CPU Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-brand">
+                  <span className="font-mono text-xs font-medium text-brand">
                     {config.thresholds.cpuPercent}%
                   </span>
                 </div>
@@ -436,10 +436,10 @@ export function NotificationsCard() {
               {/* RAM */}
               <div className="rounded-lg border border-border/80 bg-card p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <ShieldAlert size={14} className="text-amber-500" /> RAM Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-amber-500">
+                  <span className="font-mono text-xs font-medium text-amber-500">
                     {config.thresholds.ramPercent}%
                   </span>
                 </div>
@@ -468,10 +468,10 @@ export function NotificationsCard() {
               {/* Disk */}
               <div className="rounded-lg border border-border/80 bg-card p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                     <HardDrive size={14} className="text-red-500" /> Disk Alert
                   </span>
-                  <span className="font-mono text-xs font-bold text-red-500">
+                  <span className="font-mono text-xs font-medium text-red-500">
                     {config.thresholds.diskPercent}%
                   </span>
                 </div>

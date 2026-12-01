@@ -194,7 +194,7 @@ export function SiteAppCard({
         {showAddForm ? (
           <form onSubmit={onAddProcess} className="rounded-lg border border-border bg-muted/30 p-4 grid gap-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-foreground">Add Supervised Process</h4>
+              <h4 className="text-sm font-medium text-foreground">Add Supervised Process</h4>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
@@ -280,7 +280,7 @@ export function SiteAppCard({
             <div key={app.name} className="rounded-lg border border-border bg-muted/20 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-semibold text-foreground">{app.name}</span>
+                  <span className="font-mono text-sm font-medium text-foreground">{app.name}</span>
                   <Badge variant="indigo">{app.kind}</Badge>
                   <Badge variant={stateVariant(app.status.state)}>{app.status.state}</Badge>
                   <span className="font-mono text-xs text-muted-foreground">127.0.0.1:{app.port}</span>

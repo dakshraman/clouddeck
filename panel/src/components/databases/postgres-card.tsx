@@ -233,7 +233,7 @@ export function PostgresCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -252,7 +252,7 @@ export function PostgresCard() {
               onClick={() => setActiveTab("databases")}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 activeTab === "databases"
-                  ? "border-brand bg-brand/10 text-brand font-semibold"
+                  ? "border-brand bg-brand/10 text-brand font-medium"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -263,7 +263,7 @@ export function PostgresCard() {
               onClick={() => setActiveTab("users")}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 activeTab === "users"
-                  ? "border-brand bg-brand/10 text-brand font-semibold"
+                  ? "border-brand bg-brand/10 text-brand font-medium"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -401,7 +401,7 @@ export function PostgresCard() {
         {activeTab === "databases" && (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground text-[10px] r">
                 <tr>
                   <th className="px-4 py-2.5">Database</th>
                   <th className="px-4 py-2.5">Owner</th>
@@ -413,7 +413,7 @@ export function PostgresCard() {
               <tbody className="divide-y divide-border">
                 {databases.map((db) => (
                   <tr key={db.name} className="hover:bg-muted/10 transition-colors">
-                    <td className="px-4 py-3 font-semibold text-foreground font-mono">{db.name}</td>
+                    <td className="px-4 py-3 font-medium text-foreground font-mono">{db.name}</td>
                     <td className="px-4 py-3 font-mono text-muted-foreground">{db.owner}</td>
                     <td className="px-4 py-3 text-muted-foreground">{db.encoding}</td>
                     <td className="px-4 py-3 text-muted-foreground">{db.sizeHuman || "—"}</td>
@@ -443,7 +443,7 @@ export function PostgresCard() {
         {activeTab === "users" && (
           <div className="overflow-x-auto rounded-lg border border-border">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-border bg-muted/40 text-muted-foreground uppercase text-[10px] tracking-wider">
+              <thead className="border-b border-border bg-muted/40 text-muted-foreground text-[10px] r">
                 <tr>
                   <th className="px-4 py-2.5">Role / User</th>
                   <th className="px-4 py-2.5">Attributes</th>
@@ -457,7 +457,7 @@ export function PostgresCard() {
                   const isCopied = copiedUri === u.username;
                   return (
                     <tr key={u.username} className="hover:bg-muted/10 transition-colors">
-                      <td className="px-4 py-3 font-semibold text-foreground font-mono">
+                      <td className="px-4 py-3 font-medium text-foreground font-mono">
                         {u.username}
                       </td>
                       <td className="px-4 py-3">

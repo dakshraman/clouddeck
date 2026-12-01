@@ -236,7 +236,7 @@ export function CloudDestinationsCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -251,7 +251,7 @@ export function CloudDestinationsCard() {
         {showAddForm && (
           <div className="rounded-lg border border-border/80 bg-muted/20 p-5 space-y-4">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
                 <Zap size={15} className="text-amber-500" /> 1-Click Provider Presets
               </h4>
               <p className="text-xs text-muted-foreground">
@@ -268,7 +268,7 @@ export function CloudDestinationsCard() {
                   onClick={() => handleSelectPreset(preset)}
                   className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                     provider === preset.id
-                      ? "border-brand bg-brand/10 text-brand font-semibold"
+                      ? "border-brand bg-brand/10 text-brand font-medium"
                       : "border-border bg-card text-muted-foreground hover:text-foreground"
                   }`}
                 >
@@ -422,7 +422,7 @@ export function CloudDestinationsCard() {
           </div>
         ) : (
           <div className="space-y-3">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               Configured Storage Providers ({destinations.length})
             </span>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -434,7 +434,7 @@ export function CloudDestinationsCard() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground truncate">
+                        <span className="text-sm font-medium text-foreground truncate">
                           {dest.name}
                         </span>
                         <Badge variant="indigo" className="text-[10px] capitalize">

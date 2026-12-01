@@ -240,7 +240,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -260,7 +260,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
           /* 1-Click Installer Form */
           <div className="rounded-lg border border-border/80 bg-muted/20 p-5 space-y-4">
             <div className="space-y-1">
-              <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <h4 className="text-sm font-medium text-foreground flex items-center gap-2">
                 <Wand2 size={16} className="text-brand" /> 1-Click WordPress Provisioning
               </h4>
               <p className="text-xs text-muted-foreground">
@@ -341,7 +341,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
             {/* Quick Actions Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/80 bg-card p-4">
               <div className="space-y-1">
-                <h4 className="text-sm font-semibold text-foreground">
+                <h4 className="text-sm font-medium text-foreground">
                   {data.siteTitle || domain}
                 </h4>
                 <p className="text-xs text-muted-foreground">
@@ -368,7 +368,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
             <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <Layers size={14} className="text-brand" /> 1-Click Staging Cloner
                   </h4>
                   <p className="text-xs text-muted-foreground">
@@ -383,7 +383,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
                     type="text"
                     value={stagingSubdomain}
                     onChange={(e) => setStagingSubdomain(e.target.value)}
-                    className="bg-transparent text-right outline-none w-20 text-foreground font-semibold"
+                    className="bg-transparent text-right outline-none w-20 text-foreground font-medium"
                     placeholder="staging"
                   />
                   <span className="text-muted-foreground">.{domain}</span>
@@ -420,7 +420,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
                   <div className="flex items-start gap-2">
                     <AlertTriangle size={16} className="text-amber-500 mt-0.5 shrink-0" />
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-foreground">
+                      <p className="text-xs font-medium text-foreground">
                         Push Staging ({stagingSubdomain}.{domain}) to Live Production ({domain})
                       </p>
                       <p className="text-[11px] text-muted-foreground">
@@ -488,7 +488,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
             <div className="rounded-lg border border-border/80 bg-card p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="space-y-0.5">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
                     <ArrowUpCircle size={14} className="text-amber-500" /> Update Manager
                   </h4>
                   <p className="text-xs text-muted-foreground">

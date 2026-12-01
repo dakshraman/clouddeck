@@ -58,11 +58,11 @@ export function SetupForm() {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sidebar-primary-foreground shadow-lg shadow-brand/20">
             <CloudDeckLogo size={18} aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-foreground">CloudDeck</span>
+          <span className="text-lg font-medium  text-foreground">CloudDeck</span>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/60 p-6 shadow-xl shadow-black/20">
-          <h1 className="text-base font-semibold text-foreground">Welcome — set up your panel</h1>
+          <h1 className="text-base font-medium text-foreground">Set up your panel</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Create the administrator account for this server. You can add more accounts later.
           </p>

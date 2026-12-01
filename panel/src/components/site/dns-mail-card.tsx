@@ -135,7 +135,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
             <div className="flex items-center gap-2">
               <Globe size={16} className="text-[#74B8CC]" />
               <div>
-                <div className="text-xs font-semibold text-foreground">PowerDNS Zone</div>
+                <div className="text-xs font-medium text-foreground">PowerDNS Zone</div>
                 <div className="text-[11px] text-muted-foreground">Authoritative DNS records on this server</div>
               </div>
             </div>
@@ -148,7 +148,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
             <div className="flex items-center gap-2">
               <Mail size={16} className="text-[#FAAA93]" />
               <div>
-                <div className="text-xs font-semibold text-foreground">Mail Domain &amp; DKIM</div>
+                <div className="text-xs font-medium text-foreground">Mail Domain &amp; DKIM</div>
                 <div className="text-[11px] text-muted-foreground">Postfix, Dovecot &amp; 2048-bit DKIM key</div>
               </div>
             </div>
@@ -169,7 +169,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
             <div className="flex items-center justify-between rounded-md border border-border bg-card px-2.5 py-1.5 text-xs">
               <div className="truncate">
                 <span className="text-[11px] text-muted-foreground block">Primary NS (NS1)</span>
-                <span className="font-mono font-semibold text-foreground truncate block">{ns1}</span>
+                <span className="font-mono font-medium text-foreground truncate block">{ns1}</span>
               </div>
               <button
                 type="button"
@@ -184,7 +184,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
             <div className="flex items-center justify-between rounded-md border border-border bg-card px-2.5 py-1.5 text-xs">
               <div className="truncate">
                 <span className="text-[11px] text-muted-foreground block">Secondary NS (NS2)</span>
-                <span className="font-mono font-semibold text-foreground truncate block">{ns2}</span>
+                <span className="font-mono font-medium text-foreground truncate block">{ns2}</span>
               </div>
               <button
                 type="button"
@@ -199,7 +199,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
             <div className="flex items-center justify-between rounded-md border border-border bg-card px-2.5 py-1.5 text-xs">
               <div className="truncate">
                 <span className="text-[11px] text-muted-foreground block">Server IP</span>
-                <span className="font-mono font-semibold text-foreground truncate block">{serverIp}</span>
+                <span className="font-mono font-medium text-foreground truncate block">{serverIp}</span>
               </div>
               <button
                 type="button"

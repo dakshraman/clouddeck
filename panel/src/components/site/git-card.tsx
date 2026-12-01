@@ -325,7 +325,7 @@ export function GitCard({ domain }: GitCardProps) {
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold text-foreground">
+                      <span className="font-mono text-sm font-medium text-foreground">
                         {git?.repoUrl}
                       </span>
                       <Badge variant="indigo">
@@ -400,7 +400,7 @@ export function GitCard({ domain }: GitCardProps) {
               <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-4">
                 <div className="flex items-center gap-2">
                   <Webhook className="h-4 w-4 text-brand" />
-                  <h3 className="text-sm font-semibold text-foreground">
+                  <h3 className="text-sm font-medium text-foreground">
                     Continuous Deployment Webhook (CI/CD)
                   </h3>
                 </div>
@@ -411,7 +411,7 @@ export function GitCard({ domain }: GitCardProps) {
                 {/* Direct 1-Click CI/CD Deploy URL & curl snippet */}
                 <div className="space-y-3 rounded-md border border-brand/30 bg-brand/5 p-3.5">
                   <div className="space-y-1">
-                    <label className="text-xs font-semibold text-foreground">
+                    <label className="text-xs font-medium text-foreground">
                       Webhook Deploy URL (CI/CD)
                     </label>
                     <p className="text-[11px] text-muted-foreground">
@@ -443,7 +443,7 @@ export function GitCard({ domain }: GitCardProps) {
                   {/* 1-Click curl snippet */}
                   <div className="space-y-1.5 border-t border-border/50 pt-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <span className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                         <Terminal className="h-3.5 w-3.5 text-brand" />
                         1-Click CI/CD curl Snippet
                       </span>
@@ -533,7 +533,7 @@ export function GitCard({ domain }: GitCardProps) {
                 </div>
 
                 <div className="rounded border border-border/80 bg-background/50 p-3 text-xs text-muted-foreground">
-                  <span className="font-semibold text-foreground">GitHub Webhook Setup:</span>
+                  <span className="font-medium text-foreground">GitHub Webhook Setup:</span>
                   <ul className="mt-1 list-inside list-disc space-y-0.5">
                     <li>Go to repository <strong>Settings → Webhooks → Add webhook</strong>.</li>
                     <li>Paste the <strong>Payload URL</strong> and choose <code>application/json</code> as Content type.</li>
@@ -548,7 +548,7 @@ export function GitCard({ domain }: GitCardProps) {
             <form onSubmit={handleSave} className="space-y-5">
               <div className="grid gap-4 sm:grid-cols-3">
                 <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold text-foreground">
+                  <label className="text-xs font-medium text-foreground">
                     Repository URL <span className="text-rose-500">*</span>
                   </label>
                   <p className="text-[11px] text-muted-foreground">
@@ -565,7 +565,7 @@ export function GitCard({ domain }: GitCardProps) {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-foreground">
+                  <label className="text-xs font-medium text-foreground">
                     Target Branch
                   </label>
                   <p className="text-[11px] text-muted-foreground">
@@ -586,7 +586,7 @@ export function GitCard({ domain }: GitCardProps) {
               <div className="space-y-2">
                 <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <label className="text-xs font-semibold text-foreground">
+                    <label className="text-xs font-medium text-foreground">
                       Build & Deployment Command (Optional)
                     </label>
                     <p className="text-[11px] text-muted-foreground">
@@ -637,7 +637,7 @@ export function GitCard({ domain }: GitCardProps) {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Key className="h-4 w-4 text-brand" />
-                      <span className="text-xs font-semibold text-foreground">
+                      <span className="text-xs font-medium text-foreground">
                         Dedicated SSH Deploy Key (Ed25519)
                       </span>
                     </div>
@@ -747,7 +747,7 @@ export function GitCard({ domain }: GitCardProps) {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
+                  <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Release</th>
                       <th className="px-4 py-3">Status</th>
@@ -764,7 +764,7 @@ export function GitCard({ domain }: GitCardProps) {
                         <tr key={rel.id} className={isCurrent ? "bg-emerald-500/5 font-medium" : "hover:bg-muted/20"}>
                           <td className="px-4 py-3 font-mono">
                             <div className="flex items-center gap-2">
-                              <span className="text-foreground font-semibold">{rel.name || rel.id}</span>
+                              <span className="text-foreground font-medium">{rel.name || rel.id}</span>
                               {isCurrent && (
                                 <Badge variant="green" className="text-[10px]">
                                   Active (current)
@@ -808,7 +808,7 @@ export function GitCard({ domain }: GitCardProps) {
                                 Rollback
                               </Button>
                             ) : (
-                              <span className="text-[11px] text-emerald-500 font-semibold">Active Symlink</span>
+                              <span className="text-[11px] text-emerald-500 font-medium">Active Symlink</span>
                             )}
                           </td>
                         </tr>
@@ -846,7 +846,7 @@ export function GitCard({ domain }: GitCardProps) {
           <CardBody className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-border bg-muted/40 font-semibold text-muted-foreground">
+                <thead className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
                   <tr>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Commit</th>
@@ -932,7 +932,7 @@ export function GitCard({ domain }: GitCardProps) {
             <div className="flex items-center justify-between border-b border-border p-4">
               <div className="flex items-center gap-2">
                 <Terminal className="h-5 w-5 text-brand" />
-                <h3 className="text-sm font-semibold text-foreground">
+                <h3 className="text-sm font-medium text-foreground">
                   Deployment Logs — Commit {activeLog.commitHash?.slice(0, 7) || activeLog.id}
                 </h3>
                 <Badge

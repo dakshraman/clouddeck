@@ -259,7 +259,7 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr className="text-xs text-muted-foreground">
                       <th className="px-5 py-3 text-left font-medium">Database</th>
                       <th className="px-5 py-3 text-right font-medium">Actions</th>
                     </tr>
@@ -365,7 +365,7 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
             aria-describedby="import-dialog-description"
           >
             <div className="flex items-center justify-between pb-3 border-b border-border">
-              <Dialog.Title className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Dialog.Title className="text-base font-medium text-foreground flex items-center gap-2">
                 <Upload size={18} className="text-primary" />
                 Import Database Dump
               </Dialog.Title>

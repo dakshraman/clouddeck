@@ -153,7 +153,7 @@ export function CompressDialog({
                 <FileArchive size={20} aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground">
+                <Dialog.Title className="text-base font-medium text-foreground">
                   Compress to Archive
                 </Dialog.Title>
                 <p id="compress-description" className="text-xs text-muted-foreground">

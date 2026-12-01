@@ -107,7 +107,7 @@ export function NameserversCard() {
               <Network size={20} />
             </div>
             <div>
-              <CardTitle className="text-base font-semibold">Authoritative Nameservers & Server IP</CardTitle>
+              <CardTitle className="text-base font-medium">Authoritative Nameservers & Server IP</CardTitle>
               <CardDescription>
                 Point your domain registrar to this server or use direct A-records for instant routing.
               </CardDescription>
@@ -130,7 +130,7 @@ export function NameserversCard() {
                 <Badge variant="neutral">Authoritative</Badge>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-sm font-semibold text-foreground">{ns1Val}</span>
+                <span className="truncate font-mono text-sm font-medium text-foreground">{ns1Val}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy("ns1", ns1Val)}
@@ -148,7 +148,7 @@ export function NameserversCard() {
                 <Badge variant="neutral">Authoritative</Badge>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-sm font-semibold text-foreground">{ns2Val}</span>
+                <span className="truncate font-mono text-sm font-medium text-foreground">{ns2Val}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy("ns2", ns2Val)}
@@ -166,7 +166,7 @@ export function NameserversCard() {
                 <Badge variant="green">Public IPv4</Badge>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="truncate font-mono text-sm font-semibold text-foreground">{serverIp}</span>
+                <span className="truncate font-mono text-sm font-medium text-foreground">{serverIp}</span>
                 <button
                   type="button"
                   onClick={() => handleCopy("ip", serverIp)}
@@ -182,27 +182,27 @@ export function NameserversCard() {
           {/* Registrar Instructions */}
           <div className="grid gap-3 rounded-lg border border-border/60 bg-muted/20 p-4 text-xs sm:grid-cols-2">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
                 <Globe size={14} className="text-[#74B8CC]" />
                 <span>Option A: Authoritative Nameservers</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
                 Change <strong>custom nameservers</strong> at your registrar (GoDaddy, Namecheap, Cloudflare, Porkbun) to{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-semibold">{ns1Val}</code> and{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-semibold">{ns2Val}</code>. CloudDeck will manage all DNS records and mail automatically.
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-medium">{ns1Val}</code> and{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-medium">{ns2Val}</code>. CloudDeck will manage all DNS records and mail automatically.
               </p>
             </div>
 
             <div className="space-y-1.5 sm:border-l sm:border-border/50 sm:pl-4">
-              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+              <div className="flex items-center gap-1.5 font-medium text-foreground">
                 <Server size={14} className="text-[#FAAA93]" />
                 <span>Option B: Direct A-Record</span>
               </div>
               <p className="text-muted-foreground leading-relaxed">
                 Keep your current external DNS provider and create two <strong>A Records</strong>:
-                point <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-semibold">@</code> and{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-semibold">www</code> directly to{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-semibold">{serverIp}</code>.
+                point <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-medium">@</code> and{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-medium">www</code> directly to{" "}
+                <code className="rounded bg-muted px-1 py-0.5 font-mono text-foreground font-medium">{serverIp}</code>.
               </p>
             </div>
           </div>
@@ -215,7 +215,7 @@ export function NameserversCard() {
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-6 shadow-2xl focus:outline-none">
             <div className="flex items-center justify-between pb-3 border-b border-border">
-              <Dialog.Title className="text-base font-semibold text-foreground">
+              <Dialog.Title className="text-base font-medium text-foreground">
                 Configure Authoritative Nameservers
               </Dialog.Title>
               <Dialog.Close asChild>

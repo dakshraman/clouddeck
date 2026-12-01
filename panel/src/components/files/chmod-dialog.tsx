@@ -198,7 +198,7 @@ export function ChmodDialog({
                 <KeyRound size={20} aria-hidden="true" />
               </div>
               <div>
-                <Dialog.Title className="text-base font-semibold text-foreground">
+                <Dialog.Title className="text-base font-medium text-foreground">
                   Change File Permissions
                 </Dialog.Title>
                 <p id="chmod-description" className="text-xs text-muted-foreground">
@@ -226,7 +226,7 @@ export function ChmodDialog({
                 <FileGlyph name={entry.name} size={18} />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate font-mono text-xs font-semibold text-foreground">
+                <p className="truncate font-mono text-xs font-medium text-foreground">
                   {entry.name}
                 </p>
                 <p className="truncate font-mono text-[11px] text-muted-foreground">
@@ -387,13 +387,13 @@ export function ChmodDialog({
                     maxLength={4}
                     placeholder="0755"
                     disabled={busy}
-                    className="font-mono text-base font-semibold"
+                    className="font-mono text-base font-medium"
                   />
                 </div>
               </div>
               <div>
                 <Label>Symbolic Notation</Label>
-                <div className="mt-1 flex h-9 items-center rounded-lg border border-border bg-muted/30 px-3 font-mono text-xs font-semibold text-foreground">
+                <div className="mt-1 flex h-9 items-center rounded-lg border border-border bg-muted/30 px-3 font-mono text-xs font-medium text-foreground">
                   {symbolic}
                 </div>
               </div>

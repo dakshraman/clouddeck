@@ -137,7 +137,7 @@ export function CpanelImporterCard() {
               <span>{notice}</span>
               <button
                 type="button"
-                className="text-xs font-semibold underline ml-2 cursor-pointer"
+                className="text-xs font-medium underline ml-2 cursor-pointer"
                 onClick={() => setNotice(null)}
               >
                 Dismiss
@@ -155,7 +155,7 @@ export function CpanelImporterCard() {
             onClick={() => setImportMode("upload")}
             className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
               importMode === "upload"
-                ? "border-brand bg-brand/10 text-brand font-semibold"
+                ? "border-brand bg-brand/10 text-brand font-medium"
                 : "border-border bg-card text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -166,7 +166,7 @@ export function CpanelImporterCard() {
             onClick={() => setImportMode("path")}
             className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
               importMode === "path"
-                ? "border-brand bg-brand/10 text-brand font-semibold"
+                ? "border-brand bg-brand/10 text-brand font-medium"
                 : "border-border bg-card text-muted-foreground hover:text-foreground"
             }`}
           >
@@ -243,14 +243,14 @@ export function CpanelImporterCard() {
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
             <div className="flex items-center gap-2">
               <CheckCircle2 size={18} className="text-emerald-500 shrink-0" />
-              <h4 className="text-sm font-semibold text-foreground">
+              <h4 className="text-sm font-medium text-foreground">
                 cPanel Account Restored: <span className="font-mono">{result.username}</span>
               </h4>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3 pt-1">
               <div className="rounded-md border border-border/60 bg-card p-3 space-y-1">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                   <Globe size={14} className="text-brand" /> Domains ({result.domainsRestored?.length || 0})
                 </span>
                 <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
@@ -261,7 +261,7 @@ export function CpanelImporterCard() {
               </div>
 
               <div className="rounded-md border border-border/60 bg-card p-3 space-y-1">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                   <Database size={14} className="text-amber-500" /> Databases ({result.databasesRestored?.length || 0})
                 </span>
                 <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
@@ -272,7 +272,7 @@ export function CpanelImporterCard() {
               </div>
 
               <div className="rounded-md border border-border/60 bg-card p-3 space-y-1">
-                <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                   <Mail size={14} className="text-blue-500" /> Mailboxes ({result.mailboxesRestored?.length || 0})
                 </span>
                 <ul className="text-xs text-muted-foreground list-disc pl-4 space-y-0.5 max-h-24 overflow-y-auto">
@@ -288,7 +288,7 @@ export function CpanelImporterCard() {
         {/* Migration History */}
         {history.length > 0 && (
           <div className="space-y-3 pt-2 border-t border-border/60">
-            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <span className="text-xs font-medium text-muted-foreground">
               Recent Account Migrations
             </span>
             <div className="space-y-2">
@@ -299,7 +299,7 @@ export function CpanelImporterCard() {
                 >
                   <div className="flex items-center gap-2">
                     <FileArchive size={14} className="text-muted-foreground" />
-                    <span className="font-semibold text-foreground">{item.user}</span>
+                    <span className="font-medium text-foreground">{item.user}</span>
                     <Badge variant={item.status === "completed" ? "green" : "neutral"} className="text-[10px]">
                       {item.status}
                     </Badge>

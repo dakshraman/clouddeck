@@ -114,13 +114,13 @@ export function MailPage() {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Hostname
                 </p>
                 <Server size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
               <p
-                className="mt-3 truncate font-mono text-lg font-semibold text-foreground"
+                className="mt-3 truncate font-mono text-lg font-medium text-foreground"
                 title={status.hostname}
               >
                 {status.hostname || "—"}
@@ -130,13 +130,13 @@ export function MailPage() {
 
             <Card className="p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                <p className="text-xs font-medium text-muted-foreground">
                   Base directory
                 </p>
                 <FolderOpen size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
               </div>
               <p
-                className="mt-3 truncate font-mono text-lg font-semibold text-foreground"
+                className="mt-3 truncate font-mono text-lg font-medium text-foreground"
                 title={status.baseDir}
               >
                 {status.baseDir || "—"}
