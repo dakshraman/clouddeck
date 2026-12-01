@@ -1,7 +1,7 @@
 # CloudDeck
 
 <p align="center">
-  <img src="site/assets/og.png" alt="CloudDeck Control Panel" width="800" style="max-width: 100%; border-radius: 12px;" />
+  <img src="site/assets/banner.jpg" alt="CloudDeck Control Panel" width="800" style="max-width: 100%; border-radius: 12px;" />
 </p>
 
 <p align="center">
