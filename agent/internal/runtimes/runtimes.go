@@ -24,6 +24,7 @@ const (
 	KindGo     = "go"
 	KindRuby   = "ruby"
 	KindJava   = "java"
+	KindRust   = "rust"
 	KindDocker = "docker"
 	KindCustom = "custom"
 )
@@ -101,6 +102,13 @@ func Detect() []KindInfo {
 			Description: "Spring Boot executable JAR, Quarkus, or Gradle/Maven Java application.",
 			DefaultPort: 8080,
 			Versions:    detectJava(),
+		},
+		{
+			Kind:        KindRust,
+			Label:       "Rust",
+			Description: "Compiled Rust binary (Axum, Actix Web, Rocket) or `cargo run` service proxied through nginx.",
+			DefaultPort: 8080,
+			Versions:    detectRust(),
 		},
 		{
 			Kind:        KindDocker,
@@ -255,6 +263,13 @@ func detectRuby() []Runtime {
 	return []Runtime{}
 }
 
+func detectRust() []Runtime {
+	if bin, version := probe("rustc", "--version"); version != "" {
+		return []Runtime{{Kind: KindRust, Label: "Rust", Version: version, Bin: bin, Default: true}}
+	}
+	return []Runtime{}
+}
+
 func detectJava() []Runtime {
 	var found []Runtime
 	defaultBin, defaultVer := probe("java", "-version")
@@ -337,6 +352,7 @@ var fallbackPaths = map[string][]string{
 	"go":      {"/usr/local/go/bin/go", "/usr/local/bin/go", "/opt/homebrew/bin/go", "/usr/lib/go/bin/go", "/usr/bin/go", "/snap/bin/go", "/opt/go/bin/go"},
 	"ruby":    {"/usr/bin/ruby", "/usr/local/bin/ruby", "/opt/homebrew/bin/ruby", "/snap/bin/ruby", "/opt/ruby/bin/ruby"},
 	"java":    {"/usr/bin/java", "/usr/local/bin/java", "/opt/homebrew/bin/java", "/usr/lib/jvm/default-java/bin/java"},
+	"rustc":   {"/root/.cargo/bin/rustc", "/usr/local/cargo/bin/rustc", "/usr/bin/rustc", "/usr/local/bin/rustc", "/opt/homebrew/bin/rustc"},
 	"docker":  {"/usr/bin/docker", "/usr/local/bin/docker", "/opt/homebrew/bin/docker", "/Applications/Docker.app/Contents/Resources/bin/docker"},
 	"php":     {"/usr/bin/php", "/usr/local/bin/php", "/opt/homebrew/bin/php"},
 }

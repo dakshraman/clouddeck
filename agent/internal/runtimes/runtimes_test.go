@@ -4,7 +4,7 @@ import "testing"
 
 func TestDetectCoversEveryKind(t *testing.T) {
 	got := Detect()
-	want := []string{KindStatic, KindPHP, KindNode, KindPython, KindGo, KindRuby, KindJava, KindDocker, KindCustom}
+	want := []string{KindStatic, KindPHP, KindNode, KindPython, KindGo, KindRuby, KindJava, KindRust, KindDocker, KindCustom}
 	if len(got) != len(want) {
 		t.Fatalf("got %d kinds, want %d", len(got), len(want))
 	}

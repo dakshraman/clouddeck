@@ -20,9 +20,9 @@ import { CpanelImporterCard } from "@/components/migration/cpanel-importer-card"
 
 const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
-type RuntimeChoice = "static" | "php" | "node" | "python" | "go" | "ruby" | "java" | "docker" | "custom";
+type RuntimeChoice = "static" | "php" | "node" | "python" | "go" | "ruby" | "java" | "rust" | "docker" | "custom";
 
-const APP_KINDS: RuntimeChoice[] = ["node", "python", "go", "ruby", "java", "docker", "custom"];
+const APP_KINDS: RuntimeChoice[] = ["node", "python", "go", "ruby", "java", "rust", "docker", "custom"];
 
 const KIND_COPY: Record<RuntimeChoice, { title: string; description: string }> = {
   static: { title: "Static site", description: "HTML, CSS and assets from the webroot." },
@@ -32,6 +32,7 @@ const KIND_COPY: Record<RuntimeChoice, { title: string; description: string }> =
   go: { title: "Go", description: "Compiled Go binary or go run service." },
   ruby: { title: "Ruby", description: "Rack application proxied through nginx." },
   java: { title: "Java / Spring Boot", description: "Standalone Spring Boot executable JAR or Quarkus." },
+  rust: { title: "Rust", description: "Compiled Rust binary (Axum, Actix, Rocket) or cargo run service." },
   docker: { title: "Docker Container", description: "Containerized app or Compose service proxied to port." },
   custom: { title: "Custom command", description: "Any long-running process on a local port." },
 };
@@ -42,6 +43,7 @@ const DEFAULT_COMMANDS: Record<string, string> = {
   go: "./app",
   ruby: "bundle exec rackup -o 127.0.0.1 -p $PORT",
   java: "java -jar app.jar --server.port=$PORT",
+  rust: "./target/release/app",
   docker: "docker run --rm --name app-service -p 127.0.0.1:$PORT:80 nginx:alpine",
   custom: "",
 };
