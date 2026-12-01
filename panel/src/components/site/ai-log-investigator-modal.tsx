@@ -156,7 +156,7 @@ export function AiLogInvestigatorModal({
               <div className="space-y-4">
                 {/* Root Cause Banner */}
                 <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-1.5">
-                  <span className="text-[11px] font-semibold text-muted-foreground">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Identified Root Cause
                   </span>
                   <h4 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -171,7 +171,7 @@ export function AiLogInvestigatorModal({
                 {/* Fix Suggestions */}
                 {result.fixSuggestions && result.fixSuggestions.length > 0 && (
                   <div className="space-y-2">
-                    <span className="text-xs font-semibold text-muted-foreground">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Recommended Fixes
                     </span>
                     <ul className="space-y-1.5">

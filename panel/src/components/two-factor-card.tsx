@@ -271,7 +271,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">Or enter key manually</Label>
                   <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2">
-                    <code className="select-all font-mono text-xs font-semibold text-foreground">
+                    <code className="select-all font-mono text-xs font-semibold tracking-wider text-foreground">
                       {setupData.secret}
                     </code>
                     <Button

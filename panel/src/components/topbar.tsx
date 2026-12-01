@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChevronRight } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { buttonClass } from "@/components/ui/button";
 import { CommandPalette } from "@/components/command-palette";
 import { ServerSwitcher } from "@/components/fleet/server-switcher";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { ASSISTANT_EVENT } from "@/components/agents/ai-chat-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 const segmentLabels: Record<string, string> = {
@@ -21,13 +20,13 @@ const segmentLabels: Record<string, string> = {
   databases: "Databases",
   backups: "Backups",
   monitoring: "Monitoring",
-  cron: "Cron jobs",
+  cron: "Cron Jobs",
   terminal: "Terminal",
   ssh: "SSH",
   apps: "App Store",
   runtimes: "Runtimes",
-  agents: "AI agents",
-  servers: "Fleet nodes",
+  agents: "AI Agents",
+  servers: "Fleet Nodes",
   security: "Security",
 };
 
@@ -52,7 +51,7 @@ export function Topbar() {
   const crumbs = crumbsFor(pathname);
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border bg-background md:top-2 md:rounded-t-2xl">
+    <header className="sticky top-0 z-20 border-b border-border/70 bg-background/80 backdrop-blur-md md:top-2 md:rounded-t-2xl">
       <div className="flex h-14 items-center gap-2 px-3 lg:px-4">
         <SidebarTrigger className="-ml-1" />
         <span className="h-4 w-px shrink-0 bg-border" aria-hidden="true" />
@@ -89,20 +88,16 @@ export function Topbar() {
 
         <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0">
           <ServerSwitcher />
-          <button
-            type="button"
-            onClick={() => window.dispatchEvent(new Event(ASSISTANT_EVENT))}
-            className={buttonClass("ghost", "sm")}
-            aria-label="Open assistant"
-          >
-            <Bot size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Assistant</span>
-          </button>
+          <Link href="/sites/new" className={buttonClass("outline", "sm")}>
+            <Plus size={14} aria-hidden="true" />
+            <span className="hidden sm:inline">New site</span>
+            <span className="sr-only sm:hidden">New site</span>
+          </Link>
         </div>
       </div>
 
       {isMobile ? (
-        <div className="border-t border-border px-3 py-2">
+        <div className="border-t border-border/60 px-3 py-2">
           <CommandPalette />
         </div>
       ) : null}

@@ -74,16 +74,10 @@ const config: Config = {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
-        xl: "0.75rem",
-        "2xl": "0.875rem",
-      },
-      letterSpacing: {
-        tight: "-0.011em",
       },
       boxShadow: {
-        subtle: "0 1px 2px 0 hsl(200 25% 12% / 0.04)",
-        raised:
-          "0 12px 32px -16px hsl(200 25% 12% / 0.22), 0 2px 8px -4px hsl(200 25% 12% / 0.08)",
+        subtle: "0 1px 2px 0 hsl(0 0% 0% / 0.45), 0 1px 3px 0 hsl(0 0% 0% / 0.3)",
+        raised: "0 8px 24px -8px hsl(0 0% 0% / 0.65)",
       },
       keyframes: {
         "accordion-down": {

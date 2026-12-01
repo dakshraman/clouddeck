@@ -212,7 +212,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
           {/* Five Cron Expression Fields */}
           <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Cron Expression
               </span>
               <span className="font-mono text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded">

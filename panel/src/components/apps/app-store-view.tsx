@@ -578,7 +578,7 @@ export function AppStoreView() {
             {filteredCatalog.map((tpl) => (
               <div
                 key={tpl.id}
-                className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-xs hover:border-brand/50 hover:shadow-md transition-colors"
+                className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 shadow-xs hover:border-brand/50 hover:shadow-md transition-all"
               >
                 <div className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
@@ -718,7 +718,7 @@ export function AppStoreView() {
                               <span
                                 className={cn(
                                   "mr-1 h-1.5 w-1.5 rounded-full inline-block",
-                                  app.status === "running" ? "bg-emerald-500 " : "bg-gray-400",
+                                  app.status === "running" ? "bg-emerald-500 animate-pulse" : "bg-gray-400",
                                 )}
                               />
                               {app.status.toUpperCase()}

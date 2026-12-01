@@ -15,13 +15,12 @@ import {
   Send,
   Server,
   ShieldAlert,
+  Sparkles,
   Terminal,
   User,
   Wand2,
   X,
 } from "lucide-react";
-
-export const ASSISTANT_EVENT = "clouddeck:assistant";
 
 const SUGGESTED_PROMPTS = [
   { label: "Diagnose 502 Bad Gateway", icon: ShieldAlert },
@@ -36,7 +35,7 @@ export function AiChatDrawer() {
     {
       role: "assistant",
       content:
-        "CloudDeck assistant. It reads server health, sites, runtimes and background tasks. Ask about an error, a site or a service.",
+        "Hello! I am your CloudDeck AI Assistant. I have live visibility into server health, hosted sites, runtimes, and background tasks. How can I assist you today?",
     },
   ]);
   const [input, setInput] = useState("");
@@ -53,12 +52,6 @@ export function AiChatDrawer() {
       scrollToBottom();
     }
   }, [messages, isOpen]);
-
-  useEffect(() => {
-    const open = () => setIsOpen(true);
-    window.addEventListener(ASSISTANT_EVENT, open);
-    return () => window.removeEventListener(ASSISTANT_EVENT, open);
-  }, []);
 
   const handleSend = async (textToSend?: string) => {
     const prompt = (textToSend ?? input).trim();
@@ -113,18 +106,32 @@ export function AiChatDrawer() {
     setMessages([
       {
         role: "assistant",
-        content: "Conversation cleared. Ask about a server, a site or an error log.",
+        content: "Conversation cleared. How can I help you manage your server or sites?",
       },
     ]);
   };
 
   return (
     <>
+      {/* Floating Launcher Button */}
+      <div className="fixed bottom-5 right-5 z-40">
+        <button
+          type="button"
+          onClick={() => setIsOpen(true)}
+          className="group flex items-center gap-2 rounded-full border border-primary/30 bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground shadow-lg transition-all hover:scale-105 hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+          aria-label="Open AI Assistant"
+        >
+          <Sparkles size={16} className="animate-pulse" aria-hidden="true" />
+          <span>AI Assistant</span>
+          <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
+        </button>
+      </div>
+
       {/* Slide-out Drawer */}
       {isOpen ? (
-        <div className="fixed inset-0 z-50 flex justify-end bg-foreground/20 transition-opacity animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-xs transition-opacity animate-in fade-in duration-200">
           <div
-            className="flex h-full w-full max-w-lg flex-col border-l border-border bg-card shadow-raised animate-in slide-in-from-right duration-300"
+            className="flex h-full w-full max-w-lg flex-col bg-card shadow-2xl border-l border-border animate-in slide-in-from-right duration-300"
             role="dialog"
             aria-modal="true"
             aria-label="AI Assistant Chat"
@@ -222,9 +229,9 @@ export function AiChatDrawer() {
             {/* Suggestion Chips */}
             {messages.length <= 2 ? (
               <div className="border-t border-border/50 bg-muted/10 p-3">
-                <p className="mb-2 flex items-center gap-1 text-xs text-muted-foreground">
-                  <Wand2 size={12} aria-hidden="true" />
-                  Suggested prompts
+                <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Wand2 size={11} aria-hidden="true" />
+                  Suggested Inquiries
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {SUGGESTED_PROMPTS.map((p) => {
@@ -234,9 +241,9 @@ export function AiChatDrawer() {
                         key={p.label}
                         type="button"
                         onClick={() => void handleSend(p.label)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-background px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
                       >
-                        <Icon size={12} aria-hidden="true" />
+                        <Icon size={11} aria-hidden="true" />
                         <span>{p.label}</span>
                       </button>
                     );

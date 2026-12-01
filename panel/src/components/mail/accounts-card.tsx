@@ -493,7 +493,7 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-muted-foreground">
+                  <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-5 py-3 text-left font-medium">Email</th>
                     <th className="px-5 py-3 text-left font-medium">Quota</th>
                     <th className="px-5 py-3 text-right font-medium">Usage</th>

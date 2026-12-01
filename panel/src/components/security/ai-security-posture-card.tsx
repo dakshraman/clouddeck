@@ -126,7 +126,7 @@ export function AiSecurityPostureCard() {
               AI Security Posture &amp; Hardening
               <Badge
                 variant={score >= 85 ? "green" : score >= 60 ? "amber" : "red"}
-                className="text-xs font-mono font-medium"
+                className="text-xs font-mono font-bold"
               >
                 Security Score: {score}/100
               </Badge>
@@ -189,7 +189,7 @@ export function AiSecurityPostureCard() {
             {/* Posture Score Banner */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-lg border border-border/80 bg-muted/20 p-4">
               <div className="space-y-1">
-                <span className="text-xs font-semibold text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Host Compliance &amp; Hardening Level
                 </span>
                 <p className="text-sm font-semibold text-foreground">
@@ -204,15 +204,15 @@ export function AiSecurityPostureCard() {
 
               <div className="flex items-center gap-2 shrink-0">
                 <div className="rounded-lg bg-card border border-border/80 px-3.5 py-2 text-center">
-                  <div className="text-2xl font-medium font-mono text-emerald-500">{score}</div>
-                  <div className="text-[10px] font-semibold text-muted-foreground">Health Index</div>
+                  <div className="text-2xl font-bold font-mono text-emerald-500">{score}</div>
+                  <div className="text-[10px] uppercase font-semibold text-muted-foreground">Health Index</div>
                 </div>
               </div>
             </div>
 
             {/* Findings List */}
             <div className="space-y-2.5">
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Evaluated Security Rules ({posture?.findings?.length || 0})
               </span>
               <div className="space-y-2">

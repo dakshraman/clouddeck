@@ -8,51 +8,52 @@
   html[data-theme="clouddeck"] {
     color-scheme: light;
 
-    /* CloudDeck Uni palette, chrome kept quiet:
-       marine teal is the one accent; warm neutrals carry every surface.
-       #FAF7F5 canvas, #235361 marine, #74B8CC sky, #FAAA93 peach. */
-    --background: 33 22% 96.8%;
-    --foreground: 199 28% 11%;
+    /* CloudDeck Uni Primary Palette merged into Daylight:
+       #FAF7F5 (Warm Canvas), #FFFFFF (Clean Card Surface), #14242B (Deep Marine Charcoal),
+       #235361 (Deep Marine Teal), #74B8CC (Sky Powder Teal), #FAAA93 (Pastel Peach),
+       #6494AC (Dusty Steel Teal), #886351 (Warm Chestnut), #D2ADAC (Soft Mauve Rose) */
+    --background: 0 0% 100%;
+    --foreground: 215 20% 15%;
 
-    --card: 40 36% 99.3%;
-    --card-foreground: 199 28% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 215 20% 15%;
 
-    --popover: 40 36% 99.3%;
-    --popover-foreground: 199 28% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 215 20% 15%;
 
-    --primary: 194 47% 26%;
-    --primary-foreground: 40 40% 99%;
+    --primary: 220 90% 55%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 33 16% 92%;
-    --secondary-foreground: 199 26% 14%;
+    --secondary: 215 20% 93%;
+    --secondary-foreground: 215 20% 15%;
 
-    --muted: 33 16% 93%;
-    --muted-foreground: 200 11% 38%;
+    --muted: 215 20% 85%;
+    --muted-foreground: 215 20% 35%;
 
-    --accent: 190 26% 92%;
-    --accent-foreground: 194 47% 18%;
+    --accent: 220 85% 50%;
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 358 58% 42%;
+    --destructive: 0 85% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --success: 158 46% 29%;
-    --warning: 28 72% 33%;
+    --success: 140 60% 45%;
+    --warning: 55 75% 45%;
 
-    --border: 33 12% 86%;
-    --input: 33 11% 79%;
-    --ring: 194 50% 38%;
+    --border: 215 15% 88%;
+    --input: 215 15% 85%;
+    --ring: 220 85% 45%;
     --radius: 0.625rem;
 
-    --sidebar: 33 19% 94.4%;
-    --sidebar-foreground: 199 28% 13%;
-    --sidebar-border: 33 12% 87%;
-    --sidebar-accent: 190 24% 90%;
-    --sidebar-accent-foreground: 194 47% 18%;
-    --sidebar-primary: 194 47% 26%;
-    --sidebar-primary-foreground: 40 40% 99%;
-    --sidebar-ring: 194 50% 38%;
+    --sidebar: 215 15% 95.5%;
+    --sidebar-foreground: 215 20% 15%;
+    --sidebar-border: 215 15% 88%;
+    --sidebar-accent: 220 75% 55%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-primary: 220 85% 55%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-ring: 220 85% 45%;
 
-    --brand: 194 50% 28%;
+    --brand: 220 85% 55%;
 
     --uni-sky: #74B8CC;
     --uni-marine: #235361;

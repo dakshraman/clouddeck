@@ -359,7 +359,7 @@ export default function SshPage() {
             <CardBody className="grid gap-4">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Hostname</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Hostname</p>
                   <p
                     className="mt-1 truncate font-mono text-sm text-foreground"
                     title={status.hostname}
@@ -368,17 +368,17 @@ export default function SshPage() {
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">Port</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Port</p>
                   <p className="mt-1 font-mono text-sm text-foreground">{status.port}</p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">User</p>
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">User</p>
                   <p className="mt-1 truncate font-mono text-sm text-foreground" title={status.user}>
                     {status.user || "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs font-medium text-muted-foreground">
+                  <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                     Authorized keys file
                   </p>
                   <p
@@ -391,7 +391,7 @@ export default function SshPage() {
               </div>
 
               <div className="grid gap-2 rounded-lg border border-border bg-background/40 p-4">
-                <p className="text-xs font-medium text-muted-foreground">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                   Connect from your machine
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -583,7 +583,7 @@ export default function SshPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-muted-foreground">
+                      <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-5 py-3 text-left font-medium">Type</th>
                         <th className="px-5 py-3 text-left font-medium">Fingerprint</th>
                         <th className="px-5 py-3 text-left font-medium">Comment</th>
@@ -801,7 +801,7 @@ export default function SshPage() {
                     </Button>
                   </div>
                   <div className="grid gap-1.5">
-                    <p className="text-xs font-medium text-muted-foreground">
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       Public key
                     </p>
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background/60 p-2.5">
@@ -852,7 +852,7 @@ export default function SshPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
-                      <tr className="text-xs text-muted-foreground">
+                      <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-5 py-3 text-left font-medium">Name</th>
                         <th className="px-5 py-3 text-left font-medium">Type</th>
                         <th className="px-5 py-3 text-left font-medium">Fingerprint</th>

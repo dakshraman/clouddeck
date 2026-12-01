@@ -319,7 +319,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
           {/* Quick Overview Grid */}
           <div className="grid gap-3 sm:grid-cols-4 rounded-lg border border-border/80 bg-muted/20 p-4">
             <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Cloud size={13} /> Target Cloud
               </span>
               <p className="text-sm font-semibold text-foreground capitalize">
@@ -331,7 +331,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Calendar size={13} /> Schedule
               </span>
               <p className="text-sm font-semibold text-foreground capitalize">
@@ -343,7 +343,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <HardDrive size={13} /> Retention
               </span>
               <p className="text-sm font-semibold text-foreground">
@@ -353,7 +353,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
             </div>
 
             <div className="space-y-1">
-              <span className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                 <Clock size={13} /> Last Execution
               </span>
               <p className="text-sm font-semibold text-foreground">
@@ -380,7 +380,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
           {lastBackupResult && lastBackupResult.archives && lastBackupResult.archives.length > 0 && (
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <h5 className="text-xs font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                <h5 className="text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                   <CheckCircle2 size={14} /> Direct S3 Backup Completed
                 </h5>
                 {lastBackupResult.pruned !== undefined && lastBackupResult.pruned > 0 && (
@@ -458,7 +458,7 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
                       key={preset.id}
                       type="button"
                       onClick={() => handleSelectPreset(preset)}
-                      className={`flex flex-col items-start p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
+                      className={`flex flex-col items-start p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                         config.provider === preset.id
                           ? "border-brand bg-brand/10 text-brand font-semibold shadow-sm"
                           : "border-border hover:border-border/80 bg-card text-foreground"

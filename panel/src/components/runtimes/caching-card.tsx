@@ -217,7 +217,7 @@ export function CachingCard() {
             {/* UNIX Domain Socket Copy */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border/80 bg-card p-3.5">
               <div className="space-y-0.5 min-w-0">
-                <span className="text-xs font-semibold text-muted-foreground">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   UNIX Socket Path (Recommended for zero network overhead)
                 </span>
                 <p className="font-mono text-sm text-foreground break-all">{socketPath}</p>

@@ -260,7 +260,7 @@ export function PanelSSLDialog({
               <div className="rounded-lg border border-border bg-card/60 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 " />
+                    <span className="flex h-2 w-2 rounded-full bg-emerald-600 dark:bg-emerald-400 animate-pulse" />
                     <span className="text-xs font-semibold text-foreground">
                       Current SSL Certificate
                     </span>
@@ -347,7 +347,7 @@ export function PanelSSLDialog({
                   <div className="w-full border-t border-border" />
                 </div>
                 <div className="relative flex justify-center">
-                  <span className="bg-popover px-2 text-[11px] font-medium text-muted-foreground">
+                  <span className="bg-popover px-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                     Replace or Reinstall Certificate
                   </span>
                 </div>

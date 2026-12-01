@@ -492,10 +492,10 @@ function TerminalContent() {
       ) : null}
 
       {state === "ready" && status ? (
-        <div ref={shellRef} className={cn("w-full transition-colors duration-200", fullPage && "flex h-screen flex-col bg-background")}>
+        <div ref={shellRef} className={cn("w-full transition-all duration-200", fullPage && "flex h-screen flex-col bg-background")}>
           <div
             className={cn(
-              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] shadow-2xl transition-colors",
+              "flex flex-col overflow-hidden rounded-xl border border-zinc-800/80 bg-[#080c14] shadow-2xl transition-all",
               fullPage && "h-screen rounded-none border-0 shadow-none",
             )}
           >
@@ -554,15 +554,15 @@ function TerminalContent() {
                       className={cn(
                         "h-2 w-2 rounded-full",
                         phase === "running"
-                          ? "bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.6)] "
+                          ? "bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.6)] animate-pulse"
                           : phase === "starting"
-                          ? "bg-amber-400 "
+                          ? "bg-amber-400 animate-pulse"
                           : "bg-zinc-600",
                       )}
                     />
                     <span
                       className={cn(
-                        "text-[10px] font-semibold",
+                        "text-[10px] font-semibold uppercase tracking-wider",
                         phase === "running"
                           ? "text-emerald-400"
                           : phase === "starting"

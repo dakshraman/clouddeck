@@ -359,7 +359,7 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="text-xs text-muted-foreground">
+                  <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                     <th className="px-5 py-3 text-left font-medium">Source</th>
                     <th className="px-2 py-3" aria-hidden="true" />
                     <th className="w-full max-w-0 px-5 py-3 text-left font-medium">Forward to</th>

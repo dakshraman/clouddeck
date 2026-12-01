@@ -176,7 +176,7 @@ export function RedirectsCard({ domain }: { domain: string }) {
           <div className="overflow-x-auto border-t border-border">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-xs text-muted-foreground">
+                <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="py-3 pr-5 text-left font-medium">From</th>
                   <th className="py-3 pr-5 text-left font-medium">To</th>
                   <th className="py-3 pr-5 text-left font-medium">Type</th>

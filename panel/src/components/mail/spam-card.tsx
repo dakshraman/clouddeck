@@ -135,7 +135,7 @@ export function SpamCard() {
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <Filter size={14} className="text-amber-500" /> Mark as Spam Score
                   </span>
-                  <span className="font-mono text-xs font-medium text-amber-500">
+                  <span className="font-mono text-xs font-bold text-amber-500">
                     {config.spamScoreThreshold.toFixed(1)}
                   </span>
                 </div>
@@ -165,7 +165,7 @@ export function SpamCard() {
                   <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
                     <ShieldAlert size={14} className="text-red-500" /> Outright Reject Score
                   </span>
-                  <span className="font-mono text-xs font-medium text-red-500">
+                  <span className="font-mono text-xs font-bold text-red-500">
                     {config.rejectScoreThreshold.toFixed(1)}
                   </span>
                 </div>

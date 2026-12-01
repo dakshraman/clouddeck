@@ -168,7 +168,7 @@ export function InstalledAppCard({
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base font-medium text-foreground">
+                <CardTitle className="text-base font-bold text-foreground">
                   {appInfo.name || "Installed Application"}
                 </CardTitle>
                 <Badge variant="green" className="text-xs">
@@ -221,14 +221,14 @@ export function InstalledAppCard({
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-[11px] font-medium text-muted-foreground">Webroot</div>
+              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Webroot</div>
               <div className="mt-1 font-mono text-xs text-foreground truncate" title={appInfo.webroot}>
                 {appInfo.webroot || `/www/wwwroot/${domain}`}
               </div>
             </div>
 
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-              <div className="text-[11px] font-medium text-muted-foreground">Site Access</div>
+              <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Site Access</div>
               <div className="mt-1 flex items-center gap-2 text-xs">
                 <a
                   href={`http://${domain}`}
@@ -245,7 +245,7 @@ export function InstalledAppCard({
 
             {appInfo.adminUrl ? (
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                <div className="text-[11px] font-medium text-muted-foreground">Admin Dashboard</div>
+                <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Admin Dashboard</div>
                 <div className="mt-1 flex items-center gap-2 text-xs">
                   <a
                     href={appInfo.adminUrl}
@@ -263,7 +263,7 @@ export function InstalledAppCard({
 
             {hasDb ? (
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
-                <div className="text-[11px] font-medium text-muted-foreground">Database</div>
+                <div className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Database</div>
                 <div className="mt-1 flex items-center justify-between">
                   <span className="font-mono text-xs text-foreground truncate">{meta.dbName}</span>
                   <button
@@ -281,7 +281,7 @@ export function InstalledAppCard({
           {showCreds && hasDb ? (
             <div className="rounded-xl border border-border/80 bg-muted/30 p-4">
               <div className="flex items-center justify-between pb-2 mb-3 border-b border-border/40">
-                <h4 className="text-xs font-semibold text-foreground">
+                <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider">
                   Database &amp; App Credentials
                 </h4>
                 <div className="flex items-center gap-2">

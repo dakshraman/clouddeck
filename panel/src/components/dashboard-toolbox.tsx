@@ -1,7 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { ChevronRight, type LucideIcon } from "lucide-react";
 import {
   Activity,
   Archive,
@@ -17,7 +19,7 @@ import {
   Settings,
   SquareTerminal,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
 
 interface Tool {
   href: string;
@@ -62,7 +64,7 @@ const sections: ToolSection[] = [
     title: "System",
     tools: [
       { href: "/monitoring", label: "Monitoring", description: "Host metrics and web-stack services.", icon: Activity },
-      { href: "/cron", label: "Cron jobs", description: "Scheduled tasks per site.", icon: Clock },
+      { href: "/cron", label: "Cron Jobs", description: "Scheduled tasks per site.", icon: Clock },
       { href: "/terminal", label: "Terminal", description: "In-browser shell on the server.", icon: SquareTerminal },
       { href: "/ssh", label: "SSH", description: "Authorized SSH keys.", icon: KeyRound },
     ],
@@ -77,40 +79,96 @@ const sections: ToolSection[] = [
 ];
 
 export function DashboardToolbox() {
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  function toggle(id: string) {
+    setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
   return (
-    <Card>
-      <div className="border-b border-border px-5 py-4">
-        <h2 className="text-sm font-medium text-card-foreground">Shortcuts</h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">Every part of the panel, one click away.</p>
-      </div>
-      <div className="grid gap-x-6 px-5 py-3 md:grid-cols-2">
-        {sections.map((section) => (
-          <section key={section.id} className="py-2">
-            <h3 className="mb-1 text-xs font-medium text-muted-foreground">{section.title}</h3>
-            <ul>
-              {section.tools.map((tool) => {
-                const Icon = tool.icon;
-                return (
-                  <li key={tool.href}>
-                    <Link
-                      href={tool.href}
-                      className="group flex h-9 items-center gap-2.5 rounded-md px-2 -mx-2 text-[13px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Icon
-                        size={16}
-                        className="shrink-0 text-muted-foreground/70 transition-colors group-hover:text-brand"
-                        aria-hidden="true"
-                      />
-                      <span className="shrink-0 font-medium text-card-foreground">{tool.label}</span>
-                      <span className="truncate text-xs text-muted-foreground">{tool.description}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+    <div className="grid gap-4">
+      {sections.map((section) => {
+        const isCollapsed = collapsed[section.id] ?? false;
+        return (
+          <section
+            key={section.id}
+            aria-labelledby={`toolbox-${section.id}`}
+            className="overflow-hidden rounded-xl border border-border bg-card shadow-subtle"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5">
+              <h2
+                id={`toolbox-${section.id}`}
+                className="text-[13px] font-semibold tracking-tight text-card-foreground"
+              >
+                {section.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => toggle(section.id)}
+                aria-expanded={!isCollapsed}
+                aria-label={`${isCollapsed ? "Expand" : "Collapse"} ${section.title} tools`}
+                className="cursor-pointer rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <motion.span
+                  animate={{ rotate: isCollapsed ? 0 : 90 }}
+                  transition={{ type: "spring", stiffness: 420, damping: 30 }}
+                  className="flex"
+                  aria-hidden="true"
+                >
+                  <ChevronRight size={14} />
+                </motion.span>
+              </button>
+            </div>
+
+            <AnimatePresence initial={false}>
+              {!isCollapsed ? (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.25, 0.1, 0.25, 1] }}
+                  className="overflow-hidden"
+                >
+                  <ul className="grid gap-1.5 p-2.5 sm:grid-cols-2 xl:grid-cols-3">
+                    {section.tools.map((tool) => {
+                      const Icon = tool.icon;
+                      return (
+                        <li key={tool.href}>
+                          <Link
+                            href={tool.href}
+                            aria-label={`${tool.label}: ${tool.description}`}
+                            className={cn(
+                              "group flex items-start gap-3 rounded-lg border border-transparent p-2.5 transition-colors",
+                              "hover:border-border hover:bg-accent/60",
+                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            )}
+                          >
+                            <motion.span
+                              whileHover={{ scale: 1.05, rotate: -2 }}
+                              transition={{ type: "spring", stiffness: 500, damping: 22 }}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-brand"
+                            >
+                              <Icon size={16} aria-hidden="true" />
+                            </motion.span>
+                            <span className="min-w-0">
+                              <span className="block text-[13px] font-medium text-card-foreground">
+                                {tool.label}
+                              </span>
+                              <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
+                                {tool.description}
+                              </span>
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
           </section>
-        ))}
-      </div>
-    </Card>
+        );
+      })}
+    </div>
   );
 }

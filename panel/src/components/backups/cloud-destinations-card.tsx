@@ -422,7 +422,7 @@ export function CloudDestinationsCard() {
           </div>
         ) : (
           <div className="space-y-3">
-            <span className="text-xs font-semibold text-muted-foreground">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Configured Storage Providers ({destinations.length})
             </span>
             <div className="grid gap-3 sm:grid-cols-2">

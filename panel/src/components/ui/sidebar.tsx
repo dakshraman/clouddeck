@@ -304,11 +304,11 @@ export function SidebarMenuItem({ className, ...props }: HTMLAttributes<HTMLLIEl
 
 const sidebarMenuButtonVariants = cva(
   [
-    "peer/menu-button group/menu-button flex w-full cursor-pointer select-none items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm font-medium outline-none transition-colors",
+    "peer/menu-button group/menu-button flex w-full cursor-pointer select-none items-center gap-2.5 overflow-hidden rounded-lg px-3 text-left text-sm font-medium outline-none transition-[width,height,padding,background-color,color]",
     "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
     "focus-visible:ring-2 focus-visible:ring-sidebar-ring",
     "disabled:pointer-events-none disabled:opacity-50",
-    "data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:ring-1 data-[active=true]:ring-inset data-[active=true]:ring-sidebar-border",
+    "data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground",
     "[&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0",
     "group-data-[collapsible=icon]/sidebar:h-8 group-data-[collapsible=icon]/sidebar:w-8 group-data-[collapsible=icon]/sidebar:justify-center group-data-[collapsible=icon]/sidebar:p-0",
   ].join(" "),

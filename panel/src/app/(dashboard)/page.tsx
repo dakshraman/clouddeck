@@ -8,7 +8,6 @@ import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusLamp } from "@/components/ui/status-lamp";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardToolbox } from "@/components/dashboard-toolbox";
 import { EmptyState } from "@/components/empty-state";
@@ -22,28 +21,28 @@ import {
   titleCase,
   usageTone,
 } from "@/components/format";
-import { Activity, Cpu, HardDrive, MemoryStick, Plus, X } from "lucide-react";
+import { Activity, AlertCircle, CheckCircle, Cpu, HardDrive, MemoryStick, Plus, X } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 type LoadState = "loading" | "ready" | "error";
 
-const levelClass: Record<string, string> = {
-  red: "bg-destructive",
-  amber: "bg-warning",
+const toneBar: Record<string, string> = {
+  red: "bg-red-500",
+  amber: "bg-amber-500",
   indigo: "bg-brand",
-  green: "bg-success",
+  green: "bg-emerald-500",
 };
 
 function InfoRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-3 py-2">
       <dt className="shrink-0 text-xs text-muted-foreground">{label}</dt>
-      <dd className="tabular min-w-0 truncate text-right text-[13px] text-card-foreground">{children}</dd>
+      <dd className="min-w-0 truncate text-right text-[13px] text-card-foreground">{children}</dd>
     </div>
   );
 }
 
-function Meter({
+function MeterRow({
   label,
   used,
   total,
@@ -58,112 +57,27 @@ function Meter({
 }) {
   const percent = percentOf(used, total);
   const tone = usageTone(percent);
-  const shown = Math.min(100, Math.max(0, percent));
-
   return (
-    <div className="px-5 py-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Icon size={16} className="text-muted-foreground/70" aria-hidden="true" />
+    <div className="py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Icon size={13} className="text-muted-foreground/80" aria-hidden="true" />
           {label}
         </span>
-        <span className="tabular text-xs text-muted-foreground">
-          {unit === "percent" ? "of 100%" : `of ${formatBytes(total)}`}
+        <span className="tabular text-[13px] font-medium text-card-foreground">
+          {Math.round(percent)}%
         </span>
       </div>
-
-      <div className="mt-2 flex items-baseline gap-1">
-        <span className="tabular text-3xl font-medium leading-none text-foreground">
-          {Math.round(percent)}
-        </span>
-        <span className="text-sm text-muted-foreground">%</span>
-      </div>
-
-      <div className="relative mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
-          className={cn("h-full rounded-full transition-[width] duration-300", levelClass[tone])}
-          style={{ width: `${shown}%` }}
+          className={cn("h-full rounded-full transition-all duration-500", toneBar[tone])}
+          style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
         />
-        {[25, 50, 75].map((tick) => (
-          <span
-            key={tick}
-            className="absolute top-0 h-full w-px bg-card/90"
-            style={{ left: `${tick}%` }}
-            aria-hidden="true"
-          />
-        ))}
       </div>
-
-      <p className="tabular mt-2 text-xs text-muted-foreground">
-        {unit === "percent"
-          ? `${Math.round(percent)}% in use`
-          : `${formatBytes(used)} of ${formatBytes(total)}`}
+      <p className="tabular mt-1 text-[11px] text-muted-foreground">
+        {unit === "percent" ? `${Math.round(percent)}% of 100%` : `${formatBytes(used)} of ${formatBytes(total)}`}
       </p>
     </div>
-  );
-}
-
-function HostHealth({
-  system,
-  loading,
-}: {
-  system: SystemInfo | null;
-  loading: boolean;
-}) {
-  return (
-    <Card className="mb-6 overflow-hidden">
-      <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-sm font-medium text-card-foreground">Host health</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Live readings from this server.
-          </p>
-        </div>
-        {system ? (
-          <div className="flex items-center gap-4">
-            <StatusLamp
-              tone={system.dryRun ? "warn" : "ok"}
-              label={system.dryRun ? "Dry run" : "Agent live"}
-            />
-            <span className="font-mono text-xs text-muted-foreground">
-              {system.hostname} · v{system.agentVersion ?? "unknown"}
-            </span>
-          </div>
-        ) : null}
-      </div>
-
-      {loading ? (
-        <div className="grid gap-4 px-5 py-6 sm:grid-cols-3">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
-      ) : system ? (
-        <div className="grid divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <Meter
-            label="CPU"
-            used={system.cpu.usagePercent}
-            total={100}
-            icon={Cpu}
-            unit="percent"
-          />
-          <Meter
-            label="Memory"
-            used={system.memory.usedBytes}
-            total={system.memory.totalBytes}
-            icon={MemoryStick}
-          />
-          <Meter
-            label="Disk"
-            used={system.disk.usedBytes}
-            total={system.disk.totalBytes}
-            icon={HardDrive}
-          />
-        </div>
-      ) : (
-        <p className="px-5 py-6 text-xs text-muted-foreground">No metrics available.</p>
-      )}
-    </Card>
   );
 }
 
@@ -266,7 +180,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Dashboard"
-        description="Sites, data and host health on this server."
+        description="Manage your sites, data, and server services from one place."
         actions={
           <Link href="/sites/new" className={buttonClass("primary", "md")}>
             <Plus size={16} aria-hidden="true" />
@@ -281,33 +195,35 @@ export default function DashboardPage() {
         </Alert>
       ) : null}
       {unacknowledgedFailedTasks.length > 0 ? (
-        <Alert variant="warning" className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-          <span>
-            {unacknowledgedFailedTasks.length === 1
-              ? "The latest agent operation failed. Review recent tasks for details."
-              : `${unacknowledgedFailedTasks.length} recent agent operations failed. Review recent tasks for details.`}
-          </span>
-          <span className="flex shrink-0 items-center gap-3">
+        <Alert variant="warning" className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <span>
+              {unacknowledgedFailedTasks.length === 1
+                ? "The latest agent operation failed. Review Recent tasks for details."
+                : `${unacknowledgedFailedTasks.length} recent agent operations failed. Review Recent tasks for details.`}
+            </span>
+          </div>
+          <div className="flex shrink-0 items-center gap-3">
             <button
               type="button"
               onClick={() => {
                 setTaskFilter("failed");
                 document.getElementById("recent-tasks")?.scrollIntoView({ behavior: "smooth" });
               }}
-              className="text-xs font-medium text-foreground underline underline-offset-2 hover:text-brand"
+              className="text-xs font-semibold text-amber-800 dark:text-amber-300 underline underline-offset-2 hover:opacity-80"
             >
               View failed tasks ({unacknowledgedFailedTasks.length})
             </button>
             <button
               type="button"
               onClick={dismissFailedTasks}
-              className="flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
               title="Dismiss warning"
             >
-              <X size={14} aria-hidden="true" />
+              <X size={13} aria-hidden="true" />
               Dismiss
             </button>
-          </span>
+          </div>
         </Alert>
       ) : null}
       {expiringCertificates.length > 0 ? (
@@ -319,54 +235,49 @@ export default function DashboardPage() {
         </Alert>
       ) : null}
 
-      <HostHealth system={system} loading={loading} />
-
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           <DashboardToolbox />
 
           <Card id="recent-tasks">
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <CardTitle>Recent tasks</CardTitle>
                 <CardDescription>Latest operations handled by the agent.</CardDescription>
               </div>
-              <div className="flex items-center gap-1 self-start sm:self-auto">
+              <div className="flex items-center gap-1.5 self-start sm:self-auto">
                 <button
                   type="button"
                   onClick={() => setTaskFilter("all")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     taskFilter === "all"
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
-                  )}
+                      ? "bg-secondary text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                  }`}
                 >
-                  All <span className="tabular">{tasks?.length ?? 0}</span>
+                  All ({tasks?.length ?? 0})
                 </button>
                 <button
                   type="button"
                   onClick={() => setTaskFilter("failed")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     taskFilter === "failed"
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
-                  )}
+                      ? "bg-red-500/20 text-red-700 dark:text-red-400 font-semibold shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                  }`}
                 >
-                  Failed <span className="tabular">{failedTasks.length}</span>
+                  Failed ({failedTasks.length})
                 </button>
                 <button
                   type="button"
                   onClick={() => setTaskFilter("succeeded")}
-                  className={cn(
-                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
                     taskFilter === "succeeded"
-                      ? "bg-secondary text-foreground"
-                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground",
-                  )}
+                      ? "bg-secondary text-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                  }`}
                 >
-                  Succeeded <span className="tabular">{succeededTasks.length}</span>
+                  Succeeded ({succeededTasks.length})
                 </button>
               </div>
             </CardHeader>
@@ -419,13 +330,13 @@ export default function DashboardPage() {
                             ) : null}
                           </div>
                           {failureLine ? (
-                            <p className="mt-1 truncate font-mono text-xs text-destructive" title={failureLine}>
+                            <p className="mt-1 truncate font-mono text-xs text-red-500 dark:text-red-400" title={failureLine}>
                               {failureLine}
                             </p>
                           ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-3">
-                          <span className="tabular text-xs text-muted-foreground">{relativeTime(task.createdAt)}</span>
+                          <span className="text-xs text-muted-foreground">{relativeTime(task.createdAt)}</span>
                           <Badge variant={taskStatusVariant(task.status)}>{titleCase(task.status)}</Badge>
                         </div>
                       </li>
@@ -453,10 +364,9 @@ export default function DashboardPage() {
             <CardHeader>
               <CardTitle>Server information</CardTitle>
               {system ? (
-                <StatusLamp
-                  tone={system.dryRun ? "warn" : "ok"}
-                  label={system.dryRun ? "Dry run" : "Live"}
-                />
+                <Badge variant={system.dryRun ? "amber" : "green"}>
+                  {system.dryRun ? "Dry run" : "Live"}
+                </Badge>
               ) : null}
             </CardHeader>
             <div className="px-5 pb-4">
@@ -483,8 +393,47 @@ export default function DashboardPage() {
                 </dl>
               ) : (
                 <p className="py-2 text-xs text-muted-foreground">
-                  Agent unreachable. Server details are unavailable.
+                  Agent unreachable — server details are unavailable.
                 </p>
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Server health</CardTitle>
+            </CardHeader>
+            <div className="px-5 pb-4">
+              {loading ? (
+                <div className="grid gap-2.5 py-2">
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                </div>
+              ) : system ? (
+                <div className="divide-y divide-border/70">
+                  <MeterRow
+                    label="CPU usage"
+                    used={system.cpu.usagePercent}
+                    total={100}
+                    icon={Cpu}
+                    unit="percent"
+                  />
+                  <MeterRow
+                    label="Memory"
+                    used={system.memory.usedBytes}
+                    total={system.memory.totalBytes}
+                    icon={MemoryStick}
+                  />
+                  <MeterRow
+                    label="Disk"
+                    used={system.disk.usedBytes}
+                    total={system.disk.totalBytes}
+                    icon={HardDrive}
+                  />
+                </div>
+              ) : (
+                <p className="py-2 text-xs text-muted-foreground">No metrics available.</p>
               )}
             </div>
           </Card>

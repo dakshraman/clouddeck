@@ -106,7 +106,7 @@ export function ArchivesCard({ backups, onRefresh }: ArchivesCardProps) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-xs text-muted-foreground">
+              <tr className="text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-5 py-3 text-left font-medium">Archive</th>
                 <th className="px-5 py-3 text-left font-medium">Kind</th>
                 <th className="px-5 py-3 text-left font-medium">Source</th>
@@ -133,11 +133,11 @@ export function ArchivesCard({ backups, onRefresh }: ArchivesCardProps) {
                           {archive.id}
                         </span>
                         {archive.id.endsWith(".zip") ? (
-                          <Badge variant="green" className="text-[10px] font-semibold">
+                          <Badge variant="green" className="text-[10px] font-semibold uppercase tracking-wider">
                             ZIP
                           </Badge>
                         ) : (
-                          <Badge variant="neutral" className="text-[10px]">
+                          <Badge variant="neutral" className="text-[10px] uppercase tracking-wider">
                             Legacy
                           </Badge>
                         )}

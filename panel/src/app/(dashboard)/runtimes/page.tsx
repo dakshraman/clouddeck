@@ -237,7 +237,7 @@ export default function RuntimesPage() {
                 </CardHeader>
                 <CardBody className="grid gap-5">
                   <div>
-                    <p className="mb-1 text-xs font-medium text-muted-foreground">
+                    <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                       Installed
                     </p>
                     {rows.length === 0 ? (

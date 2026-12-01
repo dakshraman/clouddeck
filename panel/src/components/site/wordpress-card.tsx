@@ -368,7 +368,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
             <div className="rounded-lg border border-border/80 bg-muted/20 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="space-y-0.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <Layers size={14} className="text-brand" /> 1-Click Staging Cloner
                   </h4>
                   <p className="text-xs text-muted-foreground">
@@ -488,7 +488,7 @@ export function WordPressCard({ domain }: WordPressCardProps) {
             <div className="rounded-lg border border-border/80 bg-card p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
                 <div className="space-y-0.5">
-                  <h4 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                     <ArrowUpCircle size={14} className="text-amber-500" /> Update Manager
                   </h4>
                   <p className="text-xs text-muted-foreground">
