@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.66"
+const Version = "0.6.67"
 
 const maxBodyBytes = 1 << 20
 
@@ -496,6 +496,8 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /api/postgres/users", s.handlePostgresCreateUser)
 	mux.HandleFunc("DELETE /v1/postgres/users/{name}", s.handlePostgresDeleteUser)
 	mux.HandleFunc("DELETE /api/postgres/users/{name}", s.handlePostgresDeleteUser)
+	mux.HandleFunc("GET /v1/postgres/viewer/status", s.handlePostgresViewerStatus)
+	mux.HandleFunc("POST /v1/postgres/viewer/install", s.handlePostgresViewerInstall)
 
 	// AI Security Posture & Hardening Scanner
 	mux.HandleFunc("GET /v1/security/posture", s.handleGetSecurityPosture)

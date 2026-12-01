@@ -223,7 +223,7 @@ export default function DatabasesPage() {
             disabled={!available}
             onRefresh={refresh}
           />
-          {pmaStatus && !pmaStatus.installed ? <PmaCard onInstalled={refresh} /> : null}
+          {pmaStatus && (!pmaStatus.installed || !pmaStatus.reachable) ? <PmaCard onInstalled={refresh} /> : null}
           <RemoteMysqlCard available={available} />
           <S3BackupCard databases={databases} />
         </div>

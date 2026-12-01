@@ -158,3 +158,26 @@ func (s *Server) handlePostgresDeleteUser(w http.ResponseWriter, r *http.Request
 		"username": name,
 	})
 }
+
+// handlePostgresViewerStatus returns the PostgreSQL web viewer (Adminer) status.
+func (s *Server) handlePostgresViewerStatus(w http.ResponseWriter, r *http.Request) {
+	if s.postgres == nil {
+		writeError(w, apierr.Internal("postgres service is not initialized"))
+		return
+	}
+	writeJSON(w, http.StatusOK, s.postgres.ViewerStatus())
+}
+
+// handlePostgresViewerInstall downloads and configures Adminer for PostgreSQL.
+func (s *Server) handlePostgresViewerInstall(w http.ResponseWriter, r *http.Request) {
+	if s.postgres == nil {
+		writeError(w, apierr.Internal("postgres service is not initialized"))
+		return
+	}
+	st, err := s.postgres.InstallViewer(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}

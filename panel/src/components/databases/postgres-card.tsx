@@ -35,6 +35,8 @@ import {
 
 export function PostgresCard() {
   const [status, setStatus] = useState<PostgresStatus | null>(null);
+  const [viewer, setViewer] = useState<{ installed: boolean; reachable: boolean; port: number; tool: string } | null>(null);
+  const [installingViewer, setInstallingViewer] = useState(false);
   const [databases, setDatabases] = useState<PostgresDatabase[]>([]);
   const [users, setUsers] = useState<PostgresUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,15 +62,17 @@ export function PostgresCard() {
   const loadData = useCallback(async () => {
     setError(null);
     try {
-      const [statusRes, dbsRes, usersRes] = await Promise.allSettled([
+      const [statusRes, dbsRes, usersRes, viewerRes] = await Promise.allSettled([
         apiFetch<PostgresStatus>("/api/postgres/status"),
         apiFetch<PostgresDatabasesResponse>("/api/postgres/databases"),
         apiFetch<PostgresUsersResponse>("/api/postgres/users"),
+        apiFetch<{ installed: boolean; reachable: boolean; port: number; tool: string }>("/api/postgres/viewer/status"),
       ]);
 
       if (statusRes.status === "fulfilled") setStatus(statusRes.value);
       if (dbsRes.status === "fulfilled") setDatabases(dbsRes.value.databases || []);
       if (usersRes.status === "fulfilled") setUsers(usersRes.value.users || []);
+      if (viewerRes.status === "fulfilled") setViewer(viewerRes.value);
     } catch {
       // Sensible defaults
       setStatus({
@@ -214,6 +218,42 @@ export function PostgresCard() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          {viewer?.installed && viewer?.reachable ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                const host = typeof window !== "undefined" ? window.location.hostname : "localhost";
+                window.open(`http://${host}:${viewer.port}/?pgsql=127.0.0.1`, "_blank", "noopener,noreferrer");
+              }}
+            >
+              Open Adminer
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={installingViewer}
+              onClick={async () => {
+                setInstallingViewer(true);
+                setError(null);
+                try {
+                  const res = await apiPost<{ installed: boolean; reachable: boolean; port: number; tool: string }>(
+                    "/api/postgres/viewer/install",
+                    {},
+                  );
+                  setViewer(res);
+                  setNotice("PostgreSQL web viewer (Adminer) installed and ready.");
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Failed to install PostgreSQL viewer");
+                } finally {
+                  setInstallingViewer(false);
+                }
+              }}
+            >
+              Install Web Viewer
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

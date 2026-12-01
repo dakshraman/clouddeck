@@ -66,8 +66,8 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
     [load, onInstalled],
   );
 
-  // When phpMyAdmin is installed, access is directly provided on each database row
-  if (status?.installed) {
+  // When phpMyAdmin is installed and reachable, access is directly provided on each database row
+  if (status?.installed && status?.reachable) {
     return null;
   }
 
