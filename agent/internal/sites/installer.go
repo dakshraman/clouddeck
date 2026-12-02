@@ -717,6 +717,9 @@ func installLaravelWithComposer(ctx context.Context, targetRoot string, opts Tem
 		} else if sock := findMySQLSocket(); sock != "" {
 			dbSocket = sock
 		}
+		if dbHost == "" || dbHost == "localhost" {
+			dbHost = "127.0.0.1"
+		}
 		envStr = replaceEnvKey(envStr, "DB_HOST", dbHost)
 		envStr = replaceEnvKey(envStr, "DB_PORT", dbPort)
 		if dbSocket != "" {
