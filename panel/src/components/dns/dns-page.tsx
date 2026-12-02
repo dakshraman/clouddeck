@@ -99,8 +99,8 @@ export function DnsPage() {
   return (
     <>
       <PageHeader
-        title="DNS"
-        description="PowerDNS zones and records on this server."
+        title="Domains"
+        description="Manage your domains, nameservers, and DNS records."
         actions={
           available ? (
             <Badge variant="green">{status?.version ? status.version : "Connected"}</Badge>

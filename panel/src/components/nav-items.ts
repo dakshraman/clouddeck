@@ -109,7 +109,7 @@ export const navGroups: NavGroup[] = [
       },
       {
         href: "/dns",
-        label: "DNS",
+        label: "Domains",
         icon: Network,
         description: "PowerDNS zones and records.",
         keywords: "zones records nameserver",

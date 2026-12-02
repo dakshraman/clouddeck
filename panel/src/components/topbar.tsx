@@ -15,7 +15,7 @@ const segmentLabels: Record<string, string> = {
   settings: "Settings",
   files: "Files",
   ftp: "FTP",
-  dns: "DNS",
+  dns: "Domains",
   mail: "Mail",
   databases: "Databases",
   backups: "Backups",

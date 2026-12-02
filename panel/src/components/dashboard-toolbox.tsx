@@ -50,7 +50,7 @@ const sections: ToolSection[] = [
     title: "Data",
     tools: [
       { href: "/databases", label: "Databases", description: "MariaDB databases and users.", icon: Database },
-      { href: "/dns", label: "DNS", description: "PowerDNS zones and records.", icon: Network },
+      { href: "/dns", label: "Domains", description: "Manage domains and DNS records.", icon: Network },
       { href: "/backups", label: "Backups", description: "Create, download, and restore archives.", icon: Archive },
     ],
   },
