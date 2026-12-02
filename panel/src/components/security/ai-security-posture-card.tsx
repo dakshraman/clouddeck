@@ -104,7 +104,7 @@ export function AiSecurityPostureCard() {
     try {
       const res = await apiPost<HardenResponse>("/api/security/harden", {});
       setNotice(res.message || "Host automated security hardening completed successfully.");
-      await loadPosture(true);
+      await loadPosture(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to apply security hardening.");
     } finally {
@@ -265,6 +265,7 @@ export function AiSecurityPostureCard() {
                           variant="outline"
                           size="sm"
                           onClick={() => void handleAutoHarden()}
+                          loading={hardening}
                           disabled={hardening}
                           className="h-7 text-xs gap-1"
                         >

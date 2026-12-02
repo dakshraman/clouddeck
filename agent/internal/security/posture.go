@@ -229,8 +229,13 @@ func (s *Service) AutoHarden(ctx context.Context) (HardenResult, error) {
 
 	// 1. Webroot permissions hardening
 	if s.cfg.Webroot != "" {
-		_ = os.Chmod(s.cfg.Webroot, 0o755)
-		actions = append(actions, "Enforced 0755 root directory permissions on webroot")
+		_ = filepath.WalkDir(s.cfg.Webroot, func(path string, d os.DirEntry, err error) error {
+			if err == nil && d.IsDir() {
+				_ = os.Chmod(path, 0o755)
+			}
+			return nil
+		})
+		actions = append(actions, "Enforced 0755 directory permissions on webroot")
 	}
 
 	// 2. Modsec / WAF rule activation
