@@ -41,17 +41,17 @@ export function FaqSection() {
   ];
 
   return (
-    <section id="faq" className="border-t border-white/10 bg-[#080C10] py-16 sm:py-24" aria-labelledby="faq-heading">
+    <section id="faq" className="border-t border-black/10 bg-[#FAF9F6] py-16 sm:py-24" aria-labelledby="faq-heading">
       <div className="mx-auto max-w-4xl px-4 sm:px-6">
         {/* Section Header */}
         <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-mono font-medium text-[#74B8CC]">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-[#F3F1EC] px-2.5 py-1 text-xs font-mono font-medium text-[#0F766E]">
             <span>Frequently Asked Questions</span>
           </div>
-          <h2 id="faq-heading" className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
+          <h2 id="faq-heading" className="mt-4 text-2xl font-semibold  text-[#141413] sm:text-4xl">
             Questions and technical details
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">
+          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#57534E]">
             Everything you need to know about switching to CloudDeck and managing servers.
           </p>
         </div>
@@ -65,9 +65,9 @@ export function FaqSection() {
               className="faq-item group"
               open={idx === 0}
             >
-              <summary className="text-sm font-medium text-[#F4F8FA] hover:text-[#74B8CC] transition-colors">
+              <summary className="text-sm font-medium text-[#141413] hover:text-[#0F766E] transition-colors">
                 <span>{faq.q}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#8FA6B5] transition-transform duration-200 group-open:rotate-180 group-open:text-[#74B8CC]" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 group-open:text-[#0F766E]" />
               </summary>
               <div className="faq-content">
                 <p>{faq.a}</p>

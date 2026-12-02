@@ -1,35 +1,26 @@
 export function StackStrip() {
   const stack = [
-    { title: "Runs on 1GB VPS", subtitle: "Under 50MB idle RAM" },
+    { title: "Runs on 1GB VPS", subtitle: "Under 50 MB idle RAM" },
     { title: "One-Click Apps", subtitle: "WordPress, Ghost & n8n" },
     { title: "Automatic Free SSL", subtitle: "Wildcard Let's Encrypt" },
-    { title: "Fast Multi-PHP", subtitle: "PHP 8.1 through 8.4" },
-    { title: "MariaDB & Postgres", subtitle: "Instant database creation" },
-    { title: "Built-in Email", subtitle: "Custom domain mailboxes" },
-    { title: "Zero-Root Safety", subtitle: "Unprivileged web process" },
-    { title: "Universal Installer", subtitle: "Ubuntu, Debian, Mac & Win" },
+    { title: "Multi-Language", subtitle: "PHP, Node, Python, Go, Rust" },
+    { title: "MariaDB & Postgres", subtitle: "phpMyAdmin & Adminer" },
+    { title: "Built-in Email", subtitle: "Mailboxes, DKIM & Roundcube" },
+    { title: "Zero-Root Safety", subtitle: "Unprivileged web panel" },
+    { title: "Works Everywhere", subtitle: "Linux, macOS & Windows" },
   ];
 
   return (
-    <div className="border-y border-white/10 bg-[#080C10] py-6 sm:py-8">
+    <div className="border-y border-black/10 bg-[#F3F1EC] py-8">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="text-center">
-          <span className="text-xs font-semibold   text-[#74B8CC]">
-            Engineered for simplicity and high performance
-          </span>
-          <p className="mt-1 text-sm text-[#8FA6B5]">
-            Everything you need to host professional websites and web apps on your own server.
-          </p>
-        </div>
-
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {stack.map((item) => (
             <div
               key={item.title}
-              className="flex flex-col justify-center rounded-xl border border-white/10 bg-[#0D131A] p-3.5 shadow-subtle hover:border-[#74B8CC]/40 hover:bg-[#121A22] transition-colors hover:-translate-y-0.5"
+              className="rounded-xl border border-black/10 bg-white p-3.5"
             >
-              <span className="text-xs sm:text-sm font-semibold text-[#F4F8FA]">{item.title}</span>
-              <span className="text-[11px] text-[#8FA6B5] mt-0.5">{item.subtitle}</span>
+              <div className="text-xs sm:text-sm font-semibold text-[#141413]">{item.title}</div>
+              <div className="text-[11px] text-[#57534E] mt-0.5">{item.subtitle}</div>
             </div>
           ))}
         </div>

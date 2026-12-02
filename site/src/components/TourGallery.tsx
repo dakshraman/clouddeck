@@ -7,18 +7,10 @@ import {
   LayoutGrid,
   Server,
   Bot,
-  Database,
   Shield,
   GitBranch,
-  ArrowRight,
   Check,
-  RefreshCw,
-  Cpu,
-  Mail,
-  Zap,
   RotateCcw,
-  Sparkles,
-  Play,
   HeartPulse,
 } from "lucide-react";
 
@@ -29,7 +21,6 @@ interface Subsystem {
   icon: typeof Globe;
   title: string;
   userStory: string;
-  description: string;
   specs: { label: string; value: string }[];
   highlights: string[];
 }
@@ -45,133 +36,127 @@ export function TourGallery() {
     {
       id: "sites",
       tag: "Hosting",
-      label: "Websites & WordPress",
+      label: "Websites & Runtimes",
       icon: Globe,
-      title: "Host fast, modern websites with zero fuss",
-      userStory: "Easily launch WordPress, WooCommerce, custom PHP, or static sites. Add custom domains, enable HTTPS in 1 click, and never touch a raw server config file again.",
-      description:
-        "Dedicated Unix domain sockets for PHP 8.1, 8.2, 8.3, and 8.4 simultaneously. Direct FastCGI routing delivers sub-millisecond execution with zero Docker virtualization latency.",
+      title: "Host fast websites with zero fuss",
+      userStory:
+        "Launch WordPress, WooCommerce, PHP, Node.js, Python, Go, or Rust apps. Add domains, enable HTTPS in one click, and never edit raw server configs.",
       specs: [
-        { label: "Site Load Speed", value: "Instant FastCGI" },
-        { label: "Memory Footprint", value: "Only ~14 MB per site" },
-        { label: "SSL Certificate", value: "Auto-renewing HTTPS" },
-        { label: "PHP Version", value: "Switchable in 1 click" },
+        { label: "Load speed", value: "Bare-metal Nginx" },
+        { label: "Memory per site", value: "~14 MB" },
+        { label: "SSL certificates", value: "Auto-renewing HTTPS" },
+        { label: "Runtimes", value: "PHP 8.1–8.4, Node, Rust" },
       ],
       highlights: [
         "Create WordPress or custom websites in seconds",
-        "Free automatic SSL certificates that renew by themselves",
-        "Switch between PHP versions per site with a simple dropdown",
-        "Clean, modern file management directly inside your browser",
+        "Free automatic SSL certificates that renew themselves",
+        "Switch PHP versions per site from a simple dropdown",
+        "Built-in file manager and code editor in your browser",
       ],
     },
     {
       id: "appstore",
-      tag: "1-Click Apps",
+      tag: "Apps",
       label: "App Store & Docker",
       icon: LayoutGrid,
       title: "Deploy popular web apps in 1 click",
-      userStory: "Install your favorite tools—like Ghost blogs, n8n automations, Plausible analytics, or Redis—with a single button. CloudDeck handles containers, ports, and domains automatically.",
-      description:
-        "Deploy production services or paste arbitrary multi-container docker-compose.yml files. CloudDeck isolates containers, injects non-conflicting ports, and auto-configures Nginx reverse proxying with TLS termination.",
+      userStory:
+        "Install tools like Ghost, n8n, Plausible analytics, or Redis with a single click. CloudDeck handles containers, ports, and domain routing.",
       specs: [
-        { label: "App Catalog", value: "Ghost, n8n, Redis, MinIO" },
-        { label: "Docker Integration", value: "Zero port conflicts" },
-        { label: "Web Proxy", value: "Automatic domain routing" },
-        { label: "Logs & Metrics", value: "Live view in panel" },
+        { label: "App catalog", value: "Ghost, n8n, Redis, MinIO" },
+        { label: "Port assignment", value: "Automatic" },
+        { label: "Domain routing", value: "Built-in reverse proxy" },
+        { label: "Custom stacks", value: "Docker Compose YAML" },
       ],
       highlights: [
-        "Curated 1-click catalog of popular open source web apps",
-        "Automated reverse proxy connects your domain to the app",
-        "No port collisions—CloudDeck assigns ports intelligently",
-        "Paste your own Docker Compose template whenever you want",
+        "Curated 1-click catalog of open-source web apps",
+        "Automatic reverse proxy connects your domain to the app",
+        "Zero port conflicts with intelligent port allocation",
+        "Paste your own Docker Compose file whenever needed",
       ],
     },
     {
       id: "ai",
-      tag: "Peace of Mind",
-      label: "Self-Healing & Doctor",
+      tag: "Diagnostics",
+      label: "Site Doctor",
       icon: Bot,
-      title: "An automated doctor that fixes server issues for you",
-      userStory: "Never get stuck on server errors or broken configs. The built-in Site Doctor checks your system health 24/7 and fixes issues like blocked ports or permissions with 1 click.",
-      description:
-        "Launch native coding agents directly in your server terminal. The autonomous Site Doctor runs deep system diagnostics with 1-click auto-repair.",
+      title: "An automated doctor that fixes server issues",
+      userStory:
+        "Never get stuck on broken permissions or stopped services. Site Doctor checks your server health and fixes common issues in one click.",
       specs: [
-        { label: "Health Scoring", value: "0–100 System Rating" },
-        { label: "Auto-Repair", value: "1-Click automated fix" },
-        { label: "Checks Covered", value: "Nginx, SSL, PHP & DB" },
-        { label: "AI Terminal", value: "Claude, Codex & Ollama" },
+        { label: "Health score", value: "0–100 rating" },
+        { label: "Auto-repair", value: "1-click remediation" },
+        { label: "Checks", value: "Nginx, SSL, PHP & DB" },
+        { label: "AI assistants", value: "Claude, Codex & Ollama" },
       ],
       highlights: [
-        "Instant 0–100 health diagnostic across all server services",
-        "1-click button to fix file permissions and service locks",
-        "Real-time alerts before your visitors notice any trouble",
-        "Built-in AI helper to answer technical questions in plain English",
+        "Instant 0–100 health check across all server services",
+        "1-click button to fix permissions and masked units",
+        "Clear explanations in plain language",
+        "Built-in AI assistant drawer for quick troubleshooting",
       ],
     },
     {
       id: "fleet",
-      tag: "Multi-Server",
+      tag: "Multi-server",
       label: "Fleet Management",
       icon: Server,
-      title: "Control multiple servers from a single dashboard",
-      userStory: "Have servers across Hetzner, DigitalOcean, AWS, or local hardware? Manage all of them from one clean panel without logging in and out of different dashboards.",
-      description:
-        "Oversee multiple Linux servers across Hetzner, AWS, DigitalOcean, or on-premise hardware from one panel. Secure token handshakes stream node heartbeats, latency pings, and resource graphs.",
+      title: "Control multiple servers from one dashboard",
+      userStory:
+        "Manage servers across Hetzner, DigitalOcean, AWS, or bare metal from one clean panel without logging in and out of separate dashboards.",
       specs: [
-        { label: "Server Sync", value: "Real-time heartbeat" },
-        { label: "Providers", value: "Any Linux VPS or bare metal" },
-        { label: "Security", value: "Encrypted token access" },
-        { label: "Switching", value: "1-Click instant switch" },
+        { label: "Sync", value: "Live heartbeats" },
+        { label: "Providers", value: "Any Linux VPS" },
+        { label: "Security", value: "Encrypted node tokens" },
+        { label: "Switching", value: "Instant" },
       ],
       highlights: [
-        "Manage unlimited Linux servers from one unified screen",
-        "Live CPU, memory, and disk usage graphs for every node",
-        "Switch between servers instantly with zero lag",
-        "No paid add-ons or expensive per-server licensing",
+        "Manage multiple Linux servers from one unified screen",
+        "Live CPU, memory, and disk usage for every node",
+        "Switch between servers instantly",
+        "No per-server licensing fees",
       ],
     },
     {
       id: "git",
       tag: "Deployments",
-      label: "GitHub Sync & Rollback",
+      label: "GitHub Sync & Undo",
       icon: GitBranch,
-      title: "Effortless code updates with instant undo",
-      userStory: "Push code to GitHub or GitLab and have your website update automatically. If a bad update ever breaks your site, restore the previous working version with a single click.",
-      description:
-        "Deploy directly from GitHub or GitLab. Every deployment creates an immutable release directory, runs build scripts, and switches the Nginx symlink atomically with 1-click instant rollback.",
+      title: "Zero-downtime updates with instant rollback",
+      userStory:
+        "Push code to GitHub or GitLab and update your site automatically. If an update ever breaks something, restore the previous version in one click.",
       specs: [
-        { label: "Deploy Time", value: "Zero-downtime swap" },
-        { label: "Rollback Speed", value: "Instant (< 1 second)" },
-        { label: "Git Support", value: "GitHub, GitLab & Webhooks" },
-        { label: "Safety", value: "Preserves previous 5 releases" },
+        { label: "Deployments", value: "Zero-downtime swap" },
+        { label: "Rollback", value: "Under 1 second" },
+        { label: "Webhooks", value: "GitHub & GitLab" },
+        { label: "History", value: "Last 5 releases saved" },
       ],
       highlights: [
-        "Automatic deployment when you push to main/production",
-        "Zero downtime: visitors never see an error while upgrading",
-        "1-Click rollback button to immediately undo bad deploys",
-        "View complete build output logs directly inside the panel",
+        "Automatic deployment when you push to your branch",
+        "Visitors never see downtime during updates",
+        "1-click rollback button to undo a bad deploy",
+        "Full build logs visible directly in the panel",
       ],
     },
     {
       id: "sec",
       tag: "Protection",
-      label: "Email, DNS & Security",
+      label: "Domains, Mail & Security",
       icon: Shield,
-      title: "Built-in business email, DNS, and bulletproof security",
-      userStory: "Create custom email addresses (@yourdomain.com), manage DNS records, and protect your server with automated firewalls and 2-Factor Authentication out of the box.",
-      description:
-        "Built-in authoritative SQLite PowerDNS, production Postfix/Dovecot with automated RSA-2048 DKIM, hardware-level UFW firewall controls, and enterprise RFC 6238 TOTP two-factor authentication.",
+      title: "Domains, business email, and built-in security",
+      userStory:
+        "Manage domains and DNS records, create @yourdomain.com mailboxes with Roundcube webmail, and protect your server with 2FA and Fail2ban.",
       specs: [
-        { label: "Email Mailboxes", value: "Postfix + Dovecot + DKIM" },
-        { label: "DNS Manager", value: "PowerDNS (A, CNAME, MX)" },
-        { label: "Firewall Guard", value: "Automated Fail2ban & UFW" },
-        { label: "Account Security", value: "2-Factor Authenticator" },
+        { label: "Email", value: "Postfix + Roundcube" },
+        { label: "Domains", value: "PowerDNS + DKIM/SPF" },
+        { label: "Firewall", value: "UFW & Fail2ban" },
+        { label: "Account", value: "2FA Authenticator" },
       ],
       highlights: [
-        "Professional email addresses with automatic DKIM & SPF records",
-        "Manage your domain DNS records visually with zero confusion",
-        "Active firewall blocks brute-force attackers and spammers",
-        "Protected by standard Authenticator app 2FA (Google, 1Password)",
+        "Custom domain mailboxes with automatic DKIM & SPF",
+        "Visual DNS record manager inside Domains",
+        "Active firewall blocks brute-force attackers",
+        "Two-factor authentication with recovery codes",
       ],
     },
   ];
@@ -183,7 +168,7 @@ export function TourGallery() {
     setTimeout(() => {
       setDoctorDiagnosing(false);
       setDoctorScore(100);
-    }, 750);
+    }, 650);
   };
 
   const handleRollback = () => {
@@ -194,22 +179,20 @@ export function TourGallery() {
   };
 
   return (
-    <section id="tour" className="border-t border-white/10 bg-[#080C10] py-16 sm:py-24 relative overflow-hidden">
+    <section id="tour" className="bg-[#FAF9F6] py-16 sm:py-24">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        {/* Section Header */}
         <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-[#74B8CC]">
-            <span>Interactive Feature Tour</span>
-          </div>
-          <h2 className="mt-4 text-2xl font-semibold  text-[#F4F8FA] sm:text-4xl">
+          <span className="inline-block rounded-full border border-black/10 bg-white px-3 py-1 text-xs font-medium text-[#0F766E]">
+            Feature tour
+          </span>
+          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
             Everything made simple, fast, and visual
           </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#8FA6B5]">
-            See how CloudDeck turns complicated server administration into easy, 1-click visual workflows anyone can manage.
+          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#57534E]">
+            See how CloudDeck turns server administration into clear, 1-click visual workflows.
           </p>
         </div>
 
-        {/* Feature Navigation Tabs */}
         <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" role="tablist">
           {subsystems.map((sub) => {
             const SubIcon = sub.icon;
@@ -222,29 +205,27 @@ export function TourGallery() {
                 type="button"
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setActiveTab(sub.id)}
-                className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
+                className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
                   isActive
-                    ? "border-[#74B8CC]/60 bg-[#121A22] ring-1 ring-[#74B8CC]/30"
-                    : "border-white/10 bg-[#0D131A] hover:border-white/20 hover:bg-[#101720]"
+                    ? "border-[#0F766E] bg-white shadow-sm ring-1 ring-[#0F766E]/20"
+                    : "border-black/10 bg-white/70 hover:bg-white hover:border-black/20"
                 }`}
               >
                 <div className="flex w-full items-center justify-between">
                   <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+                    className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
                       isActive
-                        ? "border-[#74B8CC]/40 bg-[#74B8CC]/15 text-[#74B8CC]"
-                        : "border-white/10 bg-white/5 text-[#8FA6B5] group-hover:text-[#F4F8FA]"
+                        ? "border-[#0F766E]/30 bg-[#0F766E]/10 text-[#0F766E]"
+                        : "border-black/10 bg-[#FAF9F6] text-[#57534E]"
                     }`}
                   >
                     <SubIcon className="h-4 w-4" />
                   </div>
-                  <span className="text-[10px]  font-semibold  text-[#546C7B]">
-                    {sub.tag}
-                  </span>
+                  <span className="text-[11px] font-medium text-[#78716C]">{sub.tag}</span>
                 </div>
                 <span
-                  className={`mt-3 text-xs font-medium  transition-colors ${
-                    isActive ? "text-[#F4F8FA] font-semibold" : "text-[#8FA6B5] group-hover:text-[#F4F8FA]"
+                  className={`mt-3 text-xs font-medium ${
+                    isActive ? "text-[#141413] font-semibold" : "text-[#57534E]"
                   }`}
                 >
                   {sub.label}
@@ -254,79 +235,75 @@ export function TourGallery() {
           })}
         </div>
 
-        {/* Active Subsystem Interactive Showcase Card */}
-        <div className="mt-6 rounded-2xl border border-white/10 bg-[#0D131A] p-5 sm:p-8 shadow-raised">
+        <div className="mt-6 rounded-2xl border border-black/10 bg-white p-5 sm:p-8 shadow-sm">
           <AnimatePresence mode="wait">
             <motion.div
               key={current.id}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
               className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
             >
-              {/* Left Column: Friendly Explanation */}
               <div className="lg:col-span-6 flex flex-col justify-between h-full">
                 <div>
-                  <div className="inline-flex items-center gap-2 rounded-md bg-[#74B8CC]/10 px-2.5 py-1 text-xs font-semibold text-[#74B8CC]">
+                  <div className="inline-flex items-center gap-2 rounded-md bg-[#0F766E]/10 px-2.5 py-1 text-xs font-semibold text-[#0F766E]">
                     <current.icon className="h-3.5 w-3.5" />
                     <span>{current.label}</span>
                   </div>
 
-                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold  text-[#F4F8FA]">
+                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-[#141413]">
                     {current.title}
                   </h3>
 
-                  <p className="mt-3 text-sm text-[#8FA6B5] leading-relaxed">
+                  <p className="mt-3 text-sm text-[#57534E] leading-relaxed">
                     {current.userStory}
                   </p>
 
                   <div className="mt-6 space-y-2.5">
                     {current.highlights.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#F4F8FA]/90">
-                        <Check className="h-4 w-4 shrink-0 text-[#10B981] mt-0.5" />
+                      <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#141413]">
+                        <Check className="h-4 w-4 shrink-0 text-[#059669] mt-0.5" />
                         <span>{item}</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-8 grid grid-cols-2 gap-3 pt-6 border-t border-white/10">
+                <div className="mt-8 grid grid-cols-2 gap-3 pt-6 border-t border-black/10">
                   {current.specs.map((spec, idx) => (
-                    <div key={idx} className="rounded-lg bg-white/[0.02] border border-white/5 p-2.5">
-                      <div className="text-[11px] text-[#8FA6B5]">{spec.label}</div>
-                      <div className="mt-0.5 text-xs sm:text-sm font-semibold text-[#F4F8FA]">{spec.value}</div>
+                    <div key={idx} className="rounded-lg bg-[#FAF9F6] border border-black/5 p-2.5">
+                      <div className="text-[11px] text-[#57534E]">{spec.label}</div>
+                      <div className="mt-0.5 text-xs sm:text-sm font-semibold text-[#141413]">{spec.value}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              {/* Right Column: Visual Interactive Widget */}
-              <div className="lg:col-span-6 rounded-xl border border-white/10 bg-[#080C10] p-4 sm:p-6 shadow-inner">
+              <div className="lg:col-span-6 rounded-xl border border-black/10 bg-[#FAF9F6] p-4 sm:p-6">
                 {current.id === "sites" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">Live Website Preview</span>
-                      <span className="text-[11px] text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded-full flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#10B981] " />
-                        Online &amp; Fast
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Live Website Preview</span>
+                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                        Online
                       </span>
                     </div>
 
                     <div className="mt-4 space-y-3">
-                      <div className="rounded-lg border border-white/10 bg-[#0D131A] p-3 flex items-center justify-between">
+                      <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#F4F8FA]">example-blog.com</div>
-                          <div className="text-[11px] text-[#8FA6B5]">WordPress 6.7 • Nginx FastCGI</div>
+                          <div className="text-xs font-semibold text-[#141413]">example-blog.com</div>
+                          <div className="text-[11px] text-[#57534E]">WordPress • Nginx FastCGI</div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-[#8FA6B5]">PHP:</span>
+                          <span className="text-xs text-[#57534E]">PHP:</span>
                           <select
                             value={selectedPhp}
                             onChange={(e) => setSelectedPhp(e.target.value)}
-                            className="rounded-md border border-white/10 bg-[#121A22] px-2 py-1 text-xs text-[#74B8CC] font-mono focus:outline-none"
+                            className="rounded-md border border-black/15 bg-[#FAF9F6] px-2 py-1 text-xs text-[#0F766E] font-mono focus:outline-none"
                           >
-                            <option value="8.4">8.4 (Latest)</option>
+                            <option value="8.4">8.4</option>
                             <option value="8.3">8.3</option>
                             <option value="8.2">8.2</option>
                             <option value="8.1">8.1</option>
@@ -334,20 +311,24 @@ export function TourGallery() {
                         </div>
                       </div>
 
-                      <div className="rounded-lg border border-white/10 bg-[#0D131A] p-3 flex items-center justify-between">
+                      <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#F4F8FA]">client-app.io</div>
-                          <div className="text-[11px] text-[#8FA6B5]">Node.js Next.js • Reverse Proxy</div>
+                          <div className="text-xs font-semibold text-[#141413]">client-app.io</div>
+                          <div className="text-[11px] text-[#57534E]">Next.js • Node.js 22</div>
                         </div>
-                        <span className="text-xs text-[#10B981] bg-[#10B981]/10 px-2 py-0.5 rounded">SSL Active</span>
+                        <span className="text-xs font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded">
+                          SSL Active
+                        </span>
                       </div>
 
-                      <div className="rounded-lg border border-white/10 bg-[#0D131A] p-3 flex items-center justify-between">
+                      <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#F4F8FA]">portfolio.dev</div>
-                          <div className="text-[11px] text-[#8FA6B5]">Static HTML / CSS • CDN Ready</div>
+                          <div className="text-xs font-semibold text-[#141413]">api.rust-service.dev</div>
+                          <div className="text-[11px] text-[#57534E]">Rust • Axum Binary</div>
                         </div>
-                        <span className="text-xs text-[#74B8CC] bg-[#74B8CC]/10 px-2 py-0.5 rounded">0.05ms Load</span>
+                        <span className="text-xs font-medium text-[#0F766E] bg-[#0F766E]/10 px-2 py-0.5 rounded">
+                          Proxied
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -355,92 +336,67 @@ export function TourGallery() {
 
                 {current.id === "appstore" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">1-Click Application Center</span>
-                      <span className="text-[11px] text-[#74B8CC]">Ready to Install</span>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">1-Click Application Center</span>
+                      <span className="text-[11px] font-medium text-[#0F766E]">Ready to install</span>
                     </div>
 
                     <div className="mt-4 grid grid-cols-2 gap-3">
-                      <motion.div whileHover={{ scale: 1.02 }} className="rounded-lg border border-white/10 bg-[#0D131A] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#F4F8FA]">WordPress</span>
-                          <span className="text-[10px] text-[#10B981] bg-[#10B981]/15 px-1.5 py-0.5 rounded">CMS</span>
+                      {[
+                        { name: "WordPress", tag: "CMS", desc: "Website & blog builder" },
+                        { name: "Ghost", tag: "Publishing", desc: "Newsletter & blog" },
+                        { name: "n8n", tag: "Automation", desc: "Workflow automation" },
+                        { name: "Plausible", tag: "Analytics", desc: "Privacy-first stats" },
+                      ].map((app) => (
+                        <div key={app.name} className="rounded-lg border border-black/10 bg-white p-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-semibold text-[#141413]">{app.name}</span>
+                            <span className="text-[10px] font-medium text-[#0F766E] bg-[#0F766E]/10 px-1.5 py-0.5 rounded">
+                              {app.tag}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] text-[#57534E]">{app.desc}</p>
                         </div>
-                        <p className="mt-1 text-[11px] text-[#8FA6B5]">World&apos;s #1 site builder</p>
-                        <button type="button" className="mt-3 w-full rounded bg-white/5 py-1 text-xs text-[#74B8CC] hover:bg-white/10 transition-colors">
-                          Install in 1-Click
-                        </button>
-                      </motion.div>
-
-                      <motion.div whileHover={{ scale: 1.02 }} className="rounded-lg border border-white/10 bg-[#0D131A] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#F4F8FA]">Ghost</span>
-                          <span className="text-[10px] text-[#FAAA93] bg-[#FAAA93]/15 px-1.5 py-0.5 rounded">Publishing</span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-[#8FA6B5]">Modern newsletter &amp; blog</p>
-                        <button type="button" className="mt-3 w-full rounded bg-white/5 py-1 text-xs text-[#74B8CC] hover:bg-white/10 transition-colors">
-                          Install in 1-Click
-                        </button>
-                      </motion.div>
-
-                      <motion.div whileHover={{ scale: 1.02 }} className="rounded-lg border border-white/10 bg-[#0D131A] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#F4F8FA]">n8n Workflow</span>
-                          <span className="text-[10px] text-[#74B8CC] bg-[#74B8CC]/15 px-1.5 py-0.5 rounded">Automation</span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-[#8FA6B5]">Zapier alternative</p>
-                        <button type="button" className="mt-3 w-full rounded bg-white/5 py-1 text-xs text-[#74B8CC] hover:bg-white/10 transition-colors">
-                          Install in 1-Click
-                        </button>
-                      </motion.div>
-
-                      <motion.div whileHover={{ scale: 1.02 }} className="rounded-lg border border-white/10 bg-[#0D131A] p-3">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-[#F4F8FA]">Plausible</span>
-                          <span className="text-[10px] text-[#10B981] bg-[#10B981]/15 px-1.5 py-0.5 rounded">Analytics</span>
-                        </div>
-                        <p className="mt-1 text-[11px] text-[#8FA6B5]">Privacy-friendly analytics</p>
-                        <button type="button" className="mt-3 w-full rounded bg-white/5 py-1 text-xs text-[#74B8CC] hover:bg-white/10 transition-colors">
-                          Install in 1-Click
-                        </button>
-                      </motion.div>
+                      ))}
                     </div>
                   </div>
                 )}
 
                 {current.id === "ai" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">Site Doctor Diagnostic Tool</span>
-                      <span className="text-[11px] font-mono text-[#10B981]">Health Score: {doctorScore}/100</span>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Site Doctor Health Check</span>
+                      <span className="text-[11px] font-mono font-semibold text-[#059669]">
+                        Score: {doctorScore}/100
+                      </span>
                     </div>
 
-                    <div className="mt-4 space-y-3">
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5 text-xs">
-                        <span className="text-[#8FA6B5]">Nginx Configuration</span>
-                        <span className="text-[#10B981]">Valid syntax ✓</span>
+                    <div className="mt-4 space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#57534E]">Nginx configuration</span>
+                        <span className="text-[#059669] font-medium">Valid</span>
                       </div>
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5 text-xs">
-                        <span className="text-[#8FA6B5]">SSL Certificate Expiry</span>
-                        <span className="text-[#10B981]">Valid (82 days left) ✓</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#57534E]">SSL certificate expiry</span>
+                        <span className="text-[#059669] font-medium">82 days left</span>
                       </div>
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5 text-xs">
-                        <span className="text-[#8FA6B5]">Database Connections</span>
-                        <span className="text-[#10B981]">Responsive (0.8ms) ✓</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#57534E]">Database connections</span>
+                        <span className="text-[#059669] font-medium">Healthy</span>
                       </div>
                     </div>
 
-                    <div className="mt-5 pt-3 border-t border-white/10 flex justify-between items-center">
-                      <span className="text-xs text-[#8FA6B5]">Everything running optimal</span>
+                    <div className="mt-5 pt-3 border-t border-black/10 flex justify-between items-center">
+                      <span className="text-xs text-[#57534E]">All checks passing</span>
                       <motion.button
-                        whileTap={{ scale: 0.95 }}
+                        whileTap={{ scale: 0.96 }}
                         type="button"
                         onClick={handleRunDoctor}
                         disabled={doctorDiagnosing}
-                        className="flex items-center gap-1.5 rounded-lg bg-[#74B8CC] px-3.5 py-1.5 text-xs font-semibold text-[#080C10] hover:bg-[#8fd2e5] transition-colors"
+                        className="flex items-center gap-1.5 rounded-lg bg-[#0F766E] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-[#115E59] transition-colors"
                       >
                         <HeartPulse className={`h-3.5 w-3.5 ${doctorDiagnosing ? "animate-spin" : ""}`} />
-                        <span>{doctorDiagnosing ? "Diagnosing..." : "Run Health Check"}</span>
+                        <span>{doctorDiagnosing ? "Checking..." : "Run health check"}</span>
                       </motion.button>
                     </div>
                   </div>
@@ -448,76 +404,70 @@ export function TourGallery() {
 
                 {current.id === "fleet" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">Global Server Fleet</span>
-                      <span className="text-[11px] text-[#10B981]">3 Nodes Connected</span>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Connected Servers</span>
+                      <span className="text-[11px] font-medium text-[#059669]">3 online</span>
                     </div>
 
                     <div className="mt-4 space-y-2.5 text-xs">
-                      <div className="p-3 rounded-lg bg-[#0D131A] border border-white/5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                          <div>
-                            <div className="font-semibold text-[#F4F8FA]">Frankfurt Primary</div>
-                            <div className="text-[11px] text-[#8FA6B5]">Hetzner Cloud • 12 Sites</div>
+                      {[
+                        { name: "Frankfurt Primary", meta: "Hetzner • 12 sites", cpu: "1.2% CPU" },
+                        { name: "New York Replica", meta: "DigitalOcean • 6 sites", cpu: "0.8% CPU" },
+                        { name: "Office Backup", meta: "Bare metal • 2 sites", cpu: "0.4% CPU" },
+                      ].map((node) => (
+                        <div key={node.name} className="p-3 rounded-lg bg-white border border-black/5 flex items-center justify-between">
+                          <div className="flex items-center gap-2.5">
+                            <span className="h-2 w-2 rounded-full bg-[#059669]" />
+                            <div>
+                              <div className="font-semibold text-[#141413]">{node.name}</div>
+                              <div className="text-[11px] text-[#57534E]">{node.meta}</div>
+                            </div>
                           </div>
+                          <span className="text-[#0F766E] font-mono">{node.cpu}</span>
                         </div>
-                        <span className="text-[#74B8CC] font-mono">1.2% CPU</span>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-[#0D131A] border border-white/5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                          <div>
-                            <div className="font-semibold text-[#F4F8FA]">New York Replica</div>
-                            <div className="text-[11px] text-[#8FA6B5]">DigitalOcean • 6 Sites</div>
-                          </div>
-                        </div>
-                        <span className="text-[#74B8CC] font-mono">0.8% CPU</span>
-                      </div>
-
-                      <div className="p-3 rounded-lg bg-[#0D131A] border border-white/5 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-                          <div>
-                            <div className="font-semibold text-[#F4F8FA]">Local Office Backup</div>
-                            <div className="text-[11px] text-[#8FA6B5]">Bare Metal • 2 Sites</div>
-                          </div>
-                        </div>
-                        <span className="text-[#74B8CC] font-mono">0.4% CPU</span>
-                      </div>
+                      ))}
                     </div>
                   </div>
                 )}
 
                 {current.id === "git" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">Automated Deployment Log</span>
-                      <span className="text-[11px] text-[#10B981]">Zero Downtime</span>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Release History</span>
+                      <span className="text-[11px] font-medium text-[#059669]">Zero downtime</span>
                     </div>
 
-                    <div className="mt-4 p-3 rounded-lg bg-[#0D131A] border border-white/5 text-xs font-mono space-y-1">
-                      <div className="text-[#10B981]">✓ Git commit e48a92 received from GitHub</div>
-                      <div className="text-[#8FA6B5]">→ Installing dependencies and building site...</div>
-                      <div className="text-[#8FA6B5]">→ Swapping active release symlink...</div>
-                      <div className="text-[#74B8CC]">✓ Deployment successful in 1.4 seconds!</div>
+                    <div className="mt-4 space-y-2 text-xs">
+                      <div className="p-3 rounded-lg bg-white border border-black/10 flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-[#141413]">Release #42 (Current)</div>
+                          <div className="text-[11px] text-[#57534E]">Deployed from main • 1.4s</div>
+                        </div>
+                        <span className="text-[#059669] font-medium">Live</span>
+                      </div>
+                      <div className="p-3 rounded-lg bg-white border border-black/5 flex items-center justify-between">
+                        <div>
+                          <div className="font-medium text-[#57534E]">Release #41</div>
+                          <div className="text-[11px] text-[#78716C]">Previous build</div>
+                        </div>
+                        <span className="text-[#78716C]">Saved</span>
+                      </div>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between">
-                      <span className="text-xs text-[#8FA6B5]">Something went wrong?</span>
+                      <span className="text-xs text-[#57534E]">Need to revert?</span>
                       <motion.button
-                        whileTap={{ scale: 0.95 }}
+                        whileTap={{ scale: 0.96 }}
                         type="button"
                         onClick={handleRollback}
                         className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           rollbackSuccess
-                            ? "border-[#10B981] bg-[#10B981]/15 text-[#10B981]"
-                            : "border-white/10 bg-white/5 text-[#F4F8FA] hover:bg-white/10"
+                            ? "border-[#059669] bg-[#059669]/10 text-[#059669]"
+                            : "border-black/15 bg-white text-[#141413] hover:bg-[#FAF9F6]"
                         }`}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
-                        <span>{rollbackSuccess ? "Restored Previous Version!" : "1-Click Undo / Rollback"}</span>
+                        <span>{rollbackSuccess ? "Restored previous version" : "1-click rollback"}</span>
                       </motion.button>
                     </div>
                   </div>
@@ -525,23 +475,25 @@ export function TourGallery() {
 
                 {current.id === "sec" && (
                   <div>
-                    <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                      <span className="text-xs font-semibold text-[#F4F8FA]">Security Shield</span>
-                      <span className="text-[11px] text-[#10B981] bg-[#10B981]/15 px-2 py-0.5 rounded-full">Active Defense</span>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Security &amp; Mail Status</span>
+                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                        Protected
+                      </span>
                     </div>
 
                     <div className="mt-4 space-y-2.5 text-xs">
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5">
-                        <span className="text-[#F4F8FA]">Custom Business Mailbox</span>
-                        <span className="text-[#10B981]">DKIM Signed ✓</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#141413]">Business mailboxes &amp; Roundcube</span>
+                        <span className="text-[#059669] font-medium">DKIM signed</span>
                       </div>
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5">
-                        <span className="text-[#F4F8FA]">Automated Firewall</span>
-                        <span className="text-[#10B981]">Blocking Bad Traffic ✓</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#141413]">Domains &amp; DNS records</span>
+                        <span className="text-[#059669] font-medium">PowerDNS active</span>
                       </div>
-                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0D131A] border border-white/5">
-                        <span className="text-[#F4F8FA]">Two-Factor Authentication</span>
-                        <span className="text-[#10B981]">Enabled (TOTP) ✓</span>
+                      <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
+                        <span className="text-[#141413]">Two-factor authentication</span>
+                        <span className="text-[#059669] font-medium">Enabled</span>
                       </div>
                     </div>
                   </div>
