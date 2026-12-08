@@ -18,7 +18,7 @@ import (
 
 const (
 	adminerPort       = 8889
-	adminerDownload   = "https://github.com/vrana/adminer/releases/latest/download/adminer.php"
+	adminerDownload   = "https://www.adminer.org/latest.php"
 	adminerNginxConf  = "clouddeck-pgviewer.conf"
 	adminerProbeDelay = 2 * time.Second
 )

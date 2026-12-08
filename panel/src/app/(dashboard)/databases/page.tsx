@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import type {
   MySQLDatabase,
   MySQLListDatabasesResponse,
@@ -12,14 +13,14 @@ import type {
 import { apiFetch } from "@/components/api";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { DatabasesCard } from "@/components/databases/databases-card";
 import { UsersCard } from "@/components/databases/users-card";
 import { PostgresCard } from "@/components/databases/postgres-card";
-import { Database } from "lucide-react";
+import { Code2, Database } from "lucide-react";
 import { PmaCard } from "./pma-card";
 import { RemoteMysqlCard } from "./remote-mysql-card";
 import { S3BackupCard } from "@/components/databases/s3-backup-card";
@@ -117,9 +118,18 @@ export default function DatabasesPage() {
         title="Databases"
         description="MariaDB/MySQL and PostgreSQL relational databases and users on this server."
         actions={
-          status?.available ? (
-            <Badge variant="green">{status.version ? status.version : "Connected"}</Badge>
-          ) : undefined
+          <div className="flex items-center gap-2">
+            {status?.available ? (
+              <Badge variant="green">{status.version ? status.version : "Connected"}</Badge>
+            ) : null}
+            <Link
+              href={`/databases/studio?engine=${engine}`}
+              className={buttonClass("primary", "sm")}
+            >
+              <Code2 size={14} aria-hidden="true" />
+              Database Studio
+            </Link>
+          </div>
         }
       />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import type {
   CreatePostgresDatabaseRequest,
   CreatePostgresUserRequest,
@@ -13,7 +14,7 @@ import type {
 import { apiFetch, apiPost } from "@/components/api";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +22,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { copyText } from "@/components/mail/copy-button";
 import {
   Check,
+  Code2,
   Copy,
   Database,
   KeyRound,
@@ -218,13 +220,19 @@ export function PostgresCard() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <Link
+            href="/databases/studio?engine=postgres"
+            className={buttonClass("primary", "sm")}
+          >
+            <Code2 size={13} aria-hidden="true" />
+            Database Studio
+          </Link>
           {viewer?.installed && viewer?.reachable ? (
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                const host = typeof window !== "undefined" ? window.location.hostname : "localhost";
-                window.open(`http://${host}:${viewer.port}/?pgsql=127.0.0.1`, "_blank", "noopener,noreferrer");
+                window.open("/api/postgres/viewer/proxy/?pgsql=127.0.0.1", "_blank", "noopener,noreferrer");
               }}
             >
               Open Adminer

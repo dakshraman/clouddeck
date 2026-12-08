@@ -44,32 +44,24 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const targetPath = db
         ? `${cleanPath}index.php?route=/database/structure&db=${encodeURIComponent(db)}`
         : rawPath;
-      const target = `http://${requestHostname(request)}:${login.port}${targetPath}`;
-      const response = NextResponse.redirect(target, 302);
+      const target = `/api/phpmyadmin/proxy${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`;
+      const response = NextResponse.redirect(new URL(target, request.url), 302);
       response.headers.set("Cache-Control", "no-store");
-      // Keep phpMyAdmin's cookies off the panel origin while still matching
-      // every phpMyAdmin URL. Cookies ignore ports, so the browser sends these
-      // to the phpMyAdmin port.
-      const cookiePath = (login.urlPath || "/").replace(/[\r\n;]/g, "");
+      const rawCookiePath = (login.urlPath || "/").replace(/[\r\n;]/g, "");
+      const cookiePath = `/api/phpmyadmin/proxy${rawCookiePath.startsWith("/") ? rawCookiePath : `/${rawCookiePath}`}`;
       for (const cookie of login.cookies) {
         if (cookie.name) response.headers.append("Set-Cookie", rawSetCookie(cookie, cookiePath));
       }
       if (db) {
         response.headers.append(
           "Set-Cookie",
-          `pma_single_db=${encodeURIComponent(db)}; Path=/; SameSite=Lax`,
+          `pma_single_db=${encodeURIComponent(db)}; Path=/api/phpmyadmin/proxy; SameSite=Lax`,
         );
       } else {
         response.headers.append(
           "Set-Cookie",
-          "pma_single_db=; Path=/; Max-Age=0; SameSite=Lax",
+          "pma_single_db=; Path=/api/phpmyadmin/proxy; Max-Age=0; SameSite=Lax",
         );
-        if (cookiePath !== "/") {
-          response.headers.append(
-            "Set-Cookie",
-            `pma_single_db=; Path=${cookiePath}; Max-Age=0; SameSite=Lax`,
-          );
-        }
       }
       return response;
     } catch (error) {
@@ -82,28 +74,19 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       const targetPath = db
         ? `${cleanPath}index.php?route=/database/structure&db=${encodeURIComponent(db)}`
         : rawPath;
-      const response = NextResponse.redirect(
-        `http://${requestHostname(request)}:${status.port}${targetPath}`,
-        302,
-      );
+      const target = `/api/phpmyadmin/proxy${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`;
+      const response = NextResponse.redirect(new URL(target, request.url), 302);
       response.headers.set("Cache-Control", "no-store");
-      const cookiePath = (status.urlPath || "/").replace(/[\r\n;]/g, "");
       if (db) {
         response.headers.append(
           "Set-Cookie",
-          `pma_single_db=${encodeURIComponent(db)}; Path=/; SameSite=Lax`,
+          `pma_single_db=${encodeURIComponent(db)}; Path=/api/phpmyadmin/proxy; SameSite=Lax`,
         );
       } else {
         response.headers.append(
           "Set-Cookie",
-          "pma_single_db=; Path=/; Max-Age=0; SameSite=Lax",
+          "pma_single_db=; Path=/api/phpmyadmin/proxy; Max-Age=0; SameSite=Lax",
         );
-        if (cookiePath !== "/") {
-          response.headers.append(
-            "Set-Cookie",
-            `pma_single_db=; Path=${cookiePath}; Max-Age=0; SameSite=Lax`,
-          );
-        }
       }
       return response;
     }

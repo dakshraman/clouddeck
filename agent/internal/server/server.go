@@ -26,6 +26,7 @@ import (
 	"clouddeck/agent/internal/caching"
 	"clouddeck/agent/internal/config"
 	"clouddeck/agent/internal/cron"
+	"clouddeck/agent/internal/dbstudio"
 	"clouddeck/agent/internal/dns"
 	"clouddeck/agent/internal/doctor"
 	"clouddeck/agent/internal/files"
@@ -55,7 +56,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.76"
+const Version = "0.6.77"
 
 const maxBodyBytes = 1 << 20
 
@@ -95,6 +96,7 @@ type Server struct {
 	analytics *analytics.Service
 	fleet     *fleet.Service
 	appstore  *appstore.Service
+	dbstudio  *dbstudio.Service
 }
 
 // New builds the HTTP handler.
@@ -135,6 +137,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 		analytics: analytics.New(cfg, eng.Store()),
 		fleet:     fleet.New(cfg, auditLog),
 		appstore:  appstore.New(cfg, siteSvc, auditLog),
+		dbstudio:  dbstudio.New(cfg),
 	}
 
 	mux := http.NewServeMux()
@@ -498,6 +501,12 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("DELETE /api/postgres/users/{name}", s.handlePostgresDeleteUser)
 	mux.HandleFunc("GET /v1/postgres/viewer/status", s.handlePostgresViewerStatus)
 	mux.HandleFunc("POST /v1/postgres/viewer/install", s.handlePostgresViewerInstall)
+
+	// Built-in Database Studio (MySQL/MariaDB + PostgreSQL)
+	mux.HandleFunc("GET /v1/databases/studio/tables", s.handleStudioListTables)
+	mux.HandleFunc("GET /v1/databases/studio/schema", s.handleStudioGetSchema)
+	mux.HandleFunc("GET /v1/databases/studio/rows", s.handleStudioBrowseRows)
+	mux.HandleFunc("POST /v1/databases/studio/query", s.handleStudioExecuteQuery)
 
 	// AI Security Posture & Hardening Scanner
 	mux.HandleFunc("GET /v1/security/posture", s.handleGetSecurityPosture)

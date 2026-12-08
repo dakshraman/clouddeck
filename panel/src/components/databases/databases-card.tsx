@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, type FormEvent, type ChangeEvent } from "react";
+import Link from "next/link";
 import type { MySQLDatabase } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
 import { Alert } from "@/components/ui/alert";
@@ -13,7 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { formatBytes } from "@/components/format";
 import { cn } from "@/components/ui/cn";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Database, Download, ExternalLink, FileText, Plus, Trash2, Upload, UploadCloud, X } from "lucide-react";
+import { Code2, Database, Download, ExternalLink, FileText, Plus, Trash2, Upload, UploadCloud, X } from "lucide-react";
 
 const DATABASE_NAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
 
@@ -291,6 +292,15 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
                                 </>
                               ) : (
                                 <>
+                                  <Link
+                                    href={`/databases/studio?engine=mysql&db=${encodeURIComponent(db.name)}`}
+                                    className={buttonClass("ghost", "sm")}
+                                    aria-label={`Browse ${db.name} in Database Studio`}
+                                    title={`Browse ${db.name} in Database Studio`}
+                                  >
+                                    <Code2 size={14} aria-hidden="true" />
+                                    Studio
+                                  </Link>
                                   {pmaInstalled ? (
                                     <a
                                       href={`/api/phpmyadmin/login?db=${encodeURIComponent(db.name)}`}
