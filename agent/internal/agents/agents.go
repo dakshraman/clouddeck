@@ -259,12 +259,24 @@ func findExecutable(spec Spec) (string, string) {
 			return p, cmd
 		}
 
-		// Look in standard system / user paths
+		// Look in standard system / user / CloudDeck paths
+		home := os.Getenv("HOME")
 		standardPaths := []string{
 			filepath.Join("/usr/local/bin", cmd),
+			filepath.Join("/opt/clouddeck/node/bin", cmd),
 			filepath.Join("/usr/bin", cmd),
-			filepath.Join(os.Getenv("HOME"), ".local/bin", cmd),
-			filepath.Join(os.Getenv("HOME"), ".npm-global/bin", cmd),
+			filepath.Join("/root/.local/bin", cmd),
+			filepath.Join("/root/.npm-global/bin", cmd),
+			filepath.Join("/root/.goose/bin", cmd),
+			filepath.Join("/root/.hermes/bin", cmd),
+		}
+		if home != "" {
+			standardPaths = append(standardPaths,
+				filepath.Join(home, ".local/bin", cmd),
+				filepath.Join(home, ".npm-global/bin", cmd),
+				filepath.Join(home, ".goose/bin", cmd),
+				filepath.Join(home, ".hermes/bin", cmd),
+			)
 		}
 		for _, sp := range standardPaths {
 			if isExecutable(sp) {
@@ -288,9 +300,13 @@ func isExecutable(path string) bool {
 
 func readNpmPackageVersion(pkgName string) string {
 	candidates := []string{
+		filepath.Join("/opt/clouddeck/node/lib/node_modules", pkgName, "package.json"),
 		filepath.Join("/usr/local/lib/node_modules", pkgName, "package.json"),
 		filepath.Join("/usr/lib/node_modules", pkgName, "package.json"),
-		filepath.Join(os.Getenv("HOME"), ".npm-global/lib/node_modules", pkgName, "package.json"),
+		filepath.Join("/root/.npm-global/lib/node_modules", pkgName, "package.json"),
+	}
+	if home := os.Getenv("HOME"); home != "" {
+		candidates = append(candidates, filepath.Join(home, ".npm-global/lib/node_modules", pkgName, "package.json"))
 	}
 
 	for _, c := range candidates {
@@ -371,6 +387,21 @@ func (m *Manager) Install(ctx context.Context, log tasks.LogFunc, identifier str
 			})
 		}
 		return fmt.Errorf("install %s: %w", spec.ID, err)
+	}
+
+	if !m.cfg.DryRun {
+		if binPath, activeCmd := findExecutable(spec); binPath != "" {
+			target := filepath.Join("/usr/local/bin", activeCmd)
+			if binPath != target {
+				if _, statErr := os.Lstat(target); os.IsNotExist(statErr) {
+					if symErr := os.Symlink(binPath, target); symErr == nil {
+						log("info", fmt.Sprintf("Linked %s -> %s for global terminal access", target, binPath))
+					}
+				}
+			}
+		} else {
+			log("warn", fmt.Sprintf("%s finished installing, but %q was not found on PATH", spec.Name, spec.Command))
+		}
 	}
 
 	log("info", fmt.Sprintf("Successfully installed %s!", spec.Name))
