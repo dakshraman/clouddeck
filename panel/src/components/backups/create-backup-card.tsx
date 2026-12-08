@@ -120,33 +120,31 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
   }
 
   return (
-    <Card>
+    <Card className="flex flex-col">
       <CardHeader>
         <div>
-          <CardTitle>Create native .zip backup</CardTitle>
+          <CardTitle>Create backup</CardTitle>
           <CardDescription>
-            Creates a portable .zip archive stored on the server which you can restore anytime with 1 click or download to your computer.
+            Generate a portable .zip archive for any site webroot or database.
           </CardDescription>
         </div>
       </CardHeader>
-      <CardBody className="grid gap-5">
-        <form onSubmit={onSubmit} className="grid gap-5 sm:max-w-xl">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="backup-kind">Kind</Label>
-              <Select
-                id="backup-kind"
-                value={kind}
-                onChange={(event) => setKind(event.target.value as BackupKind)}
-                disabled={busy}
-              >
-                <option value="site">Site</option>
-                <option value="database">Database</option>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Site compresses webroot into .zip; Database dumps SQL into .zip.
-              </p>
-            </div>
+      <CardBody className="flex flex-1 flex-col justify-between gap-5">
+        <form onSubmit={onSubmit} className="flex flex-1 flex-col justify-between gap-5">
+          <div className="grid gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="backup-kind">Kind</Label>
+                <Select
+                  id="backup-kind"
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value as BackupKind)}
+                  disabled={busy}
+                >
+                  <option value="site">Site (webroot .zip)</option>
+                  <option value="database">Database (SQL .zip)</option>
+                </Select>
+              </div>
 
             <div className="grid gap-1.5">
               <Label htmlFor="backup-source">{isSite ? "Site" : "Database"}</Label>
@@ -187,25 +185,26 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
             </div>
           </div>
 
-          <div className="rounded-lg border border-border bg-muted/30 p-3.5">
-            <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
-              <input
-                type="checkbox"
-                checked={downloadOnComplete}
-                onChange={(event) => setDownloadOnComplete(event.target.checked)}
-                disabled={busy}
-                className="mt-0.5 h-4 w-4 cursor-pointer rounded border-input bg-background/60 accent-brand"
-              />
-              <div>
-                <span className="font-medium text-foreground">Download to PC upon completion</span>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Keeps the backup safely on the server and automatically triggers a local .zip download to your computer when finished.
-                </p>
-              </div>
-            </label>
-          </div>
+            <div className="rounded-lg border border-border bg-muted/30 p-3.5">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  checked={downloadOnComplete}
+                  onChange={(event) => setDownloadOnComplete(event.target.checked)}
+                  disabled={busy}
+                  className="mt-0.5 h-4 w-4 cursor-pointer rounded border-input bg-background/60 accent-brand"
+                />
+                <div>
+                  <span className="font-medium text-foreground">Download after completion</span>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Keeps a copy on the server and automatically downloads the .zip to your device.
+                  </p>
+                </div>
+              </label>
+            </div>
 
-          {formError ? <Alert variant="error">{formError}</Alert> : null}
+            {formError ? <Alert variant="error">{formError}</Alert> : null}
+          </div>
 
           <div>
             <Button type="submit" loading={submitting} disabled={busy || sourceLoading || noSources}>

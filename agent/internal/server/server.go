@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.75"
+const Version = "0.6.76"
 
 const maxBodyBytes = 1 << 20
 

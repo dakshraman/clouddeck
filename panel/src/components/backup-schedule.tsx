@@ -124,9 +124,7 @@ export function BackupScheduleCard() {
         <div>
           <CardTitle>Schedule</CardTitle>
           <CardDescription>
-            Recurring backups of every site (and optionally every database). Older scheduled
-            archives beyond the keep count are pruned automatically; manual backups are never
-            pruned.
+            Automated snapshots for all sites (and optionally databases). Manual backups are never pruned.
           </CardDescription>
         </div>
         {schedule ? (
@@ -153,7 +151,7 @@ export function BackupScheduleCard() {
             </div>
           </Alert>
         ) : (
-          <form onSubmit={onSave} className="grid gap-5 sm:max-w-xl">
+          <form onSubmit={onSave} className="grid gap-5">
             <label className="flex items-start gap-2 text-sm text-foreground/80">
               <input
                 type="checkbox"
@@ -265,21 +263,27 @@ export function BackupScheduleCard() {
               </p>
             </div>
 
-            <div className="grid gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
+            <div className="grid gap-2 border-t border-border pt-4 text-xs text-muted-foreground sm:grid-cols-2">
               <span>
                 Last run:{" "}
-                {schedule?.lastRunAt ? shortDateTime(schedule.lastRunAt) : "never"}
+                <span className="text-foreground/80">
+                  {schedule?.lastRunAt ? shortDateTime(schedule.lastRunAt) : "never"}
+                </span>
               </span>
               <span>
                 Next run:{" "}
-                {enabled
-                  ? schedule?.nextRunAt
-                    ? shortDateTime(schedule.nextRunAt)
-                    : "—"
-                  : "disabled"}
+                <span className="text-foreground/80">
+                  {enabled
+                    ? schedule?.nextRunAt
+                      ? shortDateTime(schedule.nextRunAt)
+                      : "—"
+                    : "disabled"}
+                </span>
               </span>
               {schedule?.lastError ? (
-                <span className="text-red-600 dark:text-red-400">Last error: {schedule.lastError}</span>
+                <span className="text-red-600 dark:text-red-400 sm:col-span-2">
+                  Last error: {schedule.lastError}
+                </span>
               ) : null}
             </div>
           </form>

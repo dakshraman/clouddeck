@@ -47,7 +47,7 @@ export function BackupsView() {
     <>
       <PageHeader
         title="Backups"
-        description="Backup archives on this server and the tasks that create or restore them."
+        description="Create, upload, schedule, and replicate site and database archives."
       />
 
       {state === "error" ? (
@@ -61,9 +61,8 @@ export function BackupsView() {
         </Alert>
       ) : null}
 
-      <CreateBackupCard onRefresh={refresh} />
-
-      <div className="mt-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 items-stretch">
+        <CreateBackupCard onRefresh={refresh} />
         <UploadBackupCard onRefresh={refresh} />
       </div>
 

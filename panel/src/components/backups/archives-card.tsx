@@ -85,21 +85,29 @@ export function ArchivesCard({ backups, onRefresh }: ArchivesCardProps) {
     }
   }
 
+  const totalBytes = backups.reduce((sum, entry) => sum + entry.sizeBytes, 0);
+
   return (
     <Card className={backups.length > 0 ? "overflow-hidden" : undefined}>
       <CardHeader>
         <div>
-          <CardTitle>Backup archives</CardTitle>
-          <CardDescription>Archives stored on this server, newest first.</CardDescription>
+          <CardTitle>Server archives</CardTitle>
+          <CardDescription>Local backup snapshots stored on this node, newest first.</CardDescription>
         </div>
+        {backups.length > 0 ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="neutral">{backups.length} {backups.length === 1 ? "archive" : "archives"}</Badge>
+            <span className="font-mono">{formatBytes(totalBytes)}</span>
+          </div>
+        ) : null}
       </CardHeader>
 
       {backups.length === 0 ? (
         <CardBody>
           <EmptyState
             icon={Archive}
-            title="No backups yet"
-            description="Backup archives are stored securely on the server. You can download archives locally, inspect checksums, or restore them with one click."
+            title="No archives on this server"
+            description="Create a backup or upload an existing archive above to store, download, or restore snapshots."
           />
         </CardBody>
       ) : (

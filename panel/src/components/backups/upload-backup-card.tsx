@@ -189,16 +189,16 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
   const busy = uploading || restoring;
 
   return (
-    <Card>
+    <Card className="flex flex-col">
       <CardHeader>
         <div>
-          <CardTitle>Upload &amp; restore backup</CardTitle>
+          <CardTitle>Upload &amp; restore</CardTitle>
           <CardDescription>
-            Select or drag a previously downloaded .zip (or legacy .tar.gz / .sql.gz) backup archive from your computer.
+            Import a .zip, .tar.gz, or .sql.gz archive from your computer.
           </CardDescription>
         </div>
       </CardHeader>
-      <CardBody className="grid gap-5">
+      <CardBody className="flex flex-1 flex-col justify-between gap-5">
         {keptNotice ? (
           <Alert variant="info" className="flex items-center justify-between gap-3">
             <span>{keptNotice}</span>
@@ -212,7 +212,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
         {restoreError ? <Alert variant="error">{restoreError}</Alert> : null}
 
         {!uploadedArchive && !restoreTaskId ? (
-          <div className="grid gap-4 sm:max-w-xl">
+          <div className="flex flex-1 flex-col justify-between gap-4">
             <div
               onDragOver={onDragOver}
               onDragLeave={onDragLeave}
@@ -221,7 +221,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
                 if (!busy) fileInputRef.current?.click();
               }}
               className={cn(
-                "relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer",
+                "relative flex flex-1 min-h-36 flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors cursor-pointer",
                 dragging
                   ? "border-brand bg-brand/10 text-brand"
                   : "border-border hover:border-foreground/30 bg-muted/20 hover:bg-muted/40",
@@ -298,7 +298,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
         ) : null}
 
         {uploadedArchive && !restoreTaskId ? (
-          <div className="grid gap-4 sm:max-w-xl rounded-xl border border-border bg-muted/30 p-5">
+          <div className="grid gap-4 rounded-xl border border-border bg-muted/30 p-5">
             <div className="flex items-start gap-3">
               <CheckCircle2 size={22} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="grid gap-1 min-w-0">
@@ -379,7 +379,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
         ) : null}
 
         {restoreTaskId ? (
-          <div className="grid gap-3 sm:max-w-xl">
+          <div className="grid gap-3">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Restoring uploaded backup…</span>
               {!restoring ? (
