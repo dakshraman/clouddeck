@@ -316,6 +316,43 @@ func (s *Service) Toggle(ctx context.Context, action string) error {
 	return fmt.Errorf("failed to %s redis service: %w", action, lastErr)
 }
 
+// InstallRedis installs and enables Redis server-wide on the host OS.
+func (s *Service) InstallRedis(ctx context.Context) (RedisStatus, error) {
+	if s.cfg.DryRun {
+		s.recordAudit("caching.redis.install", map[string]any{"dryRun": true})
+		return s.probeRedis(ctx), nil
+	}
+
+	if st := s.probeRedis(ctx); st.Installed {
+		if !st.Running {
+			_ = s.Toggle(ctx, "start")
+		}
+		return s.probeRedis(ctx), nil
+	}
+
+	installCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+
+	var script string
+	if _, err := exec.LookPath("apt-get"); err == nil {
+		script = "DEBIAN_FRONTEND=noninteractive apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y redis-server && (systemctl enable --now redis-server || systemctl enable --now redis || service redis-server start)"
+	} else if _, err := exec.LookPath("dnf"); err == nil {
+		script = "dnf install -y redis && systemctl enable --now redis"
+	} else if _, err := exec.LookPath("yum"); err == nil {
+		script = "yum install -y redis && systemctl enable --now redis"
+	} else {
+		return RedisStatus{}, fmt.Errorf("no supported package manager (apt-get, dnf, yum) found to install Redis")
+	}
+
+	cmd := exec.CommandContext(installCtx, "bash", "-c", script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return RedisStatus{}, fmt.Errorf("redis install failed: %v (%s)", err, strings.TrimSpace(string(out)))
+	}
+
+	s.recordAudit("caching.redis.install", nil)
+	return s.probeRedis(ctx), nil
+}
+
 func (s *Service) recordAudit(action string, params map[string]any) {
 	if s.audit == nil {
 		return

@@ -60,13 +60,6 @@ export const navGroups: NavGroup[] = [
         keywords: "domains vhost webroot",
       },
       {
-        href: "/apps",
-        label: "App Store",
-        icon: LayoutGrid,
-        description: "1-Click Docker stacks (Ghost, Plausible, Umami, n8n, MinIO, Vaultwarden).",
-        keywords: "docker compose apps store 1-click ghost plausible n8n minio vaultwarden",
-      },
-      {
         href: "/files",
         label: "Files",
         icon: FolderOpen,

@@ -67,3 +67,22 @@ func (s *Server) handleRedisFlush(w http.ResponseWriter, r *http.Request) {
 		"message": "Redis in-memory cache flushed successfully",
 	})
 }
+
+// handleRedisInstall installs and starts Redis server-wide.
+func (s *Server) handleRedisInstall(w http.ResponseWriter, r *http.Request) {
+	if s.caching == nil {
+		writeError(w, apierr.Internal("caching service is not initialized"))
+		return
+	}
+
+	status, err := s.caching.InstallRedis(r.Context())
+	if err != nil {
+		writeError(w, apierr.Internal(err.Error()))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"success": true,
+		"status":  status,
+	})
+}

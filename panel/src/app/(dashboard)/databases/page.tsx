@@ -20,7 +20,8 @@ import { PageHeader } from "@/components/page-header";
 import { DatabasesCard } from "@/components/databases/databases-card";
 import { UsersCard } from "@/components/databases/users-card";
 import { PostgresCard } from "@/components/databases/postgres-card";
-import { Code2, Database } from "lucide-react";
+import { RedisCard } from "@/components/databases/redis-card";
+import { Code2, Database, Zap } from "lucide-react";
 import { PmaCard } from "./pma-card";
 import { RemoteMysqlCard } from "./remote-mysql-card";
 import { S3BackupCard } from "@/components/databases/s3-backup-card";
@@ -28,7 +29,7 @@ import { S3BackupCard } from "@/components/databases/s3-backup-card";
 type LoadState = "loading" | "ready" | "error";
 
 export default function DatabasesPage() {
-  const [engine, setEngine] = useState<"mysql" | "postgres">("mysql");
+  const [engine, setEngine] = useState<"mysql" | "postgres" | "redis">("mysql");
   const [status, setStatus] = useState<MySQLStatus | null>(null);
   const [databases, setDatabases] = useState<MySQLDatabase[] | null>(null);
   const [users, setUsers] = useState<MySQLUser[] | null>(null);
@@ -122,13 +123,15 @@ export default function DatabasesPage() {
             {status?.available ? (
               <Badge variant="green">{status.version ? status.version : "Connected"}</Badge>
             ) : null}
-            <Link
-              href={`/databases/studio?engine=${engine}`}
-              className={buttonClass("primary", "sm")}
-            >
-              <Code2 size={14} aria-hidden="true" />
-              Database Studio
-            </Link>
+            {engine !== "redis" ? (
+              <Link
+                href={`/databases/studio?engine=${engine}`}
+                className={buttonClass("primary", "sm")}
+              >
+                <Code2 size={14} aria-hidden="true" />
+                Database Studio
+              </Link>
+            ) : null}
           </div>
         }
       />
@@ -158,10 +161,24 @@ export default function DatabasesPage() {
           <Database size={15} />
           PostgreSQL
         </button>
+        <button
+          type="button"
+          onClick={() => setEngine("redis")}
+          className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer ${
+            engine === "redis"
+              ? "bg-[#235361] text-white shadow-sm"
+              : "text-muted-foreground hover:bg-muted/30 hover:text-foreground"
+          }`}
+        >
+          <Zap size={15} />
+          Redis (Server-Wide)
+        </button>
       </div>
 
       {engine === "postgres" ? (
         <PostgresCard />
+      ) : engine === "redis" ? (
+        <RedisCard />
       ) : (
         <>
 

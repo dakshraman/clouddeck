@@ -56,7 +56,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.79"
+const Version = "0.6.80"
 
 const maxBodyBytes = 1 << 20
 
@@ -391,6 +391,8 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	// In-Memory Caching & Redis
 	mux.HandleFunc("GET /v1/caching/status", s.handleCachingStatus)
 	mux.HandleFunc("GET /api/caching/status", s.handleCachingStatus)
+	mux.HandleFunc("POST /v1/caching/redis/install", s.handleRedisInstall)
+	mux.HandleFunc("POST /api/caching/redis/install", s.handleRedisInstall)
 	mux.HandleFunc("POST /v1/caching/redis/toggle", s.handleRedisToggle)
 	mux.HandleFunc("POST /api/caching/redis/toggle", s.handleRedisToggle)
 	mux.HandleFunc("POST /v1/caching/redis/flush", s.handleRedisFlush)
