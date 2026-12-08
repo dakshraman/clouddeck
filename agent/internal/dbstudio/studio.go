@@ -75,13 +75,13 @@ type TableSchema struct {
 
 // QueryResult is returned by BrowseRows and ExecuteQuery.
 type QueryResult struct {
-	Columns    []string  `json:"columns"`
+	Columns    []string    `json:"columns"`
 	Rows       [][]*string `json:"rows"`
-	RowCount   int       `json:"rowCount"`
-	TotalCount *int64    `json:"totalCount,omitempty"`
-	Message    string    `json:"message,omitempty"`
-	DurationMs int64     `json:"durationMs"`
-	Truncated  bool      `json:"truncated,omitempty"`
+	RowCount   int         `json:"rowCount"`
+	TotalCount *int64      `json:"totalCount,omitempty"`
+	Message    string      `json:"message,omitempty"`
+	DurationMs int64       `json:"durationMs"`
+	Truncated  bool        `json:"truncated,omitempty"`
 }
 
 // Service runs Database Studio operations against MySQL/MariaDB and PostgreSQL.
