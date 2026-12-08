@@ -45,7 +45,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         ? `${cleanPath}index.php?route=/database/structure&db=${encodeURIComponent(db)}`
         : rawPath;
       const target = `/api/phpmyadmin/proxy${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`;
-      const response = NextResponse.redirect(new URL(target, request.url), 302);
+      const response = new NextResponse(null, { status: 302 });
+      response.headers.set("Location", target);
       response.headers.set("Cache-Control", "no-store");
       const rawCookiePath = (login.urlPath || "/").replace(/[\r\n;]/g, "");
       const cookiePath = `/api/phpmyadmin/proxy${rawCookiePath.startsWith("/") ? rawCookiePath : `/${rawCookiePath}`}`;
@@ -75,7 +76,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         ? `${cleanPath}index.php?route=/database/structure&db=${encodeURIComponent(db)}`
         : rawPath;
       const target = `/api/phpmyadmin/proxy${targetPath.startsWith("/") ? targetPath : `/${targetPath}`}`;
-      const response = NextResponse.redirect(new URL(target, request.url), 302);
+      const response = new NextResponse(null, { status: 302 });
+      response.headers.set("Location", target);
       response.headers.set("Cache-Control", "no-store");
       if (db) {
         response.headers.append(
