@@ -115,7 +115,49 @@ ok()         { printf "  ${CLR_GREEN}${CLR_BOLD}✔${CLR_RESET} %b\n" "$*"; }
 info()       { printf "  ${TC_STEEL}${CLR_BOLD}ℹ${CLR_RESET} %b\n" "$*"; }
 warn()       { printf "  ${CLR_YELLOW}${CLR_BOLD}▲${CLR_RESET} %b\n" "$*" >&2; }
 die()        { printf "  ${CLR_RED}${CLR_BOLD}✖ [ERROR]${CLR_RESET} %b\n" "$*" >&2; exit 1; }
-phase()      { printf "\n  ${TC_PEACH}${CLR_BOLD}[%s/%s]${CLR_RESET} ${TC_SKY}${CLR_BOLD}❯${CLR_RESET} ${CLR_BOLD}%b${CLR_RESET}\n" "$1" "$2" "$3"; }
+phase() {
+  local _cur="$1" _tot="$2" _title="$3"
+  local _done=$((_cur - 1))
+  local _pending=$((_tot - _cur))
+  local _pct=$(( (_done * 100) / _tot ))
+  local _filled=$(( (_pct * 24) / 100 ))
+  local _empty=$((24 - _filled))
+  local _bar=""
+  local _i=0
+  while [ $_i -lt $_filled ]; do _bar="${_bar}█"; _i=$((_i + 1)); done
+  _i=0
+  while [ $_i -lt $_empty ]; do _bar="${_bar}░"; _i=$((_i + 1)); done
+  printf "\n  ${TC_PEACH}${CLR_BOLD}[%s/%s]${CLR_RESET} ${TC_SKY}${CLR_BOLD}❯${CLR_RESET} ${CLR_BOLD}%b${CLR_RESET}\n" "$_cur" "$_tot" "$_title"
+  printf "        ${TC_SKY}[%s]${CLR_RESET} ${CLR_BOLD}%3d%%${CLR_RESET} ${CLR_DIM}(Done: %d/%d | Pending: %d)${CLR_RESET}\n" "$_bar" "$_pct" "$_done" "$_tot" "$_pending"
+}
+
+run_with_spinner() {
+  local _msg="$1"; shift
+  local _start _elapsed _spin _idx=0
+  _start=$(date +%s)
+  "$@" >/dev/null 2>&1 &
+  local _pid=$!
+  if [ -t 1 ]; then
+    local _frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
+    while kill -0 "$_pid" 2>/dev/null; do
+      _elapsed=$(( $(date +%s) - _start ))
+      _spin="${_frames:$((_idx % 10)):1}"
+      printf "\r        ${TC_SKY}%s${CLR_RESET} %s ${CLR_DIM}(%ds)${CLR_RESET}   " "$_spin" "$_msg" "$_elapsed"
+      _idx=$((_idx + 1))
+      sleep 0.2
+    done
+    printf "\r\033[K"
+  else
+    while kill -0 "$_pid" 2>/dev/null; do
+      _elapsed=$(( $(date +%s) - _start ))
+      if [ $((_elapsed % 10)) -eq 0 ] && [ $_elapsed -gt 0 ]; then
+        printf "        ${TC_STEEL}•${CLR_RESET} %s (${_elapsed}s elapsed...)\n" "$_msg"
+      fi
+      sleep 1
+    done
+  fi
+  wait "$_pid"
+}
 item()       { printf "        ${TC_STEEL}•${CLR_RESET} %b\n" "$*"; }
 item_ok()    { printf "        ${CLR_GREEN}${CLR_BOLD}✔${CLR_RESET} %b\n" "$*"; }
 item_info()  { printf "        ${TC_STEEL}${CLR_BOLD}ℹ${CLR_RESET} %b\n" "$*"; }
@@ -341,7 +383,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.6.74"
+      VERSION="v0.6.75"
     fi
   fi
 }
@@ -381,7 +423,7 @@ setup_interactive_tty() {
     HAS_TTY=1
     TTY_FD=0
   elif [ -r /dev/tty ] && [ -w /dev/tty ]; then
-    if exec 3</dev/tty 2>/dev/null; then
+    if { exec 3</dev/tty; } 2>/dev/null; then
       if [ -t 3 ]; then
         HAS_TTY=1
         TTY_FD=3
@@ -1234,7 +1276,7 @@ provision_linux_packages() {
 
     item "Updating package lists from OS repositories..."
     DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
-      apt-get update -o DPkg::Lock::Timeout=60 >/dev/null 2>&1 || warn "apt-get update encountered non-critical errors"
+      run_with_spinner "Updating OS package lists" apt-get update -o DPkg::Lock::Timeout=60 || warn "apt-get update encountered non-critical errors"
     item_ok "Package repository index updated."
 
     # Core essential packages
@@ -1246,11 +1288,11 @@ provision_linux_packages() {
     done
 
     if [ -n "$_missing_core" ]; then
-      item "Installing system prerequisites:$_missing_core..."
-      DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+      run_with_spinner "Installing system prerequisites:$_missing_core" \
+        env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
         apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
           -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-          $_missing_core >/dev/null 2>&1 || {
+          $_missing_core || {
             for _p in $_missing_core; do
               DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$_p" >/dev/null 2>&1 || true
             done
@@ -1267,11 +1309,11 @@ provision_linux_packages() {
       if command -v nginx >/dev/null 2>&1 || dpkg -s nginx >/dev/null 2>&1; then
         item_ok "Nginx web server already installed: $(nginx -v 2>&1 | head -n1)"
       else
-        item "Installing Nginx Web Server engine..."
-        DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+        run_with_spinner "Installing Nginx Web Server engine" \
+          env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            nginx >/dev/null 2>&1 || apt-get install -y nginx >/dev/null 2>&1 || true
+            nginx || run_with_spinner "Installing Nginx Web Server engine" apt-get install -y nginx || true
         item_ok "Nginx Web Server installed successfully."
       fi
     fi
@@ -1284,11 +1326,11 @@ provision_linux_packages() {
           DB_UNIT="mysql"
         fi
       else
-        item "Installing MariaDB Database Server & client..."
-        DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+        run_with_spinner "Installing MariaDB Database Server & client" \
+          env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            mariadb-server mariadb-client >/dev/null 2>&1 || apt-get install -y mariadb-server mariadb-client >/dev/null 2>&1 || true
+            mariadb-server mariadb-client || run_with_spinner "Installing MariaDB Database Server & client" apt-get install -y mariadb-server mariadb-client || true
         item_ok "MariaDB Database Server installed successfully."
       fi
     fi
@@ -1302,11 +1344,11 @@ provision_linux_packages() {
       done
 
       if [ -n "$_missing_php" ]; then
-        item "Installing PHP-FPM runtime and core extensions..."
-        DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+        run_with_spinner "Installing PHP-FPM runtime and core extensions" \
+          env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            $_missing_php >/dev/null 2>&1 || {
+            $_missing_php || {
               for _p in $_missing_php; do
                 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$_p" >/dev/null 2>&1 || true
               done
