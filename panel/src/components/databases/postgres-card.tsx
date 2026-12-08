@@ -37,6 +37,7 @@ import {
 
 export function PostgresCard() {
   const [status, setStatus] = useState<PostgresStatus | null>(null);
+  const [installingPg, setInstallingPg] = useState(false);
   const [viewer, setViewer] = useState<{ installed: boolean; reachable: boolean; port: number; tool: string } | null>(null);
   const [installingViewer, setInstallingViewer] = useState(false);
   const [databases, setDatabases] = useState<PostgresDatabase[]>([]);
@@ -205,12 +206,14 @@ export function PostgresCard() {
           <div>
             <CardTitle className="flex items-center gap-2">
               PostgreSQL Database Engine
-              <Badge variant={status?.running ? "green" : "neutral"} className="text-xs">
+              <Badge variant={status?.running ? "green" : status?.installed ? "amber" : "neutral"} className="text-xs">
                 {status?.running
                   ? status.version?.toLowerCase().includes("postgresql")
                     ? status.version
                     : `PostgreSQL ${status.version || "Active"}`
-                  : "Stopped"}
+                  : status?.installed
+                    ? "Installed · Stopped"
+                    : "Not Installed"}
               </Badge>
             </CardTitle>
             <CardDescription>
@@ -220,13 +223,39 @@ export function PostgresCard() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <Link
-            href="/databases/studio?engine=postgres"
-            className={buttonClass("primary", "sm")}
-          >
-            <Code2 size={13} aria-hidden="true" />
-            Database Studio
-          </Link>
+          {!loading && status && !status.installed ? (
+            <Button
+              variant="primary"
+              size="sm"
+              loading={installingPg}
+              onClick={async () => {
+                setInstallingPg(true);
+                setError(null);
+                setNotice(null);
+                try {
+                  const res = await apiPost<PostgresStatus>("/api/postgres/install", {});
+                  setStatus(res);
+                  setNotice("PostgreSQL server installed and started.");
+                  await loadData();
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : "Failed to install PostgreSQL");
+                } finally {
+                  setInstallingPg(false);
+                }
+              }}
+            >
+              Install PostgreSQL
+            </Button>
+          ) : null}
+          {status?.installed ? (
+            <Link
+              href="/databases/studio?engine=postgres"
+              className={buttonClass("primary", "sm")}
+            >
+              <Code2 size={13} aria-hidden="true" />
+              Database Studio
+            </Link>
+          ) : null}
           {viewer?.installed && viewer?.reachable ? (
             <Button
               variant="secondary"

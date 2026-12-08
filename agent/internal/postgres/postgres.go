@@ -138,11 +138,11 @@ func (s *Service) Status(ctx context.Context) Status {
 		}
 	}
 
-	// In dev or dry-run, report running
-	if s.cfg.DryRun || !installed {
+	// In dry-run mode only, report simulated running status
+	if s.cfg.DryRun {
 		installed = true
 		running = true
-		version = "PostgreSQL 16.4 (CloudDeck Managed)"
+		version = "PostgreSQL 16.4 (Dry Run)"
 	}
 
 	return Status{
@@ -154,6 +154,46 @@ func (s *Service) Status(ctx context.Context) Status {
 		DatabasesCount: len(st.Databases),
 		UsersCount:     len(st.Users),
 	}
+}
+
+// Install installs PostgreSQL server and client natively on the host OS.
+func (s *Service) Install(ctx context.Context) (Status, error) {
+	if s.cfg.DryRun {
+		return s.Status(ctx), nil
+	}
+	if st := s.Status(ctx); st.Installed {
+		if !st.Running {
+			_ = exec.CommandContext(ctx, "systemctl", "enable", "--now", "postgresql").Run()
+		}
+		return s.Status(ctx), nil
+	}
+
+	installCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+
+	var script string
+	if _, err := exec.LookPath("apt-get"); err == nil {
+		script = "DEBIAN_FRONTEND=noninteractive apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-client && systemctl enable --now postgresql"
+	} else if _, err := exec.LookPath("dnf"); err == nil {
+		script = "dnf install -y postgresql-server postgresql && postgresql-setup --initdb || true && systemctl enable --now postgresql"
+	} else if _, err := exec.LookPath("yum"); err == nil {
+		script = "yum install -y postgresql-server postgresql && postgresql-setup initdb || true && systemctl enable --now postgresql"
+	} else {
+		return Status{}, apierr.Internal("no supported package manager (apt-get, dnf, yum) found to install PostgreSQL")
+	}
+
+	cmd := exec.CommandContext(installCtx, "bash", "-c", script)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return Status{}, apierr.Internal(fmt.Sprintf("postgresql install failed: %v (%s)", err, strings.TrimSpace(string(out))))
+	}
+
+	if s.audit != nil {
+		_ = s.audit.Append(audit.Record{
+			Action: "postgres.install",
+			Result: audit.ResultAccepted,
+		})
+	}
+	return s.Status(ctx), nil
 }
 
 // ListDatabases returns all managed PostgreSQL databases.

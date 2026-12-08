@@ -56,7 +56,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.80"
+const Version = "0.6.81"
 
 const maxBodyBytes = 1 << 20
 
@@ -489,6 +489,8 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	// PostgreSQL Database Engine
 	mux.HandleFunc("GET /v1/postgres/status", s.handlePostgresStatus)
 	mux.HandleFunc("GET /api/postgres/status", s.handlePostgresStatus)
+	mux.HandleFunc("POST /v1/postgres/install", s.handlePostgresInstall)
+	mux.HandleFunc("POST /api/postgres/install", s.handlePostgresInstall)
 	mux.HandleFunc("GET /v1/postgres/databases", s.handlePostgresListDatabases)
 	mux.HandleFunc("GET /api/postgres/databases", s.handlePostgresListDatabases)
 	mux.HandleFunc("POST /v1/postgres/databases", s.handlePostgresCreateDatabase)

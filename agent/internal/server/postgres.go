@@ -181,3 +181,17 @@ func (s *Server) handlePostgresViewerInstall(w http.ResponseWriter, r *http.Requ
 	}
 	writeJSON(w, http.StatusOK, st)
 }
+
+// handlePostgresInstall installs and starts PostgreSQL server natively.
+func (s *Server) handlePostgresInstall(w http.ResponseWriter, r *http.Request) {
+	if s.postgres == nil {
+		writeError(w, apierr.Internal("postgres service is not initialized"))
+		return
+	}
+	st, err := s.postgres.Install(r.Context())
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
