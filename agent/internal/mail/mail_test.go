@@ -6,7 +6,9 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1206,4 +1208,149 @@ func TestDKIMKeyIsKept(t *testing.T) {
 	if txtSecond := e.readFile(filepath.Join(e.cfg.MailDkimDir, "example.com.txt")); txtSecond != txtFirst {
 		t.Fatalf("existing DKIM record changed: %q vs %q", txtSecond, txtFirst)
 	}
+}
+
+type fakeResolver struct {
+	mx   map[string][]*net.MX
+	txt  map[string][]string
+	addr map[string][]string
+}
+
+func (f *fakeResolver) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+	if recs, ok := f.mx[name]; ok && len(recs) > 0 {
+		return recs, nil
+	}
+	return nil, errors.New("no MX record")
+}
+
+func (f *fakeResolver) LookupTXT(_ context.Context, name string) ([]string, error) {
+	if recs, ok := f.txt[name]; ok && len(recs) > 0 {
+		return recs, nil
+	}
+	return nil, errors.New("no TXT record")
+}
+
+func (f *fakeResolver) LookupAddr(_ context.Context, addr string) ([]string, error) {
+	if recs, ok := f.addr[addr]; ok && len(recs) > 0 {
+		return recs, nil
+	}
+	return nil, errors.New("no PTR record")
+}
+
+func setTestResolver(t *testing.T, r dnsResolver) {
+	t.Helper()
+	prev := activeResolver
+	activeResolver = r
+	t.Cleanup(func() { activeResolver = prev })
+}
+
+func TestCheckDeliverabilityAllPass(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.ServerIP = "198.51.100.10"
+	_, _ = e.withPdns(map[string]fakeReply{
+		"list-all-zones": {out: "example.com\n"},
+	})
+	setTestResolver(t, &fakeResolver{
+		mx: map[string][]*net.MX{
+			"example.com": {{Host: "mx.test.example.", Pref: 10}},
+		},
+		txt: map[string][]string{
+			"example.com":                    {"v=spf1 a mx ~all"},
+			"default._domainkey.example.com": {"v=DKIM1; k=rsa; p=MIIBIjAN"},
+			"_dmarc.example.com":             {"v=DMARC1; p=quarantine"},
+		},
+		addr: map[string][]string{
+			"198.51.100.10": {"mx.test.example."},
+		},
+	})
+
+	report, err := e.svc.CheckDeliverability(context.Background(), "example.com", e.svc.dns)
+	if err != nil {
+		t.Fatalf("CheckDeliverability: %v", err)
+	}
+	if !report.DNSManaged {
+		t.Fatalf("DNSManaged = false, want true")
+	}
+	if report.Score != 100 {
+		t.Fatalf("Score = %d, want 100", report.Score)
+	}
+	if len(report.Checks) != 5 {
+		t.Fatalf("len(Checks) = %d, want 5", len(report.Checks))
+	}
+	for _, chk := range report.Checks {
+		if chk.Status != "pass" {
+			t.Errorf("check %s status = %q, want pass (detail: %s)", chk.Name, chk.Status, chk.Detail)
+		}
+	}
+}
+
+func TestCheckDeliverabilityMissingAndUnmanaged(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.ServerIP = "198.51.100.10"
+	e.svc = New(e.cfg, e.auditLog, nil)
+	setTestResolver(t, &fakeResolver{})
+
+	report, err := e.svc.CheckDeliverability(context.Background(), "example.com", nil)
+	if err != nil {
+		t.Fatalf("CheckDeliverability: %v", err)
+	}
+	if report.DNSManaged {
+		t.Fatalf("DNSManaged = true, want false")
+	}
+	if report.Score != 0 {
+		t.Fatalf("Score = %d, want 0", report.Score)
+	}
+	for _, chk := range report.Checks {
+		if chk.Status != "fail" {
+			t.Errorf("check %s status = %q, want fail", chk.Name, chk.Status)
+		}
+		if chk.Fixable {
+			t.Errorf("check %s fixable = true when unmanaged", chk.Name)
+		}
+	}
+}
+
+func TestAutoFixDeliverability(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.ServerIP = "198.51.100.10"
+	_, argvFile := e.withPdns(map[string]fakeReply{
+		"list-all-zones": {out: "example.com\n"},
+		"add-record":     {},
+	})
+
+	// Unmanaged error when dnsMgr is nil.
+	if _, err := e.svc.AutoFixDeliverability(context.Background(), "example.com", nil); err == nil {
+		t.Fatalf("expected error when dnsMgr is nil")
+	} else {
+		assertAPIErr(t, err, 400, "dns_not_managed")
+	}
+
+	resolver := &fakeResolver{
+		addr: map[string][]string{
+			"198.51.100.10": {"mx.test.example."},
+		},
+	}
+	setTestResolver(t, resolver)
+
+	report, err := e.svc.AutoFixDeliverability(context.Background(), "example.com", e.svc.dns)
+	if err != nil {
+		t.Fatalf("AutoFixDeliverability: %v", err)
+	}
+	if !report.DNSManaged {
+		t.Fatalf("DNSManaged = false, want true")
+	}
+
+	calls := readArgvs(t, argvFile)
+	var addedTypes []string
+	for _, call := range calls {
+		if len(call) >= 4 && call[0] == "add-record" {
+			addedTypes = append(addedTypes, call[2]+":"+call[3])
+		}
+	}
+	sort.Strings(addedTypes)
+	wantTypes := []string{"@:MX", "@:TXT", "_dmarc:TXT", "clouddeck._domainkey:TXT"}
+	if !reflect.DeepEqual(addedTypes, wantTypes) {
+		t.Fatalf("added records = %v, want %v", addedTypes, wantTypes)
+	}
+	e.assertAuditContains(`"action":"mail.deliverability.fix"`, `"result":"accepted"`)
 }

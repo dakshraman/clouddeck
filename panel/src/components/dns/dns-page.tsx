@@ -13,6 +13,7 @@ import { PageHeader } from "@/components/page-header";
 import { NameserversCard } from "@/components/dns/nameservers-card";
 import { RecordsCard } from "@/components/dns/records-card";
 import { ZonesCard } from "@/components/dns/zones-card";
+import { DeliverabilityCard } from "@/components/mail/deliverability-card";
 import { ServerCrash } from "lucide-react";
 
 type LoadState = "loading" | "ready" | "error";
@@ -179,6 +180,13 @@ export function DnsPage() {
           />
           <div className="mt-6">
             <RecordsCard zone={activeZone} />
+          </div>
+          <div className="mt-6">
+            <DeliverabilityCard
+              domains={zones ? zones.map((z) => z.name) : null}
+              selectedDomain={activeZone}
+              onRefresh={refresh}
+            />
           </div>
         </>
       ) : null}

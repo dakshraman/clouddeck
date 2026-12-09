@@ -168,3 +168,115 @@ func TestInvestigateLogs(t *testing.T) {
 		t.Errorf("expected 2 lines read from disk, got %d", invDisk.LinesRead)
 	}
 }
+
+func TestCheckSiteDB_DotEnvAndWPConfig(t *testing.T) {
+	tmpDir := t.TempDir()
+
+	// 1. Laravel .env (MySQL)
+	laravelRoot := filepath.Join(tmpDir, "laravel.test")
+	_ = os.MkdirAll(laravelRoot, 0o755)
+	_ = os.WriteFile(filepath.Join(laravelRoot, ".env"), []byte(`
+APP_NAME=Laravel
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE="laravel_db"
+DB_USERNAME='laravel_user'
+DB_PASSWORD="secret#pass"
+`), 0o644)
+
+	svc := New(config.Config{Webroot: tmpDir, DryRun: true}, nil)
+	ctx := context.Background()
+
+	res := svc.CheckSiteDB(ctx, "laravel.test")
+	if !res.Detected {
+		t.Fatalf("expected .env DB to be detected")
+	}
+	if res.Engine != "mysql" || res.Host != "127.0.0.1" || res.Database != "laravel_db" || res.Username != "laravel_user" {
+		t.Errorf("unexpected .env CheckSiteDB result: %+v", res)
+	}
+	if !res.Connected {
+		t.Errorf("expected DryRun connected=true, got false (err=%s)", res.Error)
+	}
+
+	// 2. Laravel .env (Postgres)
+	pgRoot := filepath.Join(tmpDir, "pg.test")
+	_ = os.MkdirAll(pgRoot, 0o755)
+	_ = os.WriteFile(filepath.Join(pgRoot, ".env"), []byte("DB_CONNECTION=pgsql\nDB_HOST=localhost\nDB_DATABASE=pgdb\nDB_USERNAME=pguser\nDB_PASSWORD=pgpass\n"), 0o644)
+	pgRes := svc.CheckSiteDB(ctx, "pg.test")
+	if !pgRes.Detected || pgRes.Engine != "postgres" || pgRes.Database != "pgdb" || pgRes.Username != "pguser" {
+		t.Errorf("unexpected postgres .env result: %+v", pgRes)
+	}
+
+	// 3. WordPress wp-config.php in public_html
+	wpRoot := filepath.Join(tmpDir, "wp.test", "public_html")
+	_ = os.MkdirAll(wpRoot, 0o755)
+	_ = os.WriteFile(filepath.Join(wpRoot, "wp-config.php"), []byte(`<?php
+define( 'DB_NAME', 'wp_site_db' );
+define( 'DB_USER', 'wp_site_user' );
+define( 'DB_PASSWORD', 'wp_pass' );
+define( 'DB_HOST', 'localhost:3306' );
+`), 0o644)
+
+	wpRes := svc.CheckSiteDB(ctx, "wp.test")
+	if !wpRes.Detected {
+		t.Fatalf("expected wp-config.php DB to be detected")
+	}
+	if wpRes.Engine != "mysql" || wpRes.Host != "localhost" || wpRes.Database != "wp_site_db" || wpRes.Username != "wp_site_user" {
+		t.Errorf("unexpected wp-config.php result: %+v", wpRes)
+	}
+
+	// 4. Site with no DB config
+	emptyRoot := filepath.Join(tmpDir, "static.test")
+	_ = os.MkdirAll(emptyRoot, 0o755)
+	emptyRes := svc.CheckSiteDB(ctx, "static.test")
+	if emptyRes.Detected {
+		t.Errorf("expected Detected=false for static site, got %+v", emptyRes)
+	}
+}
+
+func TestCheckAndRepairSiteDB_WithFakeMySQL(t *testing.T) {
+	tmpDir := t.TempDir()
+	siteRoot := filepath.Join(tmpDir, "app.test")
+	_ = os.MkdirAll(siteRoot, 0o755)
+	_ = os.WriteFile(filepath.Join(siteRoot, ".env"), []byte("DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_DATABASE=appdb\nDB_USERNAME=appuser\nDB_PASSWORD=apppass\n"), 0o644)
+
+	repairedMarker := filepath.Join(tmpDir, "repaired")
+	fakeMySQL := filepath.Join(tmpDir, "mysql")
+	script := "#!/bin/sh\n" +
+		"for arg in \"$@\"; do\n" +
+		"  if [ \"$arg\" = \"root\" ]; then\n" +
+		"    touch \"" + repairedMarker + "\"\n" +
+		"    exit 0\n" +
+		"  fi\n" +
+		"done\n" +
+		"if [ -f \"" + repairedMarker + "\" ] && [ \"$MYSQL_PWD\" = \"apppass\" ]; then\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"echo 'ERROR 1045 (28000): Access denied for user' >&2\n" +
+		"exit 1\n"
+	if err := os.WriteFile(fakeMySQL, []byte(script), 0o755); err != nil {
+		t.Fatalf("write fake mysql: %v", err)
+	}
+
+	svc := New(config.Config{
+		Webroot:       tmpDir,
+		MySQLBin:      fakeMySQL,
+		MySQLRootUser: "root",
+		DryRun:        false,
+	}, nil)
+	ctx := context.Background()
+
+	res := svc.CheckSiteDB(ctx, "app.test")
+	if !res.Detected || res.Connected || !res.CanRepair {
+		t.Fatalf("expected failed check with CanRepair=true, got %+v", res)
+	}
+
+	repaired, err := svc.RepairSiteDB(ctx, "app.test")
+	if err != nil {
+		t.Fatalf("RepairSiteDB failed: %v", err)
+	}
+	if !repaired.Connected || repaired.CanRepair {
+		t.Errorf("expected connected=true, canRepair=false after repair, got %+v", repaired)
+	}
+}

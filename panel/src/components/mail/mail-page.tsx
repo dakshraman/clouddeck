@@ -12,6 +12,7 @@ import { StatCard } from "@/components/stat-card";
 import { AccountsCard } from "@/components/mail/accounts-card";
 import { AutorespondersCard } from "@/components/mail/autoresponders-card";
 import { DomainsCard } from "@/components/mail/domains-card";
+import { DeliverabilityCard } from "@/components/mail/deliverability-card";
 import { EmailDnsCard } from "@/components/mail/email-dns-card";
 import { ForwardersCard } from "@/components/mail/forwarders-card";
 import { WebmailCard } from "@/components/mail/webmail-card";
@@ -190,6 +191,10 @@ export function MailPage() {
 
           <div className="mt-6">
             <EmailDnsCard domains={domains} onRefresh={refresh} />
+          </div>
+
+          <div className="mt-6">
+            <DeliverabilityCard domains={domains} onRefresh={refresh} />
           </div>
         </>
       ) : null}

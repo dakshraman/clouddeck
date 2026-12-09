@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.85"
+const Version = "0.6.86"
 
 const maxBodyBytes = 1 << 20
 
@@ -232,6 +232,8 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("DELETE /v1/mail/autoresponders/{email}", s.handleMailDeleteAutoresponder)
 	mux.HandleFunc("GET /v1/mail/dkim/{domain}", s.handleMailDKIMStatus)
 	mux.HandleFunc("POST /v1/mail/dns/{domain}", s.handleMailApplyDNS)
+	mux.HandleFunc("GET /v1/mail/deliverability/{domain}", s.handleMailDeliverability)
+	mux.HandleFunc("POST /v1/mail/deliverability/{domain}/fix", s.handleMailDeliverabilityFix)
 
 	mux.HandleFunc("GET /v1/sites/{domain}/subdomains", s.handleListSubdomains)
 	mux.HandleFunc("POST /v1/sites/{domain}/subdomains", s.handleCreateSubdomain)
@@ -385,6 +387,9 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /api/system/doctor/fix", s.handleFixServerIssue)
 	mux.HandleFunc("POST /v1/sites/{domain}/doctor/investigate-logs", s.handleInvestigateSiteLogs)
 	mux.HandleFunc("POST /api/sites/{domain}/doctor/investigate-logs", s.handleInvestigateSiteLogs)
+	mux.HandleFunc("POST /v1/sites/{domain}/doctor/db-check", s.handleCheckSiteDB)
+	mux.HandleFunc("POST /v1/sites/{domain}/doctor/db-repair", s.handleRepairSiteDB)
+	mux.HandleFunc("GET /v1/sites/{domain}/logs/stream", s.handleStreamSiteLogs)
 
 	// In-Memory Caching & Redis
 	mux.HandleFunc("GET /v1/caching/status", s.handleCachingStatus)

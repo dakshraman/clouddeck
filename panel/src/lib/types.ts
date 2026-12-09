@@ -428,6 +428,22 @@ export interface MailDNSResult {
   applied: Record<string, string>;
   errors?: string[];
 }
+export type DeliverabilityCheckName = "mx" | "spf" | "dkim" | "dmarc" | "ptr";
+export type DeliverabilityCheckStatus = "pass" | "warn" | "fail";
+export interface DeliverabilityCheck {
+  name: DeliverabilityCheckName;
+  status: DeliverabilityCheckStatus;
+  detail: string;
+  expected?: string;
+  actual?: string;
+  fixable: boolean;
+}
+export interface DeliverabilityReport {
+  domain: string;
+  score: number;
+  checks: DeliverabilityCheck[];
+  dnsManaged: boolean;
+}
 export interface MailDomainsResponse {
   domains: string[];
 }
@@ -957,6 +973,17 @@ export interface FixSiteIssueResponse {
   domain: string;
   fixType: string;
   message: string;
+}
+
+export interface DBCheckResult {
+  detected: boolean;
+  engine: string;
+  host: string;
+  database: string;
+  username: string;
+  connected: boolean;
+  error?: string;
+  canRepair: boolean;
 }
 
 export interface ServerDiagnosis {

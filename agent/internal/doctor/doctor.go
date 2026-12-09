@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -693,4 +694,451 @@ func queryOpenAIForLogs(ctx context.Context, apiKey, domain, logs string) (LogIn
 	}
 	_ = json.Unmarshal([]byte(rawJSON), &inv)
 	return inv, nil
+}
+
+// DBCheckResult holds the result of parsing a site's DB config and testing connectivity.
+type DBCheckResult struct {
+	Detected  bool   `json:"detected"`
+	Engine    string `json:"engine"`
+	Host      string `json:"host"`
+	Database  string `json:"database"`
+	Username  string `json:"username"`
+	Connected bool   `json:"connected"`
+	Error     string `json:"error,omitempty"`
+	CanRepair bool   `json:"canRepair"`
+}
+
+type dbCredentials struct {
+	Detected bool
+	Engine   string
+	Host     string
+	Port     string
+	Database string
+	Username string
+	Password string
+}
+
+var wpDefineRe = regexp.MustCompile(`(?i)define\s*\(\s*['"]([A-Z0-9_]+)['"]\s*,\s*['"]([^'"]*)['"]\s*\)`)
+
+// resolveSiteRoot determines the site directory to inspect for .env or wp-config.php.
+func (s *Service) resolveSiteRoot(domain string, rootOverride ...string) string {
+	if len(rootOverride) > 0 && strings.TrimSpace(rootOverride[0]) != "" {
+		return strings.TrimSpace(rootOverride[0])
+	}
+	if s.cfg.Webroot != "" && domain != "" {
+		return filepath.Join(s.cfg.Webroot, domain)
+	}
+	return ""
+}
+
+// parseSiteDBCredentials looks for .env or wp-config.php inside the site root (or public_html).
+func parseSiteDBCredentials(siteRoot string) dbCredentials {
+	if siteRoot == "" {
+		return dbCredentials{}
+	}
+	candidates := []string{siteRoot, filepath.Join(siteRoot, "public_html")}
+	for _, dir := range candidates {
+		envPath := filepath.Join(dir, ".env")
+		if data, err := os.ReadFile(envPath); err == nil {
+			if creds := parseDotEnvDB(string(data)); creds.Detected {
+				return creds
+			}
+		}
+		wpPath := filepath.Join(dir, "wp-config.php")
+		if data, err := os.ReadFile(wpPath); err == nil {
+			if creds := parseWPConfigDB(string(data)); creds.Detected {
+				return creds
+			}
+		}
+	}
+	return dbCredentials{}
+}
+
+func parseDotEnvDB(content string) dbCredentials {
+	vals := make(map[string]string)
+	scanner := bufio.NewScanner(strings.NewReader(content))
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if strings.HasPrefix(line, "export ") {
+			line = strings.TrimSpace(strings.TrimPrefix(line, "export "))
+		}
+		idx := strings.IndexByte(line, '=')
+		if idx <= 0 {
+			continue
+		}
+		key := strings.TrimSpace(line[:idx])
+		val := strings.TrimSpace(line[idx+1:])
+		if len(val) >= 2 && ((val[0] == '"' && val[len(val)-1] == '"') || (val[0] == '\'' && val[len(val)-1] == '\'')) {
+			val = val[1 : len(val)-1]
+		} else if hashIdx := strings.Index(val, " #"); hashIdx != -1 {
+			val = strings.TrimSpace(val[:hashIdx])
+		}
+		vals[key] = val
+	}
+
+	conn := strings.ToLower(strings.TrimSpace(vals["DB_CONNECTION"]))
+	var engine string
+	switch conn {
+	case "mysql", "mariadb":
+		engine = "mysql"
+	case "pgsql", "postgres", "postgresql":
+		engine = "postgres"
+	case "":
+		if vals["DB_DATABASE"] != "" && vals["DB_USERNAME"] != "" {
+			engine = "mysql"
+		}
+	default:
+		return dbCredentials{}
+	}
+
+	dbName := strings.TrimSpace(vals["DB_DATABASE"])
+	user := strings.TrimSpace(vals["DB_USERNAME"])
+	if engine == "" || (dbName == "" && user == "") {
+		return dbCredentials{}
+	}
+
+	host, port := splitHostPort(strings.TrimSpace(vals["DB_HOST"]))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	if p := strings.TrimSpace(vals["DB_PORT"]); p != "" {
+		port = p
+	}
+
+	return dbCredentials{
+		Detected: true,
+		Engine:   engine,
+		Host:     host,
+		Port:     port,
+		Database: dbName,
+		Username: user,
+		Password: vals["DB_PASSWORD"],
+	}
+}
+
+func parseWPConfigDB(content string) dbCredentials {
+	vals := make(map[string]string)
+	for _, m := range wpDefineRe.FindAllStringSubmatch(content, -1) {
+		if len(m) == 3 {
+			vals[strings.ToUpper(m[1])] = m[2]
+		}
+	}
+	dbName := strings.TrimSpace(vals["DB_NAME"])
+	user := strings.TrimSpace(vals["DB_USER"])
+	if dbName == "" && user == "" {
+		return dbCredentials{}
+	}
+	host, port := splitHostPort(strings.TrimSpace(vals["DB_HOST"]))
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return dbCredentials{
+		Detected: true,
+		Engine:   "mysql",
+		Host:     host,
+		Port:     port,
+		Database: dbName,
+		Username: user,
+		Password: vals["DB_PASSWORD"],
+	}
+}
+
+func splitHostPort(raw string) (string, string) {
+	if raw == "" || strings.HasPrefix(raw, "/") {
+		return raw, ""
+	}
+	if h, p, err := net.SplitHostPort(raw); err == nil {
+		return h, p
+	}
+	return raw, ""
+}
+
+// CheckSiteDB parses .env or wp-config.php in the site's root and tests DB connectivity.
+func (s *Service) CheckSiteDB(ctx context.Context, domain string, rootOverride ...string) DBCheckResult {
+	siteRoot := s.resolveSiteRoot(domain, rootOverride...)
+	creds := parseSiteDBCredentials(siteRoot)
+	if !creds.Detected {
+		return DBCheckResult{Detected: false}
+	}
+
+	res := DBCheckResult{
+		Detected: true,
+		Engine:   creds.Engine,
+		Host:     creds.Host,
+		Database: creds.Database,
+		Username: creds.Username,
+	}
+
+	if s.cfg.DryRun {
+		res.Connected = true
+		return res
+	}
+
+	if err := s.testDBConnection(ctx, creds); err != nil {
+		res.Connected = false
+		res.Error = err.Error()
+		res.CanRepair = creds.Username != "" && creds.Database != ""
+		return res
+	}
+
+	res.Connected = true
+	return res
+}
+
+func (s *Service) testDBConnection(ctx context.Context, creds dbCredentials) error {
+	tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+
+	switch creds.Engine {
+	case "mysql":
+		binName := s.cfg.MySQLBin
+		if binName == "" {
+			binName = "mysql"
+		}
+		bin, err := exec.LookPath(binName)
+		if err != nil {
+			return fmt.Errorf("mysql client %q not found: %w", binName, err)
+		}
+		args := []string{"--batch", "--skip-column-names", "-u", creds.Username}
+		if strings.HasPrefix(creds.Host, "/") {
+			args = append(args, "-S", creds.Host)
+		} else if creds.Host != "" {
+			args = append(args, "-h", creds.Host)
+		}
+		if creds.Port != "" {
+			args = append(args, "-P", creds.Port)
+		}
+		if creds.Database != "" {
+			args = append(args, creds.Database)
+		}
+		args = append(args, "-e", "SELECT 1;")
+		cmd := exec.CommandContext(tctx, bin, args...)
+		if creds.Password != "" {
+			cmd.Env = append(os.Environ(), "MYSQL_PWD="+creds.Password)
+		}
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = err.Error()
+			}
+			return fmt.Errorf("%s", msg)
+		}
+		return nil
+
+	case "postgres":
+		bin, err := exec.LookPath("psql")
+		if err != nil {
+			return fmt.Errorf("psql client not found: %w", err)
+		}
+		args := []string{"-U", creds.Username, "-d", creds.Database, "-c", "SELECT 1"}
+		if creds.Host != "" {
+			args = append(args, "-h", creds.Host)
+		}
+		if creds.Port != "" {
+			args = append(args, "-p", creds.Port)
+		}
+		cmd := exec.CommandContext(tctx, bin, args...)
+		if creds.Password != "" {
+			cmd.Env = append(os.Environ(), "PGPASSWORD="+creds.Password)
+		}
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = err.Error()
+			}
+			return fmt.Errorf("%s", msg)
+		}
+		return nil
+
+	default:
+		return fmt.Errorf("unsupported database engine %q", creds.Engine)
+	}
+}
+
+// RepairSiteDB ensures the site's database, user, and grants exist via root mysql/psql.
+func (s *Service) RepairSiteDB(ctx context.Context, domain string, rootOverride ...string) (DBCheckResult, error) {
+	siteRoot := s.resolveSiteRoot(domain, rootOverride...)
+	creds := parseSiteDBCredentials(siteRoot)
+	if !creds.Detected || creds.Username == "" || creds.Database == "" {
+		return DBCheckResult{
+			Detected: creds.Detected,
+			Engine:   creds.Engine,
+			Host:     creds.Host,
+			Database: creds.Database,
+			Username: creds.Username,
+			Error:    "database credentials not found or incomplete",
+		}, fmt.Errorf("database credentials not found or incomplete for %s", domain)
+	}
+
+	if s.cfg.DryRun {
+		return DBCheckResult{
+			Detected:  true,
+			Engine:    creds.Engine,
+			Host:      creds.Host,
+			Database:  creds.Database,
+			Username:  creds.Username,
+			Connected: true,
+			CanRepair: false,
+		}, nil
+	}
+
+	if strings.ContainsRune(creds.Database, '\x00') || strings.ContainsRune(creds.Username, '\x00') || strings.ContainsRune(creds.Password, '\x00') {
+		return DBCheckResult{Detected: true, Engine: creds.Engine, Error: "invalid null byte in credentials"}, fmt.Errorf("invalid credentials")
+	}
+
+	tctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	switch creds.Engine {
+	case "mysql":
+		binName := s.cfg.MySQLBin
+		if binName == "" {
+			binName = "mysql"
+		}
+		bin, err := exec.LookPath(binName)
+		if err != nil {
+			return DBCheckResult{}, fmt.Errorf("mysql client %q not found: %w", binName, err)
+		}
+		rootUser := s.cfg.MySQLRootUser
+		if rootUser == "" {
+			rootUser = "root"
+		}
+		dbIdent := strings.ReplaceAll(creds.Database, "`", "``")
+		userLit := escapeSQLLiteral(creds.Username)
+		passLit := escapeSQLLiteral(creds.Password)
+
+		sqlStmt := fmt.Sprintf(
+			"CREATE DATABASE IF NOT EXISTS `%s`; "+
+				"CREATE USER IF NOT EXISTS '%s'@'localhost' IDENTIFIED BY '%s'; "+
+				"CREATE USER IF NOT EXISTS '%s'@'127.0.0.1' IDENTIFIED BY '%s'; "+
+				"ALTER USER '%s'@'localhost' IDENTIFIED BY '%s'; "+
+				"ALTER USER '%s'@'127.0.0.1' IDENTIFIED BY '%s'; "+
+				"GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'localhost'; "+
+				"GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'127.0.0.1'; "+
+				"FLUSH PRIVILEGES;",
+			dbIdent, userLit, passLit, userLit, passLit, userLit, passLit, userLit, passLit, dbIdent, userLit, dbIdent, userLit,
+		)
+
+		args := []string{"--batch", "-u", rootUser}
+		if s.cfg.MySQLHost != "" {
+			args = append(args, "-h", s.cfg.MySQLHost)
+		}
+		if s.cfg.MySQLPort != "" {
+			args = append(args, "-P", s.cfg.MySQLPort)
+		}
+		args = append(args, "-e", sqlStmt)
+
+		cmd := exec.CommandContext(tctx, bin, args...)
+		if s.cfg.MySQLRootPass != "" {
+			cmd.Env = append(os.Environ(), "MYSQL_PWD="+s.cfg.MySQLRootPass)
+		}
+		var stderr bytes.Buffer
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			msg := strings.TrimSpace(stderr.String())
+			if msg == "" {
+				msg = err.Error()
+			}
+			return DBCheckResult{
+				Detected:  true,
+				Engine:    creds.Engine,
+				Host:      creds.Host,
+				Database:  creds.Database,
+				Username:  creds.Username,
+				Connected: false,
+				Error:     msg,
+				CanRepair: true,
+			}, fmt.Errorf("mysql repair failed: %s", msg)
+		}
+
+	case "postgres":
+		bin, err := exec.LookPath("psql")
+		if err != nil {
+			return DBCheckResult{}, fmt.Errorf("psql client not found: %w", err)
+		}
+		userIdent := strings.ReplaceAll(creds.Username, `"`, `""`)
+		dbIdent := strings.ReplaceAll(creds.Database, `"`, `""`)
+		userLit := strings.ReplaceAll(creds.Username, "'", "''")
+		passLit := strings.ReplaceAll(creds.Password, "'", "''")
+
+		sqlStmt := fmt.Sprintf(
+			"DO $$ BEGIN "+
+				"IF NOT EXISTS (SELECT FROM pg_catalog.pg_roles WHERE rolname = '%s') THEN "+
+				"CREATE ROLE \"%s\" WITH LOGIN PASSWORD '%s'; "+
+				"ELSE ALTER ROLE \"%s\" WITH LOGIN PASSWORD '%s'; END IF; "+
+				"END $$;",
+			userLit, userIdent, passLit, userIdent, passLit,
+		)
+		if err := runPsqlAdmin(tctx, bin, sqlStmt); err != nil {
+			return DBCheckResult{
+				Detected: true, Engine: creds.Engine, Host: creds.Host, Database: creds.Database, Username: creds.Username,
+				Error: err.Error(), CanRepair: true,
+			}, err
+		}
+
+		checkDBSQL := fmt.Sprintf("SELECT 1 FROM pg_database WHERE datname = '%s'", strings.ReplaceAll(creds.Database, "'", "''"))
+		out, err := runPsqlAdminOutput(tctx, bin, checkDBSQL)
+		if err == nil && !strings.Contains(out, "1") {
+			createDBSQL := fmt.Sprintf(`CREATE DATABASE "%s" OWNER "%s";`, dbIdent, userIdent)
+			if err := runPsqlAdmin(tctx, bin, createDBSQL); err != nil {
+				return DBCheckResult{
+					Detected: true, Engine: creds.Engine, Host: creds.Host, Database: creds.Database, Username: creds.Username,
+					Error: err.Error(), CanRepair: true,
+				}, err
+			}
+		}
+
+		grantSQL := fmt.Sprintf(`GRANT ALL PRIVILEGES ON DATABASE "%s" TO "%s";`, dbIdent, userIdent)
+		if err := runPsqlAdmin(tctx, bin, grantSQL); err != nil {
+			return DBCheckResult{
+				Detected: true, Engine: creds.Engine, Host: creds.Host, Database: creds.Database, Username: creds.Username,
+				Error: err.Error(), CanRepair: true,
+			}, err
+		}
+
+	default:
+		return DBCheckResult{}, fmt.Errorf("unsupported database engine %q", creds.Engine)
+	}
+
+	if s.audit != nil {
+		_ = s.audit.Append(audit.Record{
+			Action: "doctor.site.repair_db",
+			Params: map[string]any{"domain": domain, "engine": creds.Engine},
+			Result: audit.ResultAccepted,
+		})
+	}
+	return s.CheckSiteDB(ctx, domain, rootOverride...), nil
+}
+
+func escapeSQLLiteral(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, `'`, `''`)
+	return s
+}
+
+func runPsqlAdmin(ctx context.Context, bin, sqlStmt string) error {
+	_, err := runPsqlAdminOutput(ctx, bin, sqlStmt)
+	return err
+}
+
+func runPsqlAdminOutput(ctx context.Context, bin, sqlStmt string) (string, error) {
+	cmd := exec.CommandContext(ctx, bin, "-U", "postgres", "-tAc", sqlStmt)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = err.Error()
+		}
+		return "", fmt.Errorf("psql repair failed: %s", msg)
+	}
+	return stdout.String(), nil
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { DoctorIssue, FixSiteIssueResponse, SiteDiagnosis } from "@/lib/types";
+import type { DBCheckResult, DoctorIssue, FixSiteIssueResponse, SiteDiagnosis } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +16,7 @@ import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
+  Database,
   Info,
   RefreshCw,
   Sparkles,
@@ -92,6 +93,9 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
   const [fixingIssueId, setFixingIssueId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [investigateOpen, setInvestigateOpen] = useState(false);
+  const [dbResult, setDbResult] = useState<DBCheckResult | null>(null);
+  const [dbChecking, setDbChecking] = useState(false);
+  const [dbRepairing, setDbRepairing] = useState(false);
 
   const fetchDiagnosis = useCallback(
     async (isManual = false) => {
@@ -151,6 +155,55 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
     }
   }
 
+  async function handleCheckDB() {
+    setDbChecking(true);
+    setToastMessage(null);
+    try {
+      const res = await apiPost<DBCheckResult>(
+        `/api/sites/${encodeURIComponent(domain)}/doctor/db-check`,
+        { action: "check" },
+      );
+      setDbResult(res);
+    } catch (err) {
+      setToastMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to test database connection",
+      });
+    } finally {
+      setDbChecking(false);
+    }
+  }
+
+  async function handleRepairDB() {
+    setDbRepairing(true);
+    setToastMessage(null);
+    try {
+      const res = await apiPost<DBCheckResult>(
+        `/api/sites/${encodeURIComponent(domain)}/doctor/db-check`,
+        { action: "repair" },
+      );
+      setDbResult(res);
+      if (res.connected) {
+        setToastMessage({
+          type: "success",
+          text: `Repaired ${res.engine} grants and verified connection for ${res.database}.`,
+        });
+      } else if (res.error) {
+        setToastMessage({
+          type: "error",
+          text: `Database repair failed: ${res.error}`,
+        });
+      }
+    } catch (err) {
+      setToastMessage({
+        type: "error",
+        text: err instanceof Error ? err.message : "Failed to repair database grants",
+      });
+    } finally {
+      setDbRepairing(false);
+    }
+  }
+
   const score = diagnosis?.healthScore ?? 100;
   const scoreInfo = getScoreColor(score);
   const issues = diagnosis?.issues ?? [];
@@ -181,7 +234,22 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
             </CardDescription>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleCheckDB()}
+            disabled={dbChecking || dbRepairing}
+            className="gap-1.5"
+          >
+            {dbChecking ? (
+              <Spinner className="h-3.5 w-3.5" />
+            ) : (
+              <Database size={14} className="text-brand" aria-hidden="true" />
+            )}
+            {dbChecking ? "Testing DB..." : "Test DB Connection"}
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -225,6 +293,87 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
         )}
 
         {error && <Alert variant="error">{error}</Alert>}
+
+        {dbResult && (
+          <div
+            className={cn(
+              "flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border p-3.5",
+              !dbResult.detected
+                ? "border-border bg-muted/20"
+                : dbResult.connected
+                ? "border-emerald-500/30 bg-emerald-500/5"
+                : "border-red-500/30 bg-red-500/5",
+            )}
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <Database
+                className={cn(
+                  "h-4 w-4 mt-0.5 shrink-0",
+                  !dbResult.detected
+                    ? "text-muted-foreground"
+                    : dbResult.connected
+                    ? "text-emerald-500"
+                    : "text-red-500",
+                )}
+                aria-hidden="true"
+              />
+              <div className="space-y-1 min-w-0 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-sm font-medium text-foreground">
+                    Database Connection
+                  </span>
+                  {!dbResult.detected ? (
+                    <Badge variant="neutral">Not Detected</Badge>
+                  ) : dbResult.connected ? (
+                    <Badge variant="green">Connected</Badge>
+                  ) : (
+                    <Badge variant="red">Connection Failed</Badge>
+                  )}
+                  {dbResult.detected && dbResult.engine && (
+                    <Badge variant="neutral" className="font-mono text-[11px]">
+                      {dbResult.engine}
+                    </Badge>
+                  )}
+                </div>
+                {!dbResult.detected ? (
+                  <p className="text-xs text-muted-foreground">
+                    No <span className="font-mono">.env</span> or{" "}
+                    <span className="font-mono">wp-config.php</span> database credentials found in this site&apos;s root.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground font-mono break-all">
+                    {dbResult.username}@{dbResult.host}/{dbResult.database}
+                  </p>
+                )}
+                {dbResult.error && (
+                  <p className="text-xs text-red-500 break-words">{dbResult.error}</p>
+                )}
+              </div>
+            </div>
+
+            {dbResult.detected && !dbResult.connected && dbResult.canRepair && (
+              <Button
+                variant="primary"
+                size="sm"
+                className="text-xs h-8 gap-1.5 shrink-0 self-end sm:self-center"
+                disabled={dbRepairing}
+                onClick={() => void handleRepairDB()}
+              >
+                {dbRepairing ? (
+                  <>
+                    <Spinner className="h-3 w-3" />
+                    <span>Repairing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Wrench size={13} className="text-brand-foreground" />
+                    <span>Repair Grants</span>
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="grid gap-3">
