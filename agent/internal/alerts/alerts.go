@@ -97,13 +97,21 @@ type Alert struct {
 
 // Service manages alerting channels, evaluations, and cooldowns.
 type Service struct {
-	cfg        config.Config
-	audit      *audit.Log
-	mu         sync.RWMutex
-	alertConf  Config
-	filePath   string
-	lastSent   map[string]time.Time
-	httpClient *http.Client
+	cfg               config.Config
+	audit             *audit.Log
+	mu                sync.RWMutex
+	alertConf         Config
+	filePath          string
+	lastSent          map[string]time.Time
+	httpClient        *http.Client
+	proactiveCooldown time.Duration
+	nowFn             func() time.Time
+	diskUsageFn       func() (float64, uint64, uint64, error)
+	memInfoPath       string
+	serviceActiveFn   func(context.Context, string) (bool, bool)
+	letsEncryptGlob   string
+	stopCh            chan struct{}
+	stopOnce          sync.Once
 }
 
 // New creates an Alerts manager and loads persisted config.
@@ -114,13 +122,20 @@ func New(cfg config.Config, auditLog *audit.Log) *Service {
 	}
 
 	s := &Service{
-		cfg:        cfg,
-		audit:      auditLog,
-		filePath:   filePath,
-		alertConf:  DefaultConfig(),
-		lastSent:   make(map[string]time.Time),
-		httpClient: &http.Client{Timeout: 10 * time.Second},
+		cfg:               cfg,
+		audit:             auditLog,
+		filePath:          filePath,
+		alertConf:         DefaultConfig(),
+		lastSent:          make(map[string]time.Time),
+		httpClient:        &http.Client{Timeout: 10 * time.Second},
+		proactiveCooldown: defaultProactiveCooldown,
+		nowFn:             time.Now,
+		diskUsageFn:       rootDiskUsage,
+		memInfoPath:       "/proc/meminfo",
+		letsEncryptGlob:   "/etc/letsencrypt/live/*/cert.pem",
+		stopCh:            make(chan struct{}),
 	}
+	s.serviceActiveFn = s.defaultServiceActive
 	_ = s.load()
 	return s
 }
@@ -193,29 +208,50 @@ func (s *Service) UpdateConfig(ctx context.Context, conf Config) error {
 
 // Dispatch sends an alert to all configured channels respecting cooldowns.
 func (s *Service) Dispatch(ctx context.Context, alert Alert) map[string]string {
-	s.mu.Lock()
+	s.mu.RLock()
 	conf := s.alertConf
-	cooldown := time.Duration(conf.CooldownMinutes) * time.Minute
-	if cooldown <= 0 {
-		cooldown = 15 * time.Minute
-	}
+	s.mu.RUnlock()
 
-	// Check cooldown unless it's a test
 	if alert.Type != "test" {
-		if last, ok := s.lastSent[alert.Type]; ok && time.Since(last) < cooldown {
-			s.mu.Unlock()
+		cooldown := time.Duration(conf.CooldownMinutes) * time.Minute
+		if cooldown <= 0 {
+			cooldown = 15 * time.Minute
+		}
+		_, inCooldown, results := s.dispatchWithKey(ctx, alert.Type, cooldown, alert, false)
+		if inCooldown {
 			return map[string]string{"status": "suppressed_by_cooldown"}
 		}
-		s.lastSent[alert.Type] = time.Now()
-	}
-	s.mu.Unlock()
-
-	results := make(map[string]string)
-
-	if !conf.Enabled && alert.Type != "test" {
-		results["status"] = "alerts_disabled"
 		return results
 	}
+
+	return s.sendToChannels(ctx, conf, alert)
+}
+
+// dispatchWithKey sends an alert if key is not in cooldown and alerts are enabled.
+// When respectDryRun is true and cfg.DryRun is set, it records cooldown without making HTTP calls.
+func (s *Service) dispatchWithKey(ctx context.Context, key string, cooldown time.Duration, alert Alert, respectDryRun bool) (sent bool, inCooldown bool, results map[string]string) {
+	s.mu.Lock()
+	conf := s.alertConf
+	if !conf.Enabled {
+		s.mu.Unlock()
+		return false, false, map[string]string{"status": "alerts_disabled"}
+	}
+	now := s.nowFn()
+	if last, ok := s.lastSent[key]; ok && now.Sub(last) < cooldown {
+		s.mu.Unlock()
+		return false, true, map[string]string{"status": "suppressed_by_cooldown"}
+	}
+	s.lastSent[key] = now
+	s.mu.Unlock()
+
+	if respectDryRun && s.cfg.DryRun {
+		return true, false, map[string]string{"status": "dry-run"}
+	}
+	return true, false, s.sendToChannels(ctx, conf, alert)
+}
+
+func (s *Service) sendToChannels(ctx context.Context, conf Config, alert Alert) map[string]string {
+	results := make(map[string]string)
 
 	// 1. Telegram
 	if conf.Channels.Telegram.Enabled && conf.Channels.Telegram.BotToken != "" && conf.Channels.Telegram.ChatID != "" {

@@ -83,7 +83,11 @@ const PROVIDER_PRESETS: ProviderPreset[] = [
   },
 ];
 
-const DEFAULT_S3_CONFIG: S3DatabaseBackupConfig = {
+type S3ConfigWithEngine = S3DatabaseBackupConfig & {
+  engine?: "all" | "mysql" | "postgres";
+};
+
+const DEFAULT_S3_CONFIG: S3ConfigWithEngine = {
   enabled: false,
   provider: "aws-s3",
   endpoint: "https://s3.us-east-1.amazonaws.com",
@@ -96,6 +100,7 @@ const DEFAULT_S3_CONFIG: S3DatabaseBackupConfig = {
   frequency: "daily",
   time: "03:00",
   database: "all",
+  engine: "all",
 };
 
 interface S3BackupCardProps {
@@ -103,7 +108,7 @@ interface S3BackupCardProps {
 }
 
 export function S3BackupCard({ databases }: S3BackupCardProps) {
-  const [config, setConfig] = useState<S3DatabaseBackupConfig>(DEFAULT_S3_CONFIG);
+  const [config, setConfig] = useState<S3ConfigWithEngine>(DEFAULT_S3_CONFIG);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -393,7 +398,13 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
                 {lastBackupResult.archives.map((arch) => (
                   <div key={arch.key} className="py-1.5 flex items-center justify-between text-xs">
                     <span className="font-mono text-foreground font-medium flex items-center gap-1.5">
-                      <Database size={13} className="text-brand" /> {arch.database}: {arch.key}
+                      <Database size={13} className="text-brand" />
+                      {(arch as { engine?: string }).engine ? (
+                        <Badge variant="neutral" className="text-[10px] uppercase">
+                          {(arch as { engine?: string }).engine}
+                        </Badge>
+                      ) : null}
+                      {arch.database}: {arch.key}
                     </span>
                     <span className="text-muted-foreground font-mono">
                       {arch.sizeBytes ? formatBytes(arch.sizeBytes) : "Completed"}
@@ -641,7 +652,28 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
                   />
                 </div>
 
-                <div className="space-y-1 sm:col-span-2">
+                <div className="space-y-1">
+                  <Label htmlFor="s3-target-engine" className="text-xs">
+                    Database Engine
+                  </Label>
+                  <select
+                    id="s3-target-engine"
+                    value={config.engine || "all"}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        engine: e.target.value as "all" | "mysql" | "postgres",
+                      }))
+                    }
+                    className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground focus:border-brand focus:outline-none"
+                  >
+                    <option value="all">All Engines (MySQL + PostgreSQL)</option>
+                    <option value="mysql">MySQL / MariaDB only</option>
+                    <option value="postgres">PostgreSQL only (pg_dump)</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
                   <Label htmlFor="s3-target-db" className="text-xs">
                     Target Database
                   </Label>
@@ -661,6 +693,9 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
                     ))}
                   </select>
                 </div>
+                <p className="sm:col-span-2 text-[11px] text-muted-foreground">
+                  PostgreSQL databases are automatically dumped via <code className="font-mono">pg_dump</code> alongside MySQL (<code className="font-mono">mysqldump</code>) when PostgreSQL is installed.
+                </p>
               </div>
 
               {/* Modal Buttons */}

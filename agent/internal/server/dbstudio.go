@@ -3,6 +3,8 @@ package server
 import (
 	"net/http"
 	"strconv"
+
+	"clouddeck/agent/internal/dbstudio"
 )
 
 func (s *Server) handleStudioListTables(w http.ResponseWriter, r *http.Request) {
@@ -120,6 +122,108 @@ func (s *Server) handleStudioDeleteRow(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := s.dbstudio.DeleteRow(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Where)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioCreateTable(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine  string               `json:"engine"`
+		DB      string               `json:"db"`
+		Table   string               `json:"table"`
+		Schema  string               `json:"schema"`
+		Columns []dbstudio.ColumnDef `json:"columns"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.CreateTable(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Columns)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioAddColumn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine string             `json:"engine"`
+		DB     string             `json:"db"`
+		Table  string             `json:"table"`
+		Schema string             `json:"schema"`
+		Column dbstudio.ColumnDef `json:"column"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.AddColumn(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Column)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioDropColumn(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine string `json:"engine"`
+		DB     string `json:"db"`
+		Table  string `json:"table"`
+		Schema string `json:"schema"`
+		Column string `json:"column"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.DropColumn(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Column)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioCreateIndex(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine  string   `json:"engine"`
+		DB      string   `json:"db"`
+		Table   string   `json:"table"`
+		Schema  string   `json:"schema"`
+		Name    string   `json:"name"`
+		Columns []string `json:"columns"`
+		Unique  bool     `json:"unique"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.CreateIndex(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Name, body.Columns, body.Unique)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioDropIndex(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine string `json:"engine"`
+		DB     string `json:"db"`
+		Table  string `json:"table"`
+		Schema string `json:"schema"`
+		Name   string `json:"name"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.DropIndex(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Name)
 	if err != nil {
 		writeError(w, err)
 		return

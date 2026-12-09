@@ -7,6 +7,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Bookmark,
   ChevronLeft,
   ChevronRight,
   Code2,
@@ -110,6 +111,38 @@ interface PgDatabase {
 }
 
 const HISTORY_KEY = "clouddeck_db_studio_history_v1";
+const SAVED_QUERIES_KEY = "clouddeck_db_studio_saved_v1";
+
+interface SavedQuery {
+  id: string;
+  name: string;
+  sql: string;
+  engine?: StudioEngine;
+  createdAt: string;
+}
+
+interface ColumnDefInput {
+  name: string;
+  type: string;
+  nullable: boolean;
+  defaultValue: string;
+  primaryKey: boolean;
+  autoIncrement: boolean;
+}
+
+const COMMON_COLUMN_TYPES = [
+  "BIGINT",
+  "INT",
+  "VARCHAR(255)",
+  "TEXT",
+  "BOOLEAN",
+  "TIMESTAMP",
+  "TIMESTAMPTZ",
+  "DATE",
+  "DECIMAL(10,2)",
+  "JSON",
+  "JSONB",
+];
 
 function toCsv(columns: string[], rows: (string | null)[][]): string {
   const esc = (v: string | null) => {
@@ -238,6 +271,39 @@ export function DatabaseStudioView() {
   const [sqlLoading, setSqlLoading] = useState(false);
   const [sqlError, setSqlError] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
+  const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([]);
+  const [saveQueryOpen, setSaveQueryOpen] = useState(false);
+  const [saveQueryName, setSaveQueryName] = useState("");
+
+  // DDL builder state
+  const [createTableOpen, setCreateTableOpen] = useState(false);
+  const [newTableName, setNewTableName] = useState("");
+  const [newTableSchema, setNewTableSchema] = useState("public");
+  const [newTableColumns, setNewTableColumns] = useState<ColumnDefInput[]>([
+    { name: "id", type: "BIGINT", nullable: false, defaultValue: "", primaryKey: true, autoIncrement: true },
+    { name: "name", type: "VARCHAR(255)", nullable: false, defaultValue: "", primaryKey: false, autoIncrement: false },
+  ]);
+  const [createTableSaving, setCreateTableSaving] = useState(false);
+  const [createTableError, setCreateTableError] = useState<string | null>(null);
+
+  const [addColOpen, setAddColOpen] = useState(false);
+  const [addCol, setAddCol] = useState<ColumnDefInput>({
+    name: "",
+    type: "VARCHAR(255)",
+    nullable: true,
+    defaultValue: "",
+    primaryKey: false,
+    autoIncrement: false,
+  });
+  const [ddlSaving, setDdlSaving] = useState(false);
+  const [ddlError, setDdlError] = useState<string | null>(null);
+  const [confirmDropCol, setConfirmDropCol] = useState<string | null>(null);
+
+  const [addIdxOpen, setAddIdxOpen] = useState(false);
+  const [newIdxName, setNewIdxName] = useState("");
+  const [newIdxCols, setNewIdxCols] = useState<string[]>([]);
+  const [newIdxUnique, setNewIdxUnique] = useState(false);
+  const [confirmDropIdx, setConfirmDropIdx] = useState<string | null>(null);
 
   // Cell inspector modal
   const [inspectedCell, setInspectedCell] = useState<{
@@ -281,6 +347,22 @@ export function DatabaseStudioView() {
         const parsed = JSON.parse(raw) as unknown;
         if (Array.isArray(parsed)) {
           setHistory(parsed.filter((x): x is string => typeof x === "string").slice(0, 15));
+        }
+      }
+      const rawSaved = localStorage.getItem(SAVED_QUERIES_KEY);
+      if (rawSaved) {
+        const parsedSaved = JSON.parse(rawSaved) as unknown;
+        if (Array.isArray(parsedSaved)) {
+          setSavedQueries(
+            parsedSaved.filter(
+              (x): x is SavedQuery =>
+                typeof x === "object" &&
+                x !== null &&
+                typeof (x as SavedQuery).id === "string" &&
+                typeof (x as SavedQuery).name === "string" &&
+                typeof (x as SavedQuery).sql === "string",
+            ),
+          );
         }
       }
     } catch {
@@ -685,6 +767,225 @@ export function DatabaseStudioView() {
     }
   }
 
+  function persistSavedQueries(next: SavedQuery[]) {
+    setSavedQueries(next);
+    try {
+      localStorage.setItem(SAVED_QUERIES_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function handleSaveQuery(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmedSql = sql.trim();
+    if (!trimmedSql) return;
+    const label = saveQueryName.trim() || trimmedSql.split("\n")[0].slice(0, 48);
+    const entry: SavedQuery = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      name: label,
+      sql: trimmedSql,
+      engine,
+      createdAt: new Date().toISOString(),
+    };
+    persistSavedQueries([entry, ...savedQueries].slice(0, 50));
+    setSaveQueryName("");
+    setSaveQueryOpen(false);
+    notifyCopy("Query bookmarked");
+  }
+
+  function handleDeleteSavedQuery(id: string) {
+    persistSavedQueries(savedQueries.filter((q) => q.id !== id));
+  }
+
+  function openCreateTableModal() {
+    setNewTableName("");
+    setNewTableSchema("public");
+    setNewTableColumns([
+      { name: "id", type: "BIGINT", nullable: false, defaultValue: "", primaryKey: true, autoIncrement: true },
+      { name: "name", type: "VARCHAR(255)", nullable: false, defaultValue: "", primaryKey: false, autoIncrement: false },
+    ]);
+    setCreateTableError(null);
+    setCreateTableOpen(true);
+  }
+
+  async function handleCreateTable(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || engine === "redis") return;
+    const tbl = newTableName.trim();
+    if (!tbl) {
+      setCreateTableError("Table name is required.");
+      return;
+    }
+    const validCols = newTableColumns.filter((c) => c.name.trim() !== "" && c.type.trim() !== "");
+    if (validCols.length === 0) {
+      setCreateTableError("At least one column with name and type is required.");
+      return;
+    }
+    setCreateTableSaving(true);
+    setCreateTableError(null);
+    try {
+      await apiPost("/api/databases/studio/table", {
+        engine,
+        db: selectedDb,
+        table: tbl,
+        schema: engine === "postgres" ? newTableSchema.trim() || "public" : undefined,
+        columns: validCols.map((c) => ({
+          name: c.name.trim(),
+          type: c.type.trim(),
+          nullable: c.nullable,
+          defaultValue: c.defaultValue.trim() ? c.defaultValue.trim() : null,
+          primaryKey: c.primaryKey,
+          autoIncrement: c.autoIncrement,
+        })),
+      });
+      setCreateTableOpen(false);
+      notifyCopy(`Table ${tbl} created`);
+      await loadTables(engine, selectedDb);
+      const nextTable: TableInfo = {
+        name: tbl,
+        schema: engine === "postgres" ? newTableSchema.trim() || "public" : undefined,
+        type: "BASE TABLE",
+        rows: 0,
+        sizeBytes: 0,
+      };
+      setSelectedTable(nextTable);
+      setTab("structure");
+    } catch (err) {
+      setCreateTableError(err instanceof Error ? err.message : "Failed to create table");
+    } finally {
+      setCreateTableSaving(false);
+    }
+  }
+
+  async function handleAddColumn(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || !selectedTable || engine === "redis") return;
+    if (!addCol.name.trim() || !addCol.type.trim()) {
+      setDdlError("Column name and type are required.");
+      return;
+    }
+    setDdlSaving(true);
+    setDdlError(null);
+    try {
+      await apiPost("/api/databases/studio/column", {
+        engine,
+        db: selectedDb,
+        table: selectedTable.name,
+        schema: selectedTable.schema,
+        column: {
+          name: addCol.name.trim(),
+          type: addCol.type.trim(),
+          nullable: addCol.nullable,
+          defaultValue: addCol.defaultValue.trim() ? addCol.defaultValue.trim() : null,
+          primaryKey: addCol.primaryKey,
+          autoIncrement: addCol.autoIncrement,
+        },
+      });
+      setAddColOpen(false);
+      setAddCol({
+        name: "",
+        type: "VARCHAR(255)",
+        nullable: true,
+        defaultValue: "",
+        primaryKey: false,
+        autoIncrement: false,
+      });
+      notifyCopy("Column added");
+      void loadSchema();
+    } catch (err) {
+      setDdlError(err instanceof Error ? err.message : "Failed to add column");
+    } finally {
+      setDdlSaving(false);
+    }
+  }
+
+  async function handleDropColumn(colName: string) {
+    if (!selectedDb || !selectedTable || engine === "redis") return;
+    setDdlSaving(true);
+    setDdlError(null);
+    try {
+      await apiFetch("/api/databases/studio/column", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engine,
+          db: selectedDb,
+          table: selectedTable.name,
+          schema: selectedTable.schema,
+          column: colName,
+        }),
+      });
+      setConfirmDropCol(null);
+      notifyCopy(`Dropped column ${colName}`);
+      void loadSchema();
+      void loadTables(engine, selectedDb);
+    } catch (err) {
+      setDdlError(err instanceof Error ? err.message : "Failed to drop column");
+    } finally {
+      setDdlSaving(false);
+    }
+  }
+
+  async function handleCreateIndex(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || !selectedTable || engine === "redis") return;
+    const idxName = newIdxName.trim();
+    if (!idxName || newIdxCols.length === 0) {
+      setDdlError("Index name and at least one column are required.");
+      return;
+    }
+    setDdlSaving(true);
+    setDdlError(null);
+    try {
+      await apiPost("/api/databases/studio/index", {
+        engine,
+        db: selectedDb,
+        table: selectedTable.name,
+        schema: selectedTable.schema,
+        name: idxName,
+        columns: newIdxCols,
+        unique: newIdxUnique,
+      });
+      setAddIdxOpen(false);
+      setNewIdxName("");
+      setNewIdxCols([]);
+      setNewIdxUnique(false);
+      notifyCopy(`Index ${idxName} created`);
+      void loadSchema();
+    } catch (err) {
+      setDdlError(err instanceof Error ? err.message : "Failed to create index");
+    } finally {
+      setDdlSaving(false);
+    }
+  }
+
+  async function handleDropIndex(idxName: string) {
+    if (!selectedDb || !selectedTable || engine === "redis") return;
+    setDdlSaving(true);
+    setDdlError(null);
+    try {
+      await apiFetch("/api/databases/studio/index", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engine,
+          db: selectedDb,
+          table: selectedTable.name,
+          schema: selectedTable.schema,
+          name: idxName,
+        }),
+      });
+      setConfirmDropIdx(null);
+      notifyCopy(`Dropped index ${idxName}`);
+      void loadSchema();
+    } catch (err) {
+      setDdlError(err instanceof Error ? err.message : "Failed to drop index");
+    } finally {
+      setDdlSaving(false);
+    }
+  }
+
   async function runRedisCommand(cmdOverride?: string) {
     const cmd = (cmdOverride ?? redisCommand).trim();
     if (!cmd) return;
@@ -1056,9 +1357,24 @@ export function DatabaseStudioView() {
           <CardHeader className="py-3 px-4">
             <div className="flex items-center justify-between w-full">
               <CardTitle className="text-sm">Tables</CardTitle>
-              <Badge variant="neutral" className="text-[11px] font-mono">
-                {tables.length}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                {selectedDb ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={openCreateTableModal}
+                    title="Create Table"
+                    className="h-6 px-1.5 text-[11px]"
+                  >
+                    <Plus size={12} />
+                    New
+                  </Button>
+                ) : null}
+                <Badge variant="neutral" className="text-[11px] font-mono">
+                  {tables.length}
+                </Badge>
+              </div>
             </div>
           </CardHeader>
           <CardBody className="p-3 pt-0 grid gap-2.5">
@@ -1413,6 +1729,7 @@ export function DatabaseStudioView() {
           {tab === "structure" ? (
             <div className="p-4 grid gap-6">
               {schemaError ? <Alert variant="error">{schemaError}</Alert> : null}
+              {ddlError ? <Alert variant="error">{ddlError}</Alert> : null}
               {schemaLoading ? (
                 <div className="grid gap-2">
                   <Skeleton className="h-8" />
@@ -1420,15 +1737,100 @@ export function DatabaseStudioView() {
                   <Skeleton className="h-8" />
                 </div>
               ) : !selectedTable ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">
-                  Select a table from the explorer to inspect columns and indexes.
+                <div className="py-12 text-center grid gap-3 justify-items-center text-sm text-muted-foreground">
+                  <p>Select a table from the explorer to inspect columns and indexes.</p>
+                  {selectedDb ? (
+                    <Button type="button" variant="outline" size="sm" onClick={openCreateTableModal}>
+                      <Plus size={13} />
+                      Create Table
+                    </Button>
+                  ) : null}
                 </div>
               ) : schemaData ? (
                 <>
-                  <div className="grid gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Columns ({schemaData.columns.length})
-                    </h3>
+                  <div className="grid gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Columns ({schemaData.columns.length})
+                      </h3>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDdlError(null);
+                          setAddColOpen((v) => !v);
+                        }}
+                      >
+                        <Plus size={12} />
+                        Add Column
+                      </Button>
+                    </div>
+
+                    {addColOpen ? (
+                      <form
+                        onSubmit={handleAddColumn}
+                        className="rounded-lg border border-border bg-muted/20 p-3 grid gap-3"
+                      >
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <Input
+                            value={addCol.name}
+                            onChange={(e) => setAddCol((p) => ({ ...p, name: e.target.value }))}
+                            placeholder="Column name"
+                            className="h-8 text-xs font-mono"
+                            required
+                          />
+                          <Input
+                            list="studio-col-types"
+                            value={addCol.type}
+                            onChange={(e) => setAddCol((p) => ({ ...p, type: e.target.value }))}
+                            placeholder="Type (e.g. VARCHAR(255))"
+                            className="h-8 text-xs font-mono"
+                            required
+                          />
+                          <Input
+                            value={addCol.defaultValue}
+                            onChange={(e) => setAddCol((p) => ({ ...p, defaultValue: e.target.value }))}
+                            placeholder="Default value (optional)"
+                            className="h-8 text-xs font-mono"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={addCol.nullable}
+                                onChange={(e) => setAddCol((p) => ({ ...p, nullable: e.target.checked }))}
+                              />
+                              Nullable
+                            </label>
+                            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={addCol.primaryKey}
+                                onChange={(e) => setAddCol((p) => ({ ...p, primaryKey: e.target.checked }))}
+                              />
+                              Primary Key
+                            </label>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setAddColOpen(false)}
+                            >
+                              Cancel
+                            </Button>
+                            <Button type="submit" variant="primary" size="sm" loading={ddlSaving}>
+                              Save Column
+                            </Button>
+                          </div>
+                        </div>
+                      </form>
+                    ) : null}
+
                     <div className="overflow-x-auto rounded-lg border border-border">
                       <table className="w-full text-xs">
                         <thead>
@@ -1438,6 +1840,7 @@ export function DatabaseStudioView() {
                             <th className="px-3.5 py-2 text-left font-medium">Nullable</th>
                             <th className="px-3.5 py-2 text-left font-medium">Default</th>
                             <th className="px-3.5 py-2 text-left font-medium">Key / Extra</th>
+                            <th className="px-3.5 py-2 text-right font-medium">Actions</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -1463,6 +1866,40 @@ export function DatabaseStudioView() {
                               <td className="px-3.5 py-2 font-mono text-muted-foreground">
                                 {[col.key, col.extra].filter(Boolean).join(" · ") || "—"}
                               </td>
+                              <td className="px-3.5 py-2 text-right">
+                                {confirmDropCol === col.name ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="danger"
+                                      size="sm"
+                                      loading={ddlSaving}
+                                      onClick={() => void handleDropColumn(col.name)}
+                                      className="h-6 px-2 text-[11px]"
+                                    >
+                                      Confirm
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setConfirmDropCol(null)}
+                                      className="h-6 px-1.5 text-[11px]"
+                                    >
+                                      Cancel
+                                    </Button>
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    title={`Drop column ${col.name}`}
+                                    onClick={() => setConfirmDropCol(col.name)}
+                                    className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                )}
+                              </td>
                             </tr>
                           ))}
                         </tbody>
@@ -1470,10 +1907,87 @@ export function DatabaseStudioView() {
                     </div>
                   </div>
 
-                  <div className="grid gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      Indexes ({schemaData.indexes.length})
-                    </h3>
+                  <div className="grid gap-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        Indexes ({schemaData.indexes.length})
+                      </h3>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDdlError(null);
+                          setNewIdxName(`idx_${selectedTable.name}_`);
+                          setNewIdxCols(schemaData.columns[0] ? [schemaData.columns[0].name] : []);
+                          setAddIdxOpen((v) => !v);
+                        }}
+                      >
+                        <Plus size={12} />
+                        Create Index
+                      </Button>
+                    </div>
+
+                    {addIdxOpen ? (
+                      <form
+                        onSubmit={handleCreateIndex}
+                        className="rounded-lg border border-border bg-muted/20 p-3 grid gap-3"
+                      >
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          <Input
+                            value={newIdxName}
+                            onChange={(e) => setNewIdxName(e.target.value)}
+                            placeholder="Index name (e.g. idx_users_email)"
+                            className="h-8 text-xs font-mono"
+                            required
+                          />
+                          <label className="inline-flex items-center gap-2 text-xs text-muted-foreground cursor-pointer px-1">
+                            <input
+                              type="checkbox"
+                              checked={newIdxUnique}
+                              onChange={(e) => setNewIdxUnique(e.target.checked)}
+                            />
+                            Unique index
+                          </label>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] text-muted-foreground mr-1">Columns:</span>
+                          {schemaData.columns.map((c) => {
+                            const selected = newIdxCols.includes(c.name);
+                            return (
+                              <button
+                                key={c.name}
+                                type="button"
+                                onClick={() =>
+                                  setNewIdxCols((prev) =>
+                                    prev.includes(c.name)
+                                      ? prev.filter((x) => x !== c.name)
+                                      : [...prev, c.name],
+                                  )
+                                }
+                                className={cn(
+                                  "cursor-pointer rounded border px-2 py-0.5 font-mono text-[11px] transition-colors",
+                                  selected
+                                    ? "border-brand bg-brand/15 text-brand font-medium"
+                                    : "border-border bg-background/60 text-muted-foreground hover:text-foreground",
+                                )}
+                              >
+                                {c.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setAddIdxOpen(false)}>
+                            Cancel
+                          </Button>
+                          <Button type="submit" variant="primary" size="sm" loading={ddlSaving}>
+                            Save Index
+                          </Button>
+                        </div>
+                      </form>
+                    ) : null}
+
                     {schemaData.indexes.length === 0 ? (
                       <p className="text-xs text-muted-foreground">No indexes defined.</p>
                     ) : (
@@ -1485,6 +1999,7 @@ export function DatabaseStudioView() {
                               <th className="px-3.5 py-2 text-left font-medium">Columns</th>
                               <th className="px-3.5 py-2 text-left font-medium">Attributes</th>
                               <th className="px-3.5 py-2 text-left font-medium">Type</th>
+                              <th className="px-3.5 py-2 text-right font-medium">Actions</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1501,6 +2016,42 @@ export function DatabaseStudioView() {
                                 </td>
                                 <td className="px-3.5 py-2 font-mono text-muted-foreground">
                                   {idx.type || "—"}
+                                </td>
+                                <td className="px-3.5 py-2 text-right">
+                                  {idx.primary ? (
+                                    <span className="text-[11px] text-muted-foreground">—</span>
+                                  ) : confirmDropIdx === idx.name ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Button
+                                        type="button"
+                                        variant="danger"
+                                        size="sm"
+                                        loading={ddlSaving}
+                                        onClick={() => void handleDropIndex(idx.name)}
+                                        className="h-6 px-2 text-[11px]"
+                                      >
+                                        Confirm
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setConfirmDropIdx(null)}
+                                        className="h-6 px-1.5 text-[11px]"
+                                      >
+                                        Cancel
+                                      </Button>
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      title={`Drop index ${idx.name}`}
+                                      onClick={() => setConfirmDropIdx(idx.name)}
+                                      className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-danger/10 hover:text-danger"
+                                    >
+                                      <Trash2 size={13} />
+                                    </button>
+                                  )}
                                 </td>
                               </tr>
                             ))}
@@ -1579,6 +2130,19 @@ export function DatabaseStudioView() {
                     <Play size={13} />
                     Run query
                   </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!sql.trim()}
+                    onClick={() => {
+                      setSaveQueryName(sql.trim().split("\n")[0].slice(0, 40));
+                      setSaveQueryOpen((v) => !v);
+                    }}
+                  >
+                    <Bookmark size={13} />
+                    Bookmark
+                  </Button>
                   {sqlResult && sqlResult.columns.length > 0 ? (
                     <>
                       <Button
@@ -1631,6 +2195,68 @@ export function DatabaseStudioView() {
                   </div>
                 ) : null}
               </div>
+
+              {saveQueryOpen ? (
+                <form
+                  onSubmit={handleSaveQuery}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/20 p-2.5"
+                >
+                  <Bookmark size={13} className="text-brand shrink-0" />
+                  <Input
+                    value={saveQueryName}
+                    onChange={(e) => setSaveQueryName(e.target.value)}
+                    placeholder="Bookmark name..."
+                    className="h-7 flex-1 min-w-44 text-xs"
+                    required
+                  />
+                  <Button type="submit" variant="primary" size="sm" className="h-7 px-2.5 text-xs">
+                    Save Bookmark
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSaveQueryOpen(false)}
+                    className="h-7 px-2 text-xs"
+                  >
+                    Cancel
+                  </Button>
+                </form>
+              ) : null}
+
+              {savedQueries.length > 0 ? (
+                <div className="grid gap-1.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <Bookmark size={11} className="text-brand" />
+                    <span>Saved Queries ({savedQueries.length})</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {savedQueries.map((item) => (
+                      <div
+                        key={item.id}
+                        className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/30 px-2 py-1 text-[11px]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setSql(item.sql)}
+                          title={item.sql}
+                          className="cursor-pointer font-medium text-foreground hover:text-brand truncate max-w-48"
+                        >
+                          {item.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSavedQuery(item.id)}
+                          title="Remove bookmark"
+                          className="cursor-pointer text-muted-foreground hover:text-danger"
+                        >
+                          <X size={11} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {sqlError ? <Alert variant="error">{sqlError}</Alert> : null}
 
@@ -2008,6 +2634,211 @@ export function DatabaseStudioView() {
                 Delete Row
               </Button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      <datalist id="studio-col-types">
+        {COMMON_COLUMN_TYPES.map((t) => (
+          <option key={t} value={t} />
+        ))}
+      </datalist>
+
+      {/* Create Table Modal */}
+      {createTableOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !createTableSaving && setCreateTableOpen(false)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-card p-5 shadow-2xl grid gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Table2 size={16} className="text-brand" />
+                <span className="text-sm font-semibold text-foreground">
+                  Create Table ({selectedDb})
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={createTableSaving}
+                onClick={() => setCreateTableOpen(false)}
+                className="cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTable} className="grid gap-4">
+              <div className={cn("grid gap-3", engine === "postgres" ? "sm:grid-cols-2" : "grid-cols-1")}>
+                <div className="grid gap-1">
+                  <label className="text-xs font-medium text-muted-foreground">Table Name</label>
+                  <Input
+                    value={newTableName}
+                    onChange={(e) => setNewTableName(e.target.value)}
+                    placeholder="e.g. users"
+                    className="h-8 text-xs font-mono"
+                    required
+                  />
+                </div>
+                {engine === "postgres" ? (
+                  <div className="grid gap-1">
+                    <label className="text-xs font-medium text-muted-foreground">Schema</label>
+                    <Input
+                      value={newTableSchema}
+                      onChange={(e) => setNewTableSchema(e.target.value)}
+                      placeholder="public"
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="grid gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Columns ({newTableColumns.length})
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      setNewTableColumns((prev) => [
+                        ...prev,
+                        {
+                          name: "",
+                          type: "VARCHAR(255)",
+                          nullable: true,
+                          defaultValue: "",
+                          primaryKey: false,
+                          autoIncrement: false,
+                        },
+                      ])
+                    }
+                  >
+                    <Plus size={12} />
+                    Add Column
+                  </Button>
+                </div>
+
+                <div className="grid gap-2">
+                  {newTableColumns.map((col, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-lg border border-border bg-muted/20 p-2.5 grid gap-2"
+                    >
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <Input
+                          value={col.name}
+                          onChange={(e) =>
+                            setNewTableColumns((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, name: e.target.value } : c)),
+                            )
+                          }
+                          placeholder="Column name"
+                          className="h-8 text-xs font-mono"
+                          required
+                        />
+                        <Input
+                          list="studio-col-types"
+                          value={col.type}
+                          onChange={(e) =>
+                            setNewTableColumns((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, type: e.target.value } : c)),
+                            )
+                          }
+                          placeholder="Type (e.g. VARCHAR(255))"
+                          className="h-8 text-xs font-mono"
+                          required
+                        />
+                        <Input
+                          value={col.defaultValue}
+                          onChange={(e) =>
+                            setNewTableColumns((prev) =>
+                              prev.map((c, i) => (i === idx ? { ...c, defaultValue: e.target.value } : c)),
+                            )
+                          }
+                          placeholder="Default (optional)"
+                          className="h-8 text-xs font-mono"
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-4">
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={col.nullable}
+                              onChange={(e) =>
+                                setNewTableColumns((prev) =>
+                                  prev.map((c, i) => (i === idx ? { ...c, nullable: e.target.checked } : c)),
+                                )
+                              }
+                            />
+                            Nullable
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={col.primaryKey}
+                              onChange={(e) =>
+                                setNewTableColumns((prev) =>
+                                  prev.map((c, i) => (i === idx ? { ...c, primaryKey: e.target.checked } : c)),
+                                )
+                              }
+                            />
+                            Primary Key
+                          </label>
+                          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={col.autoIncrement}
+                              onChange={(e) =>
+                                setNewTableColumns((prev) =>
+                                  prev.map((c, i) => (i === idx ? { ...c, autoIncrement: e.target.checked } : c)),
+                                )
+                              }
+                            />
+                            Auto Increment
+                          </label>
+                        </div>
+                        {newTableColumns.length > 1 ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setNewTableColumns((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="cursor-pointer text-muted-foreground hover:text-danger"
+                            title="Remove column"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {createTableError ? <Alert variant="error">{createTableError}</Alert> : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={createTableSaving}
+                  onClick={() => setCreateTableOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={createTableSaving}>
+                  Create Table
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       ) : null}

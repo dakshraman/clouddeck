@@ -5,10 +5,10 @@ import { handleRoute, requireAuth } from "@/lib/http";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Get list of installed 1-Click Docker application stacks. */
-export async function GET(): Promise<NextResponse> {
+/** Trigger proactive threshold, service, and SSL expiry health check. */
+export async function POST(): Promise<NextResponse> {
   return handleRoute(async () => {
     await requireAuth();
-    return proxyAgent("/v1/appstore/installed", "GET");
+    return proxyAgent("/v1/alerts/check", "POST", {});
   });
 }

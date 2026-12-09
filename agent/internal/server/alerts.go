@@ -68,3 +68,14 @@ func (s *Server) handleTestAlerts(w http.ResponseWriter, r *http.Request) {
 		"message": "Test notification dispatched successfully.",
 	})
 }
+
+// handleCheckAlerts runs proactive threshold, service, and SSL expiry checks.
+func (s *Server) handleCheckAlerts(w http.ResponseWriter, r *http.Request) {
+	if s.alerts == nil {
+		writeError(w, apierr.Internal("alerts service is not initialized"))
+		return
+	}
+
+	result := s.alerts.CheckThresholds(r.Context())
+	writeJSON(w, http.StatusOK, result)
+}

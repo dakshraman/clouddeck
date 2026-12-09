@@ -20,7 +20,6 @@ import (
 	"clouddeck/agent/internal/analytics"
 	"clouddeck/agent/internal/apierr"
 	"clouddeck/agent/internal/apps"
-	"clouddeck/agent/internal/appstore"
 	"clouddeck/agent/internal/audit"
 	"clouddeck/agent/internal/backup"
 	"clouddeck/agent/internal/caching"
@@ -56,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.83"
+const Version = "0.6.84"
 
 const maxBodyBytes = 1 << 20
 
@@ -95,7 +94,6 @@ type Server struct {
 	rbac      *rbac.Service
 	analytics *analytics.Service
 	fleet     *fleet.Service
-	appstore  *appstore.Service
 	dbstudio  *dbstudio.Service
 }
 
@@ -136,9 +134,9 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 		rbac:      rbac.New(cfg, auditLog),
 		analytics: analytics.New(cfg, eng.Store()),
 		fleet:     fleet.New(cfg, auditLog),
-		appstore:  appstore.New(cfg, siteSvc, auditLog),
 		dbstudio:  dbstudio.New(cfg),
 	}
+	s.alerts.Start()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", s.handleHealth)
@@ -407,6 +405,8 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /api/alerts/config", s.handleUpdateAlertsConfig)
 	mux.HandleFunc("POST /v1/alerts/test", s.handleTestAlerts)
 	mux.HandleFunc("POST /api/alerts/test", s.handleTestAlerts)
+	mux.HandleFunc("POST /v1/alerts/check", s.handleCheckAlerts)
+	mux.HandleFunc("POST /api/alerts/check", s.handleCheckAlerts)
 
 	// Site FastCGI Microcaching
 	mux.HandleFunc("GET /v1/sites/{domain}/cache", s.handleGetSiteCache)
@@ -518,6 +518,11 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /v1/databases/studio/row", s.handleStudioInsertRow)
 	mux.HandleFunc("PUT /v1/databases/studio/row", s.handleStudioUpdateRow)
 	mux.HandleFunc("DELETE /v1/databases/studio/row", s.handleStudioDeleteRow)
+	mux.HandleFunc("POST /v1/databases/studio/table", s.handleStudioCreateTable)
+	mux.HandleFunc("POST /v1/databases/studio/column", s.handleStudioAddColumn)
+	mux.HandleFunc("DELETE /v1/databases/studio/column", s.handleStudioDropColumn)
+	mux.HandleFunc("POST /v1/databases/studio/index", s.handleStudioCreateIndex)
+	mux.HandleFunc("DELETE /v1/databases/studio/index", s.handleStudioDropIndex)
 	mux.HandleFunc("GET /v1/databases/studio/redis/keys", s.handleStudioRedisKeys)
 	mux.HandleFunc("POST /v1/databases/studio/redis/exec", s.handleStudioRedisExec)
 
@@ -566,22 +571,6 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /api/fleet/nodes/{id}/ping", s.handlePingFleetNode)
 	mux.HandleFunc("GET /v1/fleet/overview", s.handleGetFleetOverview)
 	mux.HandleFunc("GET /api/fleet/overview", s.handleGetFleetOverview)
-
-	// 1-Click App Store & Docker Compose Orchestrator
-	mux.HandleFunc("GET /v1/appstore/catalog", s.handleGetAppStoreCatalog)
-	mux.HandleFunc("GET /api/appstore/catalog", s.handleGetAppStoreCatalog)
-	mux.HandleFunc("GET /v1/appstore/installed", s.handleListInstalledApps)
-	mux.HandleFunc("GET /api/appstore/installed", s.handleListInstalledApps)
-	mux.HandleFunc("POST /v1/appstore/install", s.handleInstallApp)
-	mux.HandleFunc("POST /api/appstore/install", s.handleInstallApp)
-	mux.HandleFunc("POST /v1/appstore/custom", s.handleInstallCustomApp)
-	mux.HandleFunc("POST /api/appstore/custom", s.handleInstallCustomApp)
-	mux.HandleFunc("POST /v1/appstore/{id}/action", s.handleAppAction)
-	mux.HandleFunc("POST /api/appstore/{id}/action", s.handleAppAction)
-	mux.HandleFunc("DELETE /v1/appstore/{id}", s.handleUninstallApp)
-	mux.HandleFunc("DELETE /api/appstore/{id}", s.handleUninstallApp)
-	mux.HandleFunc("GET /v1/appstore/{id}/logs", s.handleGetAppLogs)
-	mux.HandleFunc("GET /api/appstore/{id}/logs", s.handleGetAppLogs)
 
 	mux.HandleFunc("GET /v1/tasks", s.handleListTasks)
 	mux.HandleFunc("GET /v1/tasks/{id}", s.handleGetTask)

@@ -1079,6 +1079,27 @@ export interface AlertTestResponse {
   message: string;
 }
 
+export interface AlertCheckFinding {
+  key: string;
+  type: "disk" | "memory" | "swap" | "service" | "ssl";
+  severity: "critical" | "warning";
+  title: string;
+  message: string;
+  metrics?: Record<string, unknown>;
+  alertSent: boolean;
+  cooldown?: boolean;
+}
+
+export interface AlertCheckResponse {
+  checkedAt: string;
+  healthy: boolean;
+  diskPercent: number;
+  memoryPercent: number;
+  swapPercent: number;
+  findings: AlertCheckFinding[];
+  alertsDispatched: number;
+}
+
 // ---- Wave 1: AI Log Investigator ----
 export interface LogInvestigationResult {
   domain: string;

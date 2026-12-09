@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AgentService,
+  AlertCheckResponse,
   KillProcessResponse,
   ProcessInfo,
   ProcessListResponse,
@@ -22,7 +23,7 @@ import { StatCard } from "@/components/stat-card";
 import { ProcessesCard, type ProcessSort } from "@/components/monitoring/processes-card";
 import { ServiceCard } from "@/components/monitoring/service-card";
 import { formatBytes, percentOf, usageTone } from "@/components/format";
-import { Cpu, HardDrive, MemoryStick, Power, Server } from "lucide-react";
+import { Activity, Cpu, HardDrive, MemoryStick, Power, Server } from "lucide-react";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -59,6 +60,9 @@ export function MonitoringClient() {
   const [rebootMessage, setRebootMessage] = useState<string | null>(null);
   const [rebootError, setRebootError] = useState<string | null>(null);
   const [waitingBack, setWaitingBack] = useState(false);
+  const [healthCheck, setHealthCheck] = useState<AlertCheckResponse | null>(null);
+  const [healthChecking, setHealthChecking] = useState(false);
+  const [healthCheckError, setHealthCheckError] = useState<string | null>(null);
   const pollInFlight = useRef(false);
   const processRequest = useRef(0);
 
@@ -341,6 +345,19 @@ export function MonitoringClient() {
     }
   }
 
+  async function onRunHealthCheck() {
+    setHealthChecking(true);
+    setHealthCheckError(null);
+    try {
+      const result = await apiPost<AlertCheckResponse>("/api/alerts/check", {});
+      setHealthCheck(result);
+    } catch (error) {
+      setHealthCheckError(error instanceof Error ? error.message : "Health check failed");
+    } finally {
+      setHealthChecking(false);
+    }
+  }
+
   const memoryPercent = system ? percentOf(system.memory.usedBytes, system.memory.totalBytes) : 0;
   const diskPercent = system ? percentOf(system.disk.usedBytes, system.disk.totalBytes) : 0;
   const healthWarnings = [
@@ -358,17 +375,79 @@ export function MonitoringClient() {
         title="Monitoring"
         description="Host metrics, top processes, and web-stack services, refreshed every 5 seconds."
         actions={
-          system && !system.dryRun ? (
-            <Button variant="outline" size="sm" disabled={rebooting || waitingBack} onClick={() => void onRebootServer()}>
-              <Power size={13} aria-hidden="true" />
-              Reboot server
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={healthChecking}
+              onClick={() => void onRunHealthCheck()}
+            >
+              <Activity size={13} aria-hidden="true" />
+              {healthChecking ? "Checking…" : "Run Health Check Now"}
             </Button>
-          ) : null
+            {system && !system.dryRun ? (
+              <Button variant="outline" size="sm" disabled={rebooting || waitingBack} onClick={() => void onRebootServer()}>
+                <Power size={13} aria-hidden="true" />
+                Reboot server
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
       {rebootMessage ? <Alert className="mb-6">{rebootMessage}</Alert> : null}
       {rebootError ? <Alert variant="error" className="mb-6">{rebootError}</Alert> : null}
+      {healthCheckError ? <Alert variant="error" className="mb-6">{healthCheckError}</Alert> : null}
+
+      {healthCheck ? (
+        <Card className="mb-6 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <CardTitle>Proactive Health Check</CardTitle>
+                <Badge variant={healthCheck.healthy ? "green" : "amber"}>
+                  {healthCheck.healthy ? "Healthy" : `${healthCheck.findings.length} issue${healthCheck.findings.length === 1 ? "" : "s"}`}
+                </Badge>
+              </div>
+              <CardDescription className="mt-1">
+                Disk {healthCheck.diskPercent.toFixed(1)}% · Memory {healthCheck.memoryPercent.toFixed(1)}% · Swap {healthCheck.swapPercent.toFixed(1)}% · Checked {new Date(healthCheck.checkedAt).toLocaleTimeString()}
+              </CardDescription>
+            </div>
+            {healthCheck.alertsDispatched > 0 ? (
+              <Badge variant="neutral">
+                {healthCheck.alertsDispatched} alert{healthCheck.alertsDispatched === 1 ? "" : "s"} dispatched
+              </Badge>
+            ) : null}
+          </div>
+
+          {healthCheck.findings.length > 0 ? (
+            <ul className="mt-4 space-y-2">
+              {healthCheck.findings.map((finding) => (
+                <li
+                  key={finding.key}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+                >
+                  <div className="flex items-center gap-2">
+                    <Badge variant={finding.severity === "critical" ? "red" : "amber"}>
+                      {finding.severity}
+                    </Badge>
+                    <span className="font-medium text-foreground">{finding.title}:</span>
+                    <span className="text-muted-foreground">{finding.message}</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    {finding.alertSent ? <Badge variant="neutral">Alert sent</Badge> : null}
+                    {finding.cooldown ? <Badge variant="neutral">In cooldown</Badge> : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted-foreground">
+              All disk, memory, swap, core service, and SSL certificate checks passed.
+            </p>
+          )}
+        </Card>
+      ) : null}
 
       {healthWarnings.length > 0 ? (
         <Alert variant="warning" className="mb-6">

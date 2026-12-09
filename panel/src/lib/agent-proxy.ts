@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { config } from "@/lib/config";
+import { resolveAgentTarget } from "@/lib/agent";
 import { agentHeaders } from "@/lib/agent-headers";
 
 const AGENT_TIMEOUT_MS = 15000;
@@ -15,11 +15,12 @@ export async function proxyAgent(
   timeoutMs: number = AGENT_TIMEOUT_MS,
 ): Promise<NextResponse> {
   const hasBody = body !== undefined;
+  const target = await resolveAgentTarget(path);
   let res: Response;
   try {
-    res = await fetch(config.agentUrl + path, {
+    res = await fetch(target.url + path, {
       method,
-      headers: agentHeaders(hasBody ? "application/json" : undefined),
+      headers: agentHeaders(hasBody ? "application/json" : undefined, target.token),
       body: hasBody ? JSON.stringify(body) : undefined,
       cache: "no-store",
       signal: AbortSignal.timeout(timeoutMs),

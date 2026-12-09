@@ -39,6 +39,7 @@ type S3DatabaseBackupConfig struct {
 	Frequency     string     `json:"frequency"` // "daily" | "weekly"
 	Time          string     `json:"time"`      // "HH:MM"
 	Database      string     `json:"database,omitempty"`
+	Engine        string     `json:"engine,omitempty"` // "all" | "mysql" | "postgres"
 	LastRunAt     *time.Time `json:"last_run_at,omitempty"`
 	NextRunAt     *time.Time `json:"next_run_at,omitempty"`
 	LastError     string     `json:"last_error,omitempty"`
@@ -101,6 +102,7 @@ func (c S3DatabaseBackupConfig) MarshalJSON() ([]byte, error) {
 		Frequency     string     `json:"frequency"`
 		Time          string     `json:"time"`
 		Database      string     `json:"database,omitempty"`
+		Engine        string     `json:"engine,omitempty"`
 		LastRunAt     *time.Time `json:"last_run_at,omitempty"`
 		NextRunAt     *time.Time `json:"next_run_at,omitempty"`
 		LastError     string     `json:"last_error,omitempty"`
@@ -129,6 +131,7 @@ func (c S3DatabaseBackupConfig) MarshalJSON() ([]byte, error) {
 		Frequency:          c.Frequency,
 		Time:               c.Time,
 		Database:           c.Database,
+		Engine:             c.Engine,
 		LastRunAt:          c.LastRunAt,
 		NextRunAt:          c.NextRunAt,
 		LastError:          c.LastError,
@@ -147,6 +150,7 @@ func (c S3DatabaseBackupConfig) MarshalJSON() ([]byte, error) {
 // S3BackupArchiveInfo details one uploaded database dump.
 type S3BackupArchiveInfo struct {
 	Database  string `json:"database"`
+	Engine    string `json:"engine,omitempty"`
 	Key       string `json:"key"`
 	SizeBytes int64  `json:"sizeBytes"`
 	URL       string `json:"url,omitempty"`
@@ -165,6 +169,7 @@ type S3BackupRunResult struct {
 type S3BackupLedgerEntry struct {
 	Key       string    `json:"key"`
 	Database  string    `json:"database"`
+	Engine    string    `json:"engine,omitempty"`
 	SizeBytes int64     `json:"sizeBytes"`
 	CreatedAt time.Time `json:"createdAt"`
 }
@@ -186,6 +191,7 @@ func defaultS3DatabaseBackupConfig() S3DatabaseBackupConfig {
 		RetentionDays: 7,
 		Frequency:     "daily",
 		Time:          "03:00",
+		Engine:        "all",
 	}
 }
 
@@ -264,6 +270,10 @@ func (s *Service) SaveS3DatabaseBackupConfig(conf S3DatabaseBackupConfig) (S3Dat
 	}
 	if conf.Time == "" || !scheduleTimeRe.MatchString(conf.Time) {
 		conf.Time = "03:00"
+	}
+	conf.Engine = strings.ToLower(strings.TrimSpace(conf.Engine))
+	if conf.Engine != "mysql" && conf.Engine != "postgres" {
+		conf.Engine = "all"
 	}
 
 	// Region defaults
@@ -396,20 +406,64 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 		target = strings.TrimSpace(conf.Database)
 	}
 
-	var dbsToDump []string
+	type dbBackupTarget struct {
+		engine string
+		name   string
+	}
+
+	engineFilter := strings.ToLower(strings.TrimSpace(conf.Engine))
+	if engineFilter != "mysql" && engineFilter != "postgres" {
+		engineFilter = "all"
+	}
+
+	var dbsToDump []dbBackupTarget
 	if target != "" && target != "all" {
-		dbsToDump = []string{target}
-	} else {
-		// Dump all non-system databases
-		names, err := s.scheduledDatabases(ctx)
-		if err != nil || len(names) == 0 {
-			if s.cfg.DryRun || strings.HasPrefix(conf.AccessKey, "mock") || strings.HasPrefix(conf.AccessKey, "test") {
-				dbsToDump = []string{"default_db"}
-			} else if err != nil {
-				return nil, fmt.Errorf("list databases for backup: %w", err)
+		targetEngine := "mysql"
+		if engineFilter == "postgres" {
+			targetEngine = "postgres"
+		} else if engineFilter == "all" && s.postgresDumpAvailable() {
+			if pgNames, pgErr := s.scheduledPostgresDatabases(ctx); pgErr == nil {
+				for _, pgName := range pgNames {
+					if pgName == target {
+						targetEngine = "postgres"
+						break
+					}
+				}
 			}
-		} else {
-			dbsToDump = names
+		}
+		dbsToDump = []dbBackupTarget{{engine: targetEngine, name: target}}
+	} else {
+		var mysqlErr, pgErr error
+		if engineFilter == "all" || engineFilter == "mysql" {
+			var names []string
+			names, mysqlErr = s.scheduledDatabases(ctx)
+			for _, name := range names {
+				dbsToDump = append(dbsToDump, dbBackupTarget{engine: "mysql", name: name})
+			}
+		}
+		if engineFilter == "all" || engineFilter == "postgres" {
+			if s.postgresDumpAvailable() {
+				var pgNames []string
+				pgNames, pgErr = s.scheduledPostgresDatabases(ctx)
+				for _, name := range pgNames {
+					dbsToDump = append(dbsToDump, dbBackupTarget{engine: "postgres", name: name})
+				}
+			}
+		}
+		if len(dbsToDump) == 0 {
+			if s.cfg.DryRun || strings.HasPrefix(conf.AccessKey, "mock") || strings.HasPrefix(conf.AccessKey, "test") {
+				fallbackEngine := "mysql"
+				if engineFilter == "postgres" {
+					fallbackEngine = "postgres"
+				}
+				dbsToDump = []dbBackupTarget{{engine: fallbackEngine, name: "default_db"}}
+			} else if mysqlErr != nil && pgErr != nil {
+				return nil, fmt.Errorf("list databases for backup: mysql: %v; postgres: %v", mysqlErr, pgErr)
+			} else if mysqlErr != nil && engineFilter == "mysql" {
+				return nil, fmt.Errorf("list mysql databases for backup: %w", mysqlErr)
+			} else if pgErr != nil && engineFilter == "postgres" {
+				return nil, fmt.Errorf("list postgres databases for backup: %w", pgErr)
+			}
 		}
 	}
 
@@ -426,17 +480,28 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 	now := time.Now().UTC()
 	var uploadedArchives []S3BackupArchiveInfo
 	var newLedgerEntries []S3BackupLedgerEntry
+	var dumpedNames []string
 
-	for _, dbName := range dbsToDump {
-		filename := fmt.Sprintf("database-%s-%d.sql.gz", strings.ToLower(dbName), now.Unix())
+	for _, item := range dbsToDump {
+		prefix := "database"
+		if item.engine == "postgres" {
+			prefix = "postgres"
+		}
+		filename := fmt.Sprintf("%s-%s-%d.sql.gz", prefix, strings.ToLower(item.name), now.Unix())
 		tmpPath := filepath.Join(backupDir, filename)
 
 		// Create gzipped SQL dump
-		if err := s.dumpDatabaseToGz(ctx, tmpPath, dbName); err != nil {
+		var dumpErr error
+		if item.engine == "postgres" {
+			dumpErr = s.dumpPostgresToGz(ctx, tmpPath, item.name)
+		} else {
+			dumpErr = s.dumpDatabaseToGz(ctx, tmpPath, item.name)
+		}
+		if dumpErr != nil {
 			// Record error in config
-			conf.LastError = fmt.Sprintf("database %s dump failed: %v", dbName, err)
+			conf.LastError = fmt.Sprintf("database %s (%s) dump failed: %v", item.name, item.engine, dumpErr)
 			_ = s.writeS3DbConfig(conf)
-			return nil, fmt.Errorf("dump database %s: %w", dbName, err)
+			return nil, fmt.Errorf("dump database %s (%s): %w", item.name, item.engine, dumpErr)
 		}
 
 		info, err := os.Stat(tmpPath)
@@ -462,17 +527,20 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 		}
 
 		uploadedArchives = append(uploadedArchives, S3BackupArchiveInfo{
-			Database:  dbName,
+			Database:  item.name,
+			Engine:    item.engine,
 			Key:       s3Key,
 			SizeBytes: sizeBytes,
 		})
 
 		newLedgerEntries = append(newLedgerEntries, S3BackupLedgerEntry{
 			Key:       s3Key,
-			Database:  dbName,
+			Database:  item.name,
+			Engine:    item.engine,
 			SizeBytes: sizeBytes,
 			CreatedAt: now,
 		})
+		dumpedNames = append(dumpedNames, item.engine+":"+item.name)
 	}
 
 	// Update ledger and apply retention policy
@@ -505,7 +573,7 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 		_ = s.audit.Append(audit.Record{
 			Action: "backup.s3_database.run",
 			Params: map[string]any{
-				"databases": dbsToDump,
+				"databases": dumpedNames,
 				"archives":  len(uploadedArchives),
 				"pruned":    prunedCount,
 				"bucket":    conf.Bucket,
@@ -584,6 +652,132 @@ func (s *Service) dumpDatabaseToGz(ctx context.Context, archivePath, name string
 
 	if runErr != nil {
 		return fmt.Errorf("mysqldump failed: %w: %s", runErr, stderr.String())
+	}
+	if gzErr != nil {
+		return fmt.Errorf("gzip stream close: %w", gzErr)
+	}
+	if closeErr != nil {
+		return fmt.Errorf("file close: %w", closeErr)
+	}
+
+	if err := os.Rename(tmpName, archivePath); err != nil {
+		return fmt.Errorf("store archive %s: %w", archivePath, err)
+	}
+	keep = true
+	return nil
+}
+
+func (s *Service) postgresDumpAvailable() bool {
+	if _, err := exec.LookPath("psql"); err != nil {
+		return false
+	}
+	if _, err := exec.LookPath("pg_dump"); err != nil {
+		return false
+	}
+	return true
+}
+
+func (s *Service) scheduledPostgresDatabases(ctx context.Context) ([]string, error) {
+	psql, err := exec.LookPath("psql")
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+
+	query := "SELECT datname FROM pg_database WHERE datistemplate = false AND datname NOT IN ('postgres') ORDER BY datname;"
+	args := []string{"-U", "postgres", "-Atc", query}
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, psql, args...)
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	runErr := cmd.Run()
+	if runErr != nil && strings.Contains(strings.ToLower(stderr.String()), "peer authentication failed") {
+		if runuser, lookErr := exec.LookPath("runuser"); lookErr == nil {
+			stdout.Reset()
+			stderr.Reset()
+			ruArgs := append([]string{"-u", "postgres", "--", psql}, args...)
+			cmd = exec.CommandContext(ctx, runuser, ruArgs...)
+			cmd.Stdout = &stdout
+			cmd.Stderr = &stderr
+			runErr = cmd.Run()
+		}
+	}
+	if runErr != nil {
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = runErr.Error()
+		}
+		return nil, fmt.Errorf("psql list databases: %s", detail)
+	}
+
+	var names []string
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		name := strings.TrimSpace(strings.TrimRight(line, "\r"))
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return names, nil
+}
+
+// dumpPostgresToGz produces a gzipped pg_dump SQL file.
+func (s *Service) dumpPostgresToGz(ctx context.Context, archivePath, name string) error {
+	bin, err := exec.LookPath("pg_dump")
+	if err != nil || s.cfg.DryRun {
+		var buf bytes.Buffer
+		gz := gzip.NewWriter(&buf)
+		_, _ = gz.Write([]byte(fmt.Sprintf("-- CloudDeck S3 PostgreSQL Dump: %s\n-- Generated: %s\nCREATE DATABASE \"%s\";\n", name, time.Now().Format(time.RFC3339), strings.ReplaceAll(name, `"`, `""`))))
+		_ = gz.Close()
+		return os.WriteFile(archivePath, buf.Bytes(), 0o600)
+	}
+
+	tmp, err := os.CreateTemp(filepath.Dir(archivePath), ".pgbackup-*.sql.gz")
+	if err != nil {
+		return fmt.Errorf("create temp archive: %w", err)
+	}
+	tmpName := tmp.Name()
+	keep := false
+	defer func() {
+		if !keep {
+			tmp.Close()
+			os.Remove(tmpName)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		return fmt.Errorf("chmod temp archive: %w", err)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, dumpTimeout)
+	defer cancel()
+
+	args := []string{"-U", "postgres", "-d", name, "--no-owner", "--no-acl"}
+	gz := gzip.NewWriter(tmp)
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Stdout = gz
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+
+	runErr := cmd.Run()
+	gzErr := gz.Close()
+	if runErr != nil && strings.Contains(strings.ToLower(stderr.String()), "peer authentication failed") {
+		if runuser, lookErr := exec.LookPath("runuser"); lookErr == nil {
+			_ = tmp.Truncate(0)
+			_, _ = tmp.Seek(0, 0)
+			gz = gzip.NewWriter(tmp)
+			ruArgs := []string{"-u", "postgres", "--", bin, "-d", name, "--no-owner", "--no-acl"}
+			cmd = exec.CommandContext(ctx, runuser, ruArgs...)
+			cmd.Stdout = gz
+			stderr.Reset()
+			cmd.Stderr = &stderr
+			runErr = cmd.Run()
+			gzErr = gz.Close()
+		}
+	}
+	closeErr := tmp.Close()
+
+	if runErr != nil {
+		return fmt.Errorf("pg_dump failed: %w: %s", runErr, stderr.String())
 	}
 	if gzErr != nil {
 		return fmt.Errorf("gzip stream close: %w", gzErr)

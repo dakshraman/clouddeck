@@ -189,3 +189,40 @@ func TestRunS3DatabaseBackupNowAndRetention(t *testing.T) {
 		t.Fatalf("expected test success in dry run / mock, got: %+v", testRes)
 	}
 }
+
+func TestS3DatabaseBackupPostgresEngine(t *testing.T) {
+	svc := newTestS3DbService(t)
+	ctx := context.Background()
+
+	saved, err := svc.SaveS3DatabaseBackupConfig(S3DatabaseBackupConfig{
+		Enabled:       true,
+		Provider:      "s3",
+		Bucket:        "pg-bucket",
+		AccessKey:     "test_access_key",
+		SecretKey:     "test_secret_key",
+		Prefix:        "pg-dumps/",
+		RetentionDays: 7,
+		Database:      "analytics",
+		Engine:        "postgres",
+	})
+	if err != nil {
+		t.Fatalf("SaveS3DatabaseBackupConfig: %v", err)
+	}
+	if saved.Engine != "postgres" {
+		t.Fatalf("expected engine postgres, got %q", saved.Engine)
+	}
+
+	res, err := svc.RunS3DatabaseBackupNow(ctx, "")
+	if err != nil {
+		t.Fatalf("RunS3DatabaseBackupNow: %v", err)
+	}
+	if len(res.Archives) != 1 {
+		t.Fatalf("expected 1 archive, got %d", len(res.Archives))
+	}
+	if res.Archives[0].Engine != "postgres" {
+		t.Fatalf("expected archive engine postgres, got %q", res.Archives[0].Engine)
+	}
+	if !strings.HasPrefix(res.Archives[0].Key, "pg-dumps/postgres-analytics-") {
+		t.Fatalf("unexpected postgres archive key: %q", res.Archives[0].Key)
+	}
+}
