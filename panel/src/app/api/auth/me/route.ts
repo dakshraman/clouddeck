@@ -11,6 +11,7 @@ import {
 import { SESSION_TTL_SECONDS } from "@/lib/session";
 import {
   getUserProfile,
+  isUsingDefaultPassword,
   setUserEmail,
   setUserPassword,
   validateEmail,
@@ -33,7 +34,11 @@ function accountResponse(username: string): NextResponse {
   if (!user) {
     throw new HttpError(401, "unauthorized");
   }
-  return json({ user, session: sessionInfo() });
+  return json({
+    user,
+    session: sessionInfo(),
+    isDefaultPassword: isUsingDefaultPassword(username),
+  });
 }
 
 export async function GET(): Promise<NextResponse> {

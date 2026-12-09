@@ -1,15 +1,21 @@
 package postgres
 
 import (
+	"bufio"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -197,12 +203,66 @@ func (s *Service) Install(ctx context.Context) (Status, error) {
 }
 
 // ListDatabases returns all managed PostgreSQL databases.
+// When psql is installed and not in DryRun mode, it queries pg_database directly
+// so CLI/SQL-created databases stay in sync, falling back to the store on error.
 func (s *Service) ListDatabases(ctx context.Context) ([]Database, error) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	st := s.readStoreUnlocked()
+	s.mu.RUnlock()
+
+	if !s.cfg.DryRun {
+		if dbs, err := s.queryDatabases(ctx, st.Databases); err == nil {
+			return dbs, nil
+		}
+	}
 	return st.Databases, nil
+}
+
+func (s *Service) queryDatabases(ctx context.Context, stored []Database) ([]Database, error) {
+	psql, err := exec.LookPath("psql")
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT d.datname, pg_catalog.pg_get_userbyid(d.datdba), pg_catalog.pg_encoding_to_char(d.encoding), d.datcollate, pg_catalog.pg_database_size(d.datname) FROM pg_catalog.pg_database d WHERE NOT d.datistemplate ORDER BY d.datname;`
+	stdout, _, _, runErr := runPostgresCmd(ctx, psql, "-U", "postgres", "-d", "postgres", "-t", "-A", "-F", "\t", "-c", query)
+	if runErr != nil {
+		return nil, runErr
+	}
+
+	storedByName := make(map[string]Database, len(stored))
+	for _, d := range stored {
+		storedByName[d.Name] = d
+	}
+
+	var dbs []Database
+	for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Split(line, "\t")
+		if len(parts) < 5 {
+			continue
+		}
+		name := parts[0]
+		sizeBytes, _ := strconv.ParseInt(parts[4], 10, 64)
+		createdAt := time.Now().UTC()
+		if prev, ok := storedByName[name]; ok && !prev.CreatedAt.IsZero() {
+			createdAt = prev.CreatedAt
+		}
+		dbs = append(dbs, Database{
+			Name:      name,
+			Owner:     parts[1],
+			Encoding:  parts[2],
+			Collate:   parts[3],
+			SizeBytes: sizeBytes,
+			CreatedAt: createdAt,
+		})
+	}
+	if dbs == nil {
+		dbs = []Database{}
+	}
+	return dbs, nil
 }
 
 // CreateDatabase provisions a new PostgreSQL database.
@@ -309,12 +369,73 @@ func (s *Service) DeleteDatabase(ctx context.Context, name string) error {
 }
 
 // ListUsers returns all PostgreSQL roles and their connection strings.
+// When psql is installed and not in DryRun mode, it queries pg_roles directly
+// so CLI/SQL-created roles stay in sync, falling back to the store on error.
 func (s *Service) ListUsers(ctx context.Context) ([]User, error) {
 	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	st := s.readStoreUnlocked()
+	s.mu.RUnlock()
+
+	if !s.cfg.DryRun {
+		if users, err := s.queryUsers(ctx, st.Users); err == nil {
+			return users, nil
+		}
+	}
 	return st.Users, nil
+}
+
+func (s *Service) queryUsers(ctx context.Context, stored []User) ([]User, error) {
+	psql, err := exec.LookPath("psql")
+	if err != nil {
+		return nil, err
+	}
+	query := `SELECT rolname, rolsuper, rolcanlogin FROM pg_catalog.pg_roles WHERE rolname !~ '^pg_' ORDER BY rolname;`
+	stdout, _, _, runErr := runPostgresCmd(ctx, psql, "-U", "postgres", "-d", "postgres", "-t", "-A", "-F", "\t", "-c", query)
+	if runErr != nil {
+		return nil, runErr
+	}
+
+	storedByName := make(map[string]User, len(stored))
+	for _, u := range stored {
+		storedByName[u.Username] = u
+	}
+
+	var users []User
+	for _, line := range strings.Split(strings.TrimSpace(stdout), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.Split(line, "\t")
+		if len(parts) < 3 {
+			continue
+		}
+		username := parts[0]
+		superuser := parts[1] == "t" || parts[1] == "true"
+		canLogin := parts[2] == "t" || parts[2] == "true"
+
+		connURI := fmt.Sprintf("postgres://%s@localhost:5432/%s", url.QueryEscape(username), url.QueryEscape(username))
+		createdAt := time.Now().UTC()
+		if prev, ok := storedByName[username]; ok {
+			if prev.ConnectionURI != "" {
+				connURI = prev.ConnectionURI
+			}
+			if !prev.CreatedAt.IsZero() {
+				createdAt = prev.CreatedAt
+			}
+		}
+		users = append(users, User{
+			Username:      username,
+			Superuser:     superuser,
+			CanLogin:      canLogin,
+			ConnectionURI: connURI,
+			CreatedAt:     createdAt,
+		})
+	}
+	if users == nil {
+		users = []User{}
+	}
+	return users, nil
 }
 
 // CreateUser creates a PostgreSQL role and returns connection URI.
@@ -425,4 +546,175 @@ func (s *Service) DeleteUser(ctx context.Context, username string) error {
 		})
 	}
 	return nil
+}
+
+// ExportDatabase streams a SQL dump of the named PostgreSQL database to w using pg_dump.
+func (s *Service) ExportDatabase(ctx context.Context, name string, w io.Writer) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if !validIdentifierRe.MatchString(name) {
+		return apierr.BadRequest("invalid_database_name", "database name must be 1-63 alphanumeric characters")
+	}
+	if s.cfg.DryRun {
+		_, err := fmt.Fprintf(w, "-- Dry-run pg_dump for database %s\n", name)
+		return err
+	}
+
+	pgDump, err := exec.LookPath("pg_dump")
+	if err != nil {
+		return apierr.New(http.StatusServiceUnavailable, "postgres_unavailable", "pg_dump is not installed on this server")
+	}
+
+	args := []string{"-U", "postgres", "--no-owner", "--no-acl", name}
+	wt := &writeTracker{w: w}
+	var stderr bytes.Buffer
+
+	cmd := exec.CommandContext(ctx, pgDump, args...)
+	cmd.Stdout = wt
+	cmd.Stderr = &stderr
+	runErr := cmd.Run()
+
+	if runErr != nil && !wt.written && strings.Contains(strings.ToLower(stderr.String()), "peer authentication failed") {
+		if runuser, lookErr := exec.LookPath("runuser"); lookErr == nil {
+			stderr.Reset()
+			ruArgs := append([]string{"-u", "postgres", "--", pgDump}, args...)
+			cmd = exec.CommandContext(ctx, runuser, ruArgs...)
+			cmd.Stdout = wt
+			cmd.Stderr = &stderr
+			runErr = cmd.Run()
+		}
+	}
+
+	if runErr != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			if errors.Is(ctxErr, context.DeadlineExceeded) {
+				return apierr.Internal("pg_dump timed out")
+			}
+			return apierr.Internal("pg_dump canceled")
+		}
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = runErr.Error()
+		}
+		if strings.Contains(strings.ToLower(detail), "does not exist") {
+			return apierr.NotFound("database_not_found", fmt.Sprintf("database %q not found", name))
+		}
+		return apierr.Internal("pg_dump failed: " + detail)
+	}
+	return nil
+}
+
+// ImportDatabase restores SQL (optionally gzip-compressed) from sqlReader into the named PostgreSQL database using psql.
+func (s *Service) ImportDatabase(ctx context.Context, name string, sqlReader io.Reader) error {
+	name = strings.ToLower(strings.TrimSpace(name))
+	if !validIdentifierRe.MatchString(name) {
+		return apierr.BadRequest("invalid_database_name", "database name must be 1-63 alphanumeric characters")
+	}
+	if sqlReader == nil {
+		return apierr.BadRequest("empty_body", "SQL input is required")
+	}
+
+	br := bufio.NewReader(sqlReader)
+	var reader io.Reader = br
+	if magic, err := br.Peek(2); err == nil && len(magic) == 2 && magic[0] == 0x1f && magic[1] == 0x8b {
+		gz, err := gzip.NewReader(br)
+		if err != nil {
+			return apierr.BadRequest("invalid_gzip", fmt.Sprintf("invalid gzip header: %v", err))
+		}
+		defer gz.Close()
+		reader = gz
+	}
+
+	if s.cfg.DryRun {
+		_, err := io.Copy(io.Discard, reader)
+		return err
+	}
+
+	psql, err := exec.LookPath("psql")
+	if err != nil {
+		return apierr.New(http.StatusServiceUnavailable, "postgres_unavailable", "psql is not installed on this server")
+	}
+
+	// Probe connection first so we know whether runuser -u postgres is needed before consuming sqlReader.
+	_, probeStderr, usedRunuser, probeErr := runPostgresCmd(ctx, psql, "-U", "postgres", "-d", name, "-t", "-A", "-c", "SELECT 1;")
+	if probeErr != nil {
+		detail := strings.TrimSpace(probeStderr)
+		if detail == "" {
+			detail = probeErr.Error()
+		}
+		if strings.Contains(strings.ToLower(detail), "does not exist") {
+			return apierr.NotFound("database_not_found", fmt.Sprintf("database %q not found", name))
+		}
+		return apierr.Internal("postgres connection failed: " + detail)
+	}
+
+	args := []string{"-U", "postgres", "-d", name, "-v", "ON_ERROR_STOP=1"}
+	var cmd *exec.Cmd
+	if usedRunuser {
+		runuser, lookErr := exec.LookPath("runuser")
+		if lookErr != nil {
+			return apierr.Internal("runuser is required for postgres peer authentication")
+		}
+		cmd = exec.CommandContext(ctx, runuser, append([]string{"-u", "postgres", "--", psql}, args...)...)
+	} else {
+		cmd = exec.CommandContext(ctx, psql, args...)
+	}
+
+	var stderr bytes.Buffer
+	cmd.Stdin = reader
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			if errors.Is(ctxErr, context.DeadlineExceeded) {
+				return apierr.Internal("psql import timed out")
+			}
+			return apierr.Internal("psql import canceled")
+		}
+		detail := strings.TrimSpace(stderr.String())
+		if detail == "" {
+			detail = err.Error()
+		}
+		return apierr.BadRequest("import_error", detail)
+	}
+
+	if s.audit != nil {
+		_ = s.audit.Append(audit.Record{
+			Action: "postgres.database.import",
+			Params: map[string]any{"name": name},
+			Result: audit.ResultAccepted,
+		})
+	}
+	return nil
+}
+
+type writeTracker struct {
+	w       io.Writer
+	written bool
+}
+
+func (wt *writeTracker) Write(p []byte) (int, error) {
+	if len(p) > 0 {
+		wt.written = true
+	}
+	return wt.w.Write(p)
+}
+
+func runPostgresCmd(ctx context.Context, bin string, args ...string) (string, string, bool, error) {
+	cmd := exec.CommandContext(ctx, bin, args...)
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	err := cmd.Run()
+	if err != nil && strings.Contains(strings.ToLower(stderr.String()), "peer authentication failed") {
+		if runuser, lookErr := exec.LookPath("runuser"); lookErr == nil {
+			stdout.Reset()
+			stderr.Reset()
+			ruArgs := append([]string{"-u", "postgres", "--", bin}, args...)
+			ruCmd := exec.CommandContext(ctx, runuser, ruArgs...)
+			ruCmd.Stdout = &stdout
+			ruCmd.Stderr = &stderr
+			err = ruCmd.Run()
+			return stdout.String(), stderr.String(), true, err
+		}
+	}
+	return stdout.String(), stderr.String(), false, err
 }

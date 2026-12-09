@@ -65,3 +65,91 @@ func (s *Server) handleStudioExecuteQuery(w http.ResponseWriter, r *http.Request
 	}
 	writeJSON(w, http.StatusOK, res)
 }
+
+func (s *Server) handleStudioInsertRow(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine string         `json:"engine"`
+		DB     string         `json:"db"`
+		Table  string         `json:"table"`
+		Schema string         `json:"schema"`
+		Values map[string]any `json:"values"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.InsertRow(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Values)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioUpdateRow(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine  string         `json:"engine"`
+		DB      string         `json:"db"`
+		Table   string         `json:"table"`
+		Schema  string         `json:"schema"`
+		Where   map[string]any `json:"where"`
+		Updates map[string]any `json:"updates"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.UpdateRow(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Where, body.Updates)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioDeleteRow(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Engine string         `json:"engine"`
+		DB     string         `json:"db"`
+		Table  string         `json:"table"`
+		Schema string         `json:"schema"`
+		Where  map[string]any `json:"where"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.DeleteRow(r.Context(), body.Engine, body.DB, body.Table, body.Schema, body.Where)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (s *Server) handleStudioRedisKeys(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	keys, err := s.dbstudio.ListRedisKeys(r.Context(), q.Get("pattern"), limit)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"keys": keys})
+}
+
+func (s *Server) handleStudioRedisExec(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Command string `json:"command"`
+	}
+	if err := decodeBody(w, r, &body); err != nil {
+		writeError(w, err)
+		return
+	}
+	res, err := s.dbstudio.ExecRedisCommand(r.Context(), body.Command)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}

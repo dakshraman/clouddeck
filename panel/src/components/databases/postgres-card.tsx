@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
+import * as Dialog from "@radix-ui/react-dialog";
 import type {
   CreatePostgresDatabaseRequest,
   CreatePostgresUserRequest,
@@ -20,19 +21,26 @@ import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { copyText } from "@/components/mail/copy-button";
+import { formatBytes } from "@/components/format";
+import { cn } from "@/components/ui/cn";
 import {
   Check,
   Code2,
   Copy,
   Database,
+  Download,
+  FileText,
   KeyRound,
   Plus,
   RefreshCw,
   ShieldCheck,
   Trash2,
+  Upload,
+  UploadCloud,
   UserCheck,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 
 export function PostgresCard() {
@@ -61,6 +69,64 @@ export function PostgresCard() {
   const [newUserName, setNewUserName] = useState("");
   const [newUserPass, setNewUserPass] = useState("");
   const [isSuperuser, setIsSuperuser] = useState(false);
+
+  // Import SQL dump modal
+  const [importTarget, setImportTarget] = useState<string | null>(null);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function openImport(target: string) {
+    setImportTarget(target);
+    setImportFile(null);
+    setImportError(null);
+  }
+
+  function closeImport() {
+    if (importing) return;
+    setImportTarget(null);
+    setImportFile(null);
+    setImportError(null);
+  }
+
+  function onFileSelect(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    setImportFile(file);
+    setImportError(null);
+  }
+
+  async function onImportSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!importTarget || !importFile) return;
+
+    setImporting(true);
+    setImportError(null);
+
+    const formData = new FormData();
+    formData.append("file", importFile);
+
+    try {
+      const res = await fetch(`/api/postgres/databases/${encodeURIComponent(importTarget)}/import`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error?.message || `Import failed with status ${res.status}`);
+      }
+
+      setNotice(`Database "${importTarget}" restored successfully from "${importFile.name}".`);
+      setImportTarget(null);
+      setImportFile(null);
+      await loadData();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Failed to import database dump");
+    } finally {
+      setImporting(false);
+    }
+  }
 
   const loadData = useCallback(async () => {
     setError(null);
@@ -495,19 +561,41 @@ export function PostgresCard() {
                     <td className="px-4 py-3 text-muted-foreground">{db.encoding}</td>
                     <td className="px-4 py-3 text-muted-foreground">{db.sizeHuman || "—"}</td>
                     <td className="px-4 py-3 text-right">
-                      {db.name !== "postgres" ? (
+                      <div className="inline-flex items-center justify-end gap-1">
+                        <a
+                          href={`/api/postgres/databases/${encodeURIComponent(db.name)}/export`}
+                          download={`${db.name}.sql`}
+                          className={buttonClass("ghost", "sm")}
+                          aria-label={`Export ${db.name}`}
+                          title="Export SQL dump"
+                        >
+                          <Download size={14} aria-hidden="true" />
+                          Export
+                        </a>
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => void handleDeleteDb(db.name)}
-                          className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0"
-                          title={`Drop ${db.name}`}
+                          onClick={() => openImport(db.name)}
+                          aria-label={`Import into ${db.name}`}
+                          title="Import SQL dump"
                         >
-                          <Trash2 size={13} />
+                          <Upload size={14} aria-hidden="true" />
+                          Import
                         </Button>
-                      ) : (
-                        <span className="text-[10px] text-muted-foreground italic">System DB</span>
-                      )}
+                        {db.name !== "postgres" ? (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void handleDeleteDb(db.name)}
+                            className="text-red-500 hover:text-red-600 hover:bg-red-500/10 h-7 w-7 p-0"
+                            title={`Drop ${db.name}`}
+                          >
+                            <Trash2 size={13} />
+                          </Button>
+                        ) : (
+                          <span className="px-1.5 text-[10px] text-muted-foreground italic">System DB</span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -597,6 +685,101 @@ export function PostgresCard() {
           </div>
         )}
       </CardBody>
+
+      <Dialog.Root open={importTarget !== null} onOpenChange={(open) => { if (!open) closeImport(); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm" />
+          <Dialog.Content
+            className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-raised focus:outline-none data-[state=open]:zoom-in-95"
+            aria-describedby="pg-import-dialog-description"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <Dialog.Title className="text-base font-medium text-foreground flex items-center gap-2">
+                <Upload size={18} className="text-primary" />
+                Import Database Dump
+              </Dialog.Title>
+              <Dialog.Close asChild disabled={importing}>
+                <button
+                  type="button"
+                  className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                  aria-label="Close"
+                >
+                  <X size={16} />
+                </button>
+              </Dialog.Close>
+            </div>
+
+            <form onSubmit={onImportSubmit} className="mt-4 space-y-4">
+              <Dialog.Description id="pg-import-dialog-description" className="text-xs text-muted-foreground leading-relaxed">
+                Restore database schema and data into{" "}
+                <span className="font-mono font-medium text-foreground">{importTarget}</span>.
+                Select a <span className="font-mono text-foreground">.sql</span> or{" "}
+                <span className="font-mono text-foreground">.sql.gz</span> dump file to execute.
+              </Dialog.Description>
+
+              <div className="grid gap-2">
+                <Label htmlFor="pg-sql-dump-file">Database Dump File</Label>
+                <div
+                  onClick={() => !importing && fileInputRef.current?.click()}
+                  className={cn(
+                    "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center cursor-pointer transition-colors",
+                    importFile
+                      ? "border-primary/50 bg-primary/5"
+                      : "border-border hover:border-muted-foreground/50 hover:bg-muted/30",
+                    importing && "pointer-events-none opacity-60",
+                  )}
+                >
+                  <input
+                    ref={fileInputRef}
+                    id="pg-sql-dump-file"
+                    type="file"
+                    accept=".sql,.sql.gz,.gz,application/sql,application/gzip,application/x-gzip"
+                    className="hidden"
+                    disabled={importing}
+                    onChange={onFileSelect}
+                  />
+                  {importFile ? (
+                    <div className="flex flex-col items-center gap-1">
+                      <FileText size={28} className="text-primary" />
+                      <span className="font-medium text-sm text-foreground break-all">{importFile.name}</span>
+                      <span className="text-xs text-muted-foreground font-mono">{formatBytes(importFile.size)}</span>
+                      <span className="text-xs text-primary underline mt-1">Change file</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-1 text-muted-foreground">
+                      <UploadCloud size={28} className="text-muted-foreground/70" />
+                      <span className="text-sm font-medium text-foreground">Click to select dump file</span>
+                      <span className="text-xs text-muted-foreground">Supports .sql or compressed .sql.gz</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {importError ? <Alert variant="error">{importError}</Alert> : null}
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={closeImport}
+                  disabled={importing}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!importFile || importing}
+                  loading={importing}
+                >
+                  {importing ? "Importing…" : "Import Dump"}
+                </Button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </Card>
   );
 }

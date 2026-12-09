@@ -17,6 +17,7 @@ interface UsersStore {
 }
 
 const BCRYPT_ROUNDS = 10;
+const DEFAULT_SEED_PASSWORD = "CloudDeck2026x7";
 
 const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -163,6 +164,25 @@ export async function verifyUser(username: string, password: string): Promise<bo
   const user = getUser(username);
   if (!user) return false;
   return bcrypt.compareSync(password, user.passwordHash);
+}
+
+/**
+ * Returns true if the user's stored password hash matches the auto-seeded
+ * default password (`PANEL_SEED_PASSWORD` or `CloudDeck2026x7`).
+ */
+export function isUsingDefaultPassword(username: string): boolean {
+  const user = getUser(username);
+  if (!user) return false;
+  if (config.seedPassword && bcrypt.compareSync(config.seedPassword, user.passwordHash)) {
+    return true;
+  }
+  if (
+    config.seedPassword !== DEFAULT_SEED_PASSWORD &&
+    bcrypt.compareSync(DEFAULT_SEED_PASSWORD, user.passwordHash)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 /** True once at least one account exists — i.e. first-run setup is done. */

@@ -1,6 +1,8 @@
 package postgres
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"strings"
 	"testing"
@@ -95,5 +97,32 @@ func TestPostgresLifecycle(t *testing.T) {
 	// Protected user cannot be deleted
 	if err := svc.DeleteUser(ctx, "postgres"); err == nil {
 		t.Fatalf("expected error deleting protected user 'postgres'")
+	}
+
+	// 7. Export & Import (DryRun + validation)
+	var dumpBuf bytes.Buffer
+	if err := svc.ExportDatabase(ctx, "postgres", &dumpBuf); err != nil {
+		t.Fatalf("ExportDatabase: %v", err)
+	}
+	if !strings.Contains(dumpBuf.String(), "postgres") {
+		t.Fatalf("expected dry-run dump to mention db name, got %q", dumpBuf.String())
+	}
+	if err := svc.ExportDatabase(ctx, "bad-name!", &dumpBuf); err == nil {
+		t.Fatalf("expected error on invalid db name in ExportDatabase")
+	}
+
+	if err := svc.ImportDatabase(ctx, "postgres", strings.NewReader("SELECT 1;")); err != nil {
+		t.Fatalf("ImportDatabase plain SQL: %v", err)
+	}
+
+	var gzBuf bytes.Buffer
+	gzw := gzip.NewWriter(&gzBuf)
+	_, _ = gzw.Write([]byte("SELECT 1;"))
+	_ = gzw.Close()
+	if err := svc.ImportDatabase(ctx, "postgres", &gzBuf); err != nil {
+		t.Fatalf("ImportDatabase gzipped SQL: %v", err)
+	}
+	if err := svc.ImportDatabase(ctx, "bad-name!", strings.NewReader("SELECT 1;")); err == nil {
+		t.Fatalf("expected error on invalid db name in ImportDatabase")
 	}
 }

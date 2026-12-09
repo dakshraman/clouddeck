@@ -1,6 +1,10 @@
 package server
 
 import (
+	"errors"
+	"fmt"
+	"io"
+	stdlog "log"
 	"net/http"
 	"strings"
 
@@ -194,4 +198,85 @@ func (s *Server) handlePostgresInstall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// handlePostgresExportDatabase streams a pg_dump SQL export of a PostgreSQL database.
+func (s *Server) handlePostgresExportDatabase(w http.ResponseWriter, r *http.Request) {
+	if s.postgres == nil {
+		writeError(w, apierr.Internal("postgres service is not initialized"))
+		return
+	}
+	name := strings.TrimSpace(r.PathValue("name"))
+	if name == "" {
+		writeError(w, apierr.BadRequest("missing_name", "database name is required"))
+		return
+	}
+
+	ew := &exportStreamWriter{w: w, name: name}
+	if err := s.postgres.ExportDatabase(r.Context(), name, ew); err != nil {
+		if !ew.headerSent {
+			writeError(w, err)
+			return
+		}
+		stdlog.Printf("server: postgres export error mid-stream for %q: %v", name, err)
+		return
+	}
+	if !ew.headerSent {
+		w.Header().Set("Content-Type", "application/sql")
+		w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s.sql"`, name))
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+// handlePostgresImportDatabase imports a SQL dump (raw or multipart) into a PostgreSQL database.
+func (s *Server) handlePostgresImportDatabase(w http.ResponseWriter, r *http.Request) {
+	if s.postgres == nil {
+		writeError(w, apierr.Internal("postgres service is not initialized"))
+		return
+	}
+	name := strings.TrimSpace(r.PathValue("name"))
+	if name == "" {
+		writeError(w, apierr.BadRequest("missing_name", "database name is required"))
+		return
+	}
+
+	var reader io.Reader = r.Body
+	defer r.Body.Close()
+
+	contentType := r.Header.Get("Content-Type")
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		mr, err := r.MultipartReader()
+		if err != nil {
+			writeError(w, apierr.BadRequest("invalid_multipart", fmt.Sprintf("invalid multipart body: %v", err)))
+			return
+		}
+		var filePart io.Reader
+		for {
+			part, err := mr.NextPart()
+			if errors.Is(err, io.EOF) {
+				break
+			}
+			if err != nil {
+				writeError(w, apierr.BadRequest("invalid_multipart", fmt.Sprintf("read multipart body: %v", err)))
+				return
+			}
+			if part.FileName() != "" || part.FormName() == "file" || part.FormName() == "dump" {
+				defer part.Close()
+				filePart = part
+				break
+			}
+			part.Close()
+		}
+		if filePart == nil {
+			writeError(w, apierr.BadRequest("invalid_multipart", "no file parts in multipart body"))
+			return
+		}
+		reader = filePart
+	}
+
+	if err := s.postgres.ImportDatabase(r.Context(), name, reader); err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "imported": true})
 }

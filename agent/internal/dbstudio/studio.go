@@ -6,13 +6,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"os"
 	"os/exec"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -84,9 +87,10 @@ type QueryResult struct {
 	Truncated  bool        `json:"truncated,omitempty"`
 }
 
-// Service runs Database Studio operations against MySQL/MariaDB and PostgreSQL.
+// Service runs Database Studio operations against MySQL/MariaDB, PostgreSQL, and Redis.
 type Service struct {
-	cfg config.Config
+	cfg       config.Config
+	redisAddr string
 }
 
 // New creates a Database Studio service.
@@ -125,6 +129,140 @@ func escapeSQLString(s string) string {
 	s = strings.ReplaceAll(s, `\`, `\\`)
 	s = strings.ReplaceAll(s, `'`, `''`)
 	return s
+}
+
+func escapePGString(s string) string {
+	return strings.ReplaceAll(s, `'`, `''`)
+}
+
+func quoteIdentForEngine(engine Engine, ident string) string {
+	if engine == EngineMySQL {
+		return quoteMySQLIdent(ident)
+	}
+	return quotePGIdent(ident)
+}
+
+func resolveTargetRef(engine Engine, table, rawSchema string) (string, error) {
+	if engine == EngineMySQL {
+		return quoteMySQLIdent(table), nil
+	}
+	schema := strings.TrimSpace(rawSchema)
+	if schema == "" {
+		schema = "public"
+	} else {
+		var err error
+		schema, err = validateIdent("schema", schema)
+		if err != nil {
+			return "", err
+		}
+	}
+	return quotePGIdent(schema) + "." + quotePGIdent(table), nil
+}
+
+func formatSQLValue(engine Engine, val any) (string, error) {
+	if val == nil {
+		return "NULL", nil
+	}
+	switch v := val.(type) {
+	case bool:
+		if v {
+			return "TRUE", nil
+		}
+		return "FALSE", nil
+	case int:
+		return strconv.Itoa(v), nil
+	case int8:
+		return strconv.FormatInt(int64(v), 10), nil
+	case int16:
+		return strconv.FormatInt(int64(v), 10), nil
+	case int32:
+		return strconv.FormatInt(int64(v), 10), nil
+	case int64:
+		return strconv.FormatInt(v, 10), nil
+	case uint:
+		return strconv.FormatUint(uint64(v), 10), nil
+	case uint8:
+		return strconv.FormatUint(uint64(v), 10), nil
+	case uint16:
+		return strconv.FormatUint(uint64(v), 10), nil
+	case uint32:
+		return strconv.FormatUint(uint64(v), 10), nil
+	case uint64:
+		return strconv.FormatUint(v, 10), nil
+	case float32:
+		f := float64(v)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return "", apierr.BadRequest("invalid_value", "numeric value must be finite")
+		}
+		return strconv.FormatFloat(f, 'f', -1, 32), nil
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return "", apierr.BadRequest("invalid_value", "numeric value must be finite")
+		}
+		if v >= -9223372036854775808 && v <= 9223372036854775807 && v == float64(int64(v)) {
+			return strconv.FormatInt(int64(v), 10), nil
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64), nil
+	case json.Number:
+		if _, err := v.Int64(); err == nil {
+			return v.String(), nil
+		}
+		f, err := v.Float64()
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			return "", apierr.BadRequest("invalid_value", "invalid numeric value")
+		}
+		return v.String(), nil
+	case string:
+		if engine == EngineMySQL {
+			return "'" + escapeSQLString(v) + "'", nil
+		}
+		return "'" + escapePGString(v) + "'", nil
+	default:
+		b, err := json.Marshal(v)
+		if err != nil {
+			return "", apierr.BadRequest("invalid_value", fmt.Sprintf("unsupported value: %v", err))
+		}
+		s := string(b)
+		if engine == EngineMySQL {
+			return "'" + escapeSQLString(s) + "'", nil
+		}
+		return "'" + escapePGString(s) + "'", nil
+	}
+}
+
+func sortedMapKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func buildWhereClause(engine Engine, where map[string]any) (string, error) {
+	if len(where) == 0 {
+		return "", apierr.BadRequest("empty_where", "where condition is required")
+	}
+	keys := sortedMapKeys(where)
+	parts := make([]string, 0, len(keys))
+	for _, rawCol := range keys {
+		col, err := validateIdent("column", rawCol)
+		if err != nil {
+			return "", err
+		}
+		qCol := quoteIdentForEngine(engine, col)
+		val := where[rawCol]
+		if val == nil {
+			parts = append(parts, qCol+" IS NULL")
+			continue
+		}
+		lit, err := formatSQLValue(engine, val)
+		if err != nil {
+			return "", err
+		}
+		parts = append(parts, qCol+" = "+lit)
+	}
+	return strings.Join(parts, " AND "), nil
 }
 
 // ListTables returns tables and views for the given database.
@@ -489,6 +627,128 @@ func (s *Service) ExecuteQuery(ctx context.Context, rawEngine, rawDB, sql string
 		res.Truncated = true
 	}
 	return res, nil
+}
+
+// InsertRow inserts a single row into the specified table.
+func (s *Service) InsertRow(ctx context.Context, rawEngine, rawDB, rawTable, rawSchema string, values map[string]any) (QueryResult, error) {
+	engine, err := validateEngine(rawEngine)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	db, err := validateIdent("database", rawDB)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	table, err := validateIdent("table", rawTable)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	if len(values) == 0 {
+		return QueryResult{}, apierr.BadRequest("empty_values", "at least one column value is required")
+	}
+	targetRef, err := resolveTargetRef(engine, table, rawSchema)
+	if err != nil {
+		return QueryResult{}, err
+	}
+
+	keys := sortedMapKeys(values)
+	cols := make([]string, 0, len(keys))
+	vals := make([]string, 0, len(keys))
+	for _, rawCol := range keys {
+		col, err := validateIdent("column", rawCol)
+		if err != nil {
+			return QueryResult{}, err
+		}
+		lit, err := formatSQLValue(engine, values[rawCol])
+		if err != nil {
+			return QueryResult{}, err
+		}
+		cols = append(cols, quoteIdentForEngine(engine, col))
+		vals = append(vals, lit)
+	}
+
+	sql := fmt.Sprintf("INSERT INTO %s (%s) VALUES (%s);", targetRef, strings.Join(cols, ", "), strings.Join(vals, ", "))
+	if engine == EngineMySQL {
+		return s.execMySQL(ctx, db, sql, false)
+	}
+	return s.execPostgres(ctx, db, sql)
+}
+
+// UpdateRow updates matching rows in the specified table.
+func (s *Service) UpdateRow(ctx context.Context, rawEngine, rawDB, rawTable, rawSchema string, where map[string]any, updates map[string]any) (QueryResult, error) {
+	engine, err := validateEngine(rawEngine)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	db, err := validateIdent("database", rawDB)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	table, err := validateIdent("table", rawTable)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	if len(updates) == 0 {
+		return QueryResult{}, apierr.BadRequest("empty_updates", "at least one column update is required")
+	}
+	targetRef, err := resolveTargetRef(engine, table, rawSchema)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	whereClause, err := buildWhereClause(engine, where)
+	if err != nil {
+		return QueryResult{}, err
+	}
+
+	keys := sortedMapKeys(updates)
+	sets := make([]string, 0, len(keys))
+	for _, rawCol := range keys {
+		col, err := validateIdent("column", rawCol)
+		if err != nil {
+			return QueryResult{}, err
+		}
+		lit, err := formatSQLValue(engine, updates[rawCol])
+		if err != nil {
+			return QueryResult{}, err
+		}
+		sets = append(sets, quoteIdentForEngine(engine, col)+" = "+lit)
+	}
+
+	sql := fmt.Sprintf("UPDATE %s SET %s WHERE %s;", targetRef, strings.Join(sets, ", "), whereClause)
+	if engine == EngineMySQL {
+		return s.execMySQL(ctx, db, sql, false)
+	}
+	return s.execPostgres(ctx, db, sql)
+}
+
+// DeleteRow deletes matching rows from the specified table.
+func (s *Service) DeleteRow(ctx context.Context, rawEngine, rawDB, rawTable, rawSchema string, where map[string]any) (QueryResult, error) {
+	engine, err := validateEngine(rawEngine)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	db, err := validateIdent("database", rawDB)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	table, err := validateIdent("table", rawTable)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	targetRef, err := resolveTargetRef(engine, table, rawSchema)
+	if err != nil {
+		return QueryResult{}, err
+	}
+	whereClause, err := buildWhereClause(engine, where)
+	if err != nil {
+		return QueryResult{}, err
+	}
+
+	sql := fmt.Sprintf("DELETE FROM %s WHERE %s;", targetRef, whereClause)
+	if engine == EngineMySQL {
+		return s.execMySQL(ctx, db, sql, false)
+	}
+	return s.execPostgres(ctx, db, sql)
 }
 
 func (s *Service) execMySQL(ctx context.Context, db, sql string, withHeader bool) (QueryResult, error) {

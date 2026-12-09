@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  Globe,
   KeyRound,
+  Lock,
   LogOut,
   Palette,
   RefreshCw,
@@ -54,6 +56,7 @@ interface MeResponse {
     ttlDays: number;
     cookieSecure: boolean;
   };
+  isDefaultPassword?: boolean;
 }
 
 interface PanelInfo {
@@ -90,6 +93,7 @@ const sections = [
   { id: "rbac", label: "Users & Sub-Accounts", icon: Users },
   { id: "fleet", label: "Fleet Nodes", icon: Network },
   { id: "security", label: "Security", icon: ShieldCheck },
+  { id: "panel-ssl", label: "Panel SSL & Domain", icon: Globe },
   { id: "two-factor", label: "Two-Factor Auth", icon: KeyRound },
   { id: "alerts", label: "Alerts & Notifications", icon: BellRing },
   { id: "tunnel", label: "Cloudflare Tunnel", icon: Cloud },
@@ -196,6 +200,7 @@ export default function SettingsPage() {
   const [sslStatus, setSslStatus] = useState<PanelSSLStatus | null>(null);
   const [sslLoading, setSslLoading] = useState(true);
   const [sslDialogOpen, setSslDialogOpen] = useState(false);
+  const [sslDefaultTab, setSslDefaultTab] = useState<"self-signed" | "letsencrypt" | "custom">("letsencrypt");
   const [systemLoading, setSystemLoading] = useState(true);
   const [systemRefreshing, setSystemRefreshing] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
@@ -404,11 +409,17 @@ export default function SettingsPage() {
 
     setPasswordSaving(true);
     try {
-      await apiFetch<MeResponse>("/api/auth/me", {
+      const result = await apiFetch<MeResponse>("/api/auth/me", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      setMe(result);
+      window.dispatchEvent(
+        new CustomEvent("clouddeck:auth-updated", {
+          detail: { isDefaultPassword: Boolean(result.isDefaultPassword) },
+        }),
+      );
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -759,6 +770,107 @@ export default function SettingsPage() {
             </div>
           </SectionCard>
 
+          <SectionCard
+            id="panel-ssl"
+            icon={Globe}
+            title="Panel SSL & Custom Domain"
+            description="Bind a custom hostname and issue an automated Let's Encrypt SSL certificate for the panel on port 2083."
+          >
+            {sslLoading ? (
+              <div className="space-y-3">
+                <Skeleton className="h-16 w-full" />
+                <Skeleton className="h-10 w-56" />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <Fact label="Custom hostname">
+                    {sslStatus?.domain ? (
+                      <span className="font-mono text-foreground">{sslStatus.domain}</span>
+                    ) : (
+                      <span className="text-muted-foreground">Not bound</span>
+                    )}
+                  </Fact>
+                  <Fact label="Panel port">
+                    <span className="font-mono tabular-nums">{sslStatus?.port || 2083}</span>
+                  </Fact>
+                  <Fact label="HTTPS status">
+                    {sslStatus?.enabled ? (
+                      <Badge variant="green">
+                        Active ({sslStatus.type.replace("-", " ")})
+                      </Badge>
+                    ) : (
+                      <Badge variant="amber">HTTP only</Badge>
+                    )}
+                  </Fact>
+                </dl>
+
+                <div
+                  className={cn(
+                    "flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between",
+                    sslStatus?.enabled && sslStatus.domain
+                      ? "border-success/30 bg-success/5"
+                      : "border-brand/30 bg-brand/5",
+                  )}
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className={cn(
+                        "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                        sslStatus?.enabled && sslStatus.domain
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                          : "bg-brand/15 text-brand",
+                      )}
+                    >
+                      {sslStatus?.enabled && sslStatus.domain ? (
+                        <ShieldCheck size={20} aria-hidden="true" />
+                      ) : (
+                        <Lock size={20} aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-sm font-medium text-foreground">
+                        {sslStatus?.enabled && sslStatus.domain
+                          ? `Panel bound to https://${sslStatus.domain}:${sslStatus.port || 2083}`
+                          : "Bind a custom domain with Let's Encrypt SSL"}
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {sslStatus?.enabled && sslStatus.domain
+                          ? `Certificate issued by ${sslStatus.issuer || "SSL CA"}${sslStatus.expiresAt ? ` · Expires ${formatDate(sslStatus.expiresAt)}` : ""}.`
+                          : "Point an A/AAAA DNS record (e.g. panel.example.com) to this server's IP, then issue a free Let's Encrypt certificate to serve the panel over HTTPS on port 2083."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setSslDefaultTab("letsencrypt");
+                        setSslDialogOpen(true);
+                      }}
+                    >
+                      <Lock size={14} aria-hidden="true" />
+                      {sslStatus?.domain ? "Update Domain & SSL" : "Bind Custom Domain & SSL"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSslDefaultTab(sslStatus?.type === "custom" ? "custom" : "self-signed");
+                        setSslDialogOpen(true);
+                      }}
+                    >
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      Manage SSL
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </SectionCard>
+
           <TwoFactorCard
             initialEnabled={Boolean(me?.user.totpEnabled)}
             onStatusChange={(enabled) => {
@@ -1032,6 +1144,7 @@ export default function SettingsPage() {
         open={sslDialogOpen}
         onOpenChange={setSslDialogOpen}
         currentStatus={sslStatus}
+        defaultTab={sslDefaultTab}
         onStatusUpdated={(status) => {
           setSslStatus(status);
           if (me) {

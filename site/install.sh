@@ -26,6 +26,7 @@ DATADIR=""
 ETCDIR=""
 AGENT_PORT="9090"
 PANEL_PORT="2083"
+PANEL_PORT_EXPLICIT=0
 GH_TOKEN="${CLOUDDECK_GH_TOKEN:-}"
 
 # Component selection flags
@@ -201,7 +202,7 @@ while [ $# -gt 0 ]; do
     --datadir)         DATADIR="$2"; shift 2 ;;
     --etcdir)          ETCDIR="$2"; shift 2 ;;
     --agent-port)      AGENT_PORT="$2"; shift 2 ;;
-    --panel-port)      PANEL_PORT="$2"; shift 2 ;;
+    --panel-port)      PANEL_PORT="$2"; PANEL_PORT_EXPLICIT=1; shift 2 ;;
     --admin-user|--user) PANEL_SEED_ADMIN="$2"; shift 2 ;;
     --admin-pass|--admin-password|--pass) PANEL_SEED_PASSWORD="$2"; shift 2 ;;
     --gh-token)        GH_TOKEN="$2"; shift 2 ;;
@@ -315,6 +316,14 @@ else
   [ -z "$ETCDIR" ] && ETCDIR="/etc/clouddeck"
 fi
 
+# Preserve existing configured panel port when --panel-port was not explicitly passed
+if [ "$PANEL_PORT_EXPLICIT" = "0" ] && [ -f "$ETCDIR/panel.env" ]; then
+  _existing_panel_port="$(grep -E '^PORT=' "$ETCDIR/panel.env" 2>/dev/null | tail -n 1 | cut -d= -f2 | tr -d ' "\r\n' || true)"
+  if [ -n "$_existing_panel_port" ] && [ "$_existing_panel_port" -eq "$_existing_panel_port" ] 2>/dev/null; then
+    PANEL_PORT="$_existing_panel_port"
+  fi
+fi
+
 # Path safety validation
 for _dir in "$PREFIX" "$DATADIR" "$ETCDIR"; do
   case "$_dir" in
@@ -383,7 +392,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.6.82"
+      VERSION="v0.6.83"
     fi
   fi
 }
@@ -596,11 +605,13 @@ check_existing_installation() {
   [ -z "$_existing_ver" ] && [ -f "$PREFIX/.clouddeck-install" ] && _existing_ver="installed"
 
   if [ -n "$_existing_ver" ] || [ -f "$ETCDIR/panel.env" ]; then
-    # Read existing panel port if available
-    if [ -f "$ETCDIR/panel.env" ]; then
+    # Read existing panel port if available and --panel-port was not explicitly passed
+    if [ "$PANEL_PORT_EXPLICIT" = "0" ] && [ -f "$ETCDIR/panel.env" ]; then
       local _p
-      _p="$(grep -E '^PORT=' "$ETCDIR/panel.env" 2>/dev/null | cut -d= -f2 | tr -d ' "\r\n')"
-      [ -n "$_p" ] && PANEL_PORT="$_p"
+      _p="$(grep -E '^PORT=' "$ETCDIR/panel.env" 2>/dev/null | tail -n 1 | cut -d= -f2 | tr -d ' "\r\n' || true)"
+      if [ -n "$_p" ] && [ "$_p" -eq "$_p" ] 2>/dev/null; then
+        PANEL_PORT="$_p"
+      fi
     fi
 
     # Read existing profile
@@ -1176,6 +1187,8 @@ EOF
   launchctl start in.dakshraman.clouddeck-panel 2>/dev/null || true
 
   # Save version marker
+  configure_linux_firewall
+
   printf '%s\n' "$VERSION" > "$PREFIX/.clouddeck-version"
   STACK_PROVISIONED=1
 }
@@ -1205,19 +1218,84 @@ check_system_node() {
 
 setup_swap() {
   [ -f /proc/meminfo ] || return 0
-  _ram_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo)"
+  _ram_kb="$(awk '/MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || true)"
   [ -n "$_ram_kb" ] || return 0
-  # If RAM is under 1.5GB and swap is under 512MB, create a 1GB swapfile
-  if [ "$_ram_kb" -lt 1572864 ]; then
-    _swap_kb="$(awk '/SwapTotal:/ {print $2}' /proc/meminfo)"
-    if [ "$_swap_kb" -lt 524288 ] && [ ! -f /swapfile_clouddeck ]; then
-      item "Low memory detected (${_ram_kb} kB). Creating 1GB swapfile..."
-      fallocate -l 1G /swapfile_clouddeck 2>/dev/null || dd if=/dev/zero of=/swapfile_clouddeck bs=1M count=1024 2>/dev/null
-      chmod 600 /swapfile_clouddeck
-      mkswap /swapfile_clouddeck >/dev/null 2>&1 || true
-      swapon /swapfile_clouddeck >/dev/null 2>&1 || true
-      item_ok "Swapfile activated."
+  # If total RAM is <= 1100 MB (1126400 kB) and no active swap exists and /swapfile doesn't exist, create a 2G swapfile
+  if [ "$_ram_kb" -le 1126400 ]; then
+    _active_swap=""
+    if command -v swapon >/dev/null 2>&1; then
+      _active_swap="$(swapon --show --noheadings 2>/dev/null || swapon --show 2>/dev/null || true)"
+    elif [ -f /proc/swaps ]; then
+      _active_swap="$(awk 'NR>1' /proc/swaps 2>/dev/null || true)"
     fi
+    if [ -z "$_active_swap" ] && [ ! -e /swapfile ]; then
+      item "Low memory detected (${_ram_kb} kB). Creating 2G /swapfile..."
+      if fallocate -l 2G /swapfile 2>/dev/null || dd if=/dev/zero of=/swapfile bs=1M count=2048 2>/dev/null; then
+        chmod 600 /swapfile
+        if mkswap /swapfile >/dev/null 2>&1 && swapon /swapfile >/dev/null 2>&1; then
+          if [ -f /etc/fstab ] && ! grep -qE '^/swapfile[[:space:]]' /etc/fstab 2>/dev/null; then
+            printf '/swapfile none swap sw 0 0\n' >> /etc/fstab
+          fi
+          item_ok "2G /swapfile activated and persisted in /etc/fstab."
+        else
+          rm -f /swapfile
+          item_warn "Could not enable /swapfile on this host; continuing without swap."
+        fi
+      else
+        rm -f /swapfile
+        item_warn "Could not allocate /swapfile; continuing without swap."
+      fi
+    fi
+  fi
+}
+
+configure_linux_firewall() {
+  [ "$OS_TYPE" = "linux" ] && [ "$IS_WSL" = "0" ] || return 0
+  if command -v ufw >/dev/null 2>&1; then
+    if ufw status 2>/dev/null | grep -qiE '^Status:[[:space:]]*active'; then
+      return 0
+    fi
+  fi
+  command -v iptables >/dev/null 2>&1 || return 0
+
+  local _ipt_input
+  _ipt_input="$(iptables -L INPUT -n --line-numbers 2>/dev/null || true)"
+  [ -n "$_ipt_input" ] || return 0
+
+  local _reject_line
+  _reject_line="$(printf '%s\n' "$_ipt_input" | awk '$1 ~ /^[0-9]+$/ && $2 == "REJECT" {print $1; exit}')"
+  [ -n "$_reject_line" ] || return 0
+
+  local _ports="80 443 2083"
+  if [ -n "${PANEL_PORT:-}" ] && [ "$PANEL_PORT" != "80" ] && [ "$PANEL_PORT" != "443" ] && [ "$PANEL_PORT" != "2083" ]; then
+    _ports="$_ports $PANEL_PORT"
+  fi
+
+  local _changed=0
+  local _opened_ports=""
+  local _p
+  for _p in $_ports; do
+    if printf '%s\n' "$_ipt_input" | awk -v r="$_reject_line" -v p="$_p" '
+      $1 ~ /^[0-9]+$/ && ($1 + 0) < (r + 0) && $2 == "ACCEPT" && ($3 == "tcp" || $3 == "6") && $0 ~ ("dpt:" p "([[:space:]]|$)") { found=1; exit }
+      END { exit !found }
+    '; then
+      continue
+    fi
+    if iptables -I INPUT "$_reject_line" -p tcp --dport "$_p" -j ACCEPT 2>/dev/null; then
+      _reject_line=$((_reject_line + 1))
+      _changed=1
+      _opened_ports="${_opened_ports:+${_opened_ports}, }$_p"
+    fi
+  done
+
+  if [ "$_changed" = "1" ]; then
+    if command -v netfilter-persistent >/dev/null 2>&1; then
+      netfilter-persistent save >/dev/null 2>&1 || true
+    elif command -v iptables-save >/dev/null 2>&1; then
+      mkdir -p /etc/iptables 2>/dev/null || true
+      iptables-save > /etc/iptables/rules.v4 2>/dev/null || true
+    fi
+    item_ok "Opened TCP ports (${_opened_ports}) before iptables INPUT REJECT rule."
   fi
 }
 
@@ -1858,6 +1936,8 @@ EOF
     "$PREFIX/run/start.sh"
     item_ok "Services active via script supervisor."
   fi
+
+  configure_linux_firewall
 
   printf '%s\n' "$VERSION" > "$PREFIX/.clouddeck-version"
 }

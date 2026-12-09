@@ -26,6 +26,7 @@ export interface PanelSSLDialogProps {
   onOpenChange: (open: boolean) => void;
   currentStatus: PanelSSLStatus | null;
   onStatusUpdated: (status: PanelSSLStatus) => void;
+  defaultTab?: TabType;
 }
 
 type TabType = "self-signed" | "letsencrypt" | "custom";
@@ -46,10 +47,11 @@ export function PanelSSLDialog({
   onOpenChange,
   currentStatus,
   onStatusUpdated,
+  defaultTab = "self-signed",
 }: PanelSSLDialogProps) {
   const isCurrentlyActive = Boolean(currentStatus?.enabled);
 
-  const [activeTab, setActiveTab] = useState<TabType>("self-signed");
+  const [activeTab, setActiveTab] = useState<TabType>(defaultTab);
 
   // Form states
   const [selfSignedDomain, setSelfSignedDomain] = useState("");
@@ -69,6 +71,7 @@ export function PanelSSLDialog({
   // Reset transient feedback when opened
   useEffect(() => {
     if (open) {
+      setActiveTab(defaultTab);
       setError(null);
       setSuccessStatus(null);
       setConfirmingDisable(false);
@@ -79,7 +82,7 @@ export function PanelSSLDialog({
         setSelfSignedDomain(currentStatus.domain);
       }
     }
-  }, [open, currentStatus]);
+  }, [open, currentStatus, defaultTab]);
 
   async function handleInstall(req: PanelSSLInstallRequest) {
     setBusy(true);

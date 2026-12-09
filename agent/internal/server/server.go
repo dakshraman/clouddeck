@@ -56,7 +56,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.82"
+const Version = "0.6.83"
 
 const maxBodyBytes = 1 << 20
 
@@ -497,6 +497,10 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /api/postgres/databases", s.handlePostgresCreateDatabase)
 	mux.HandleFunc("DELETE /v1/postgres/databases/{name}", s.handlePostgresDeleteDatabase)
 	mux.HandleFunc("DELETE /api/postgres/databases/{name}", s.handlePostgresDeleteDatabase)
+	mux.HandleFunc("GET /v1/postgres/databases/{name}/export", s.handlePostgresExportDatabase)
+	mux.HandleFunc("GET /api/postgres/databases/{name}/export", s.handlePostgresExportDatabase)
+	mux.HandleFunc("POST /v1/postgres/databases/{name}/import", s.handlePostgresImportDatabase)
+	mux.HandleFunc("POST /api/postgres/databases/{name}/import", s.handlePostgresImportDatabase)
 	mux.HandleFunc("GET /v1/postgres/users", s.handlePostgresListUsers)
 	mux.HandleFunc("GET /api/postgres/users", s.handlePostgresListUsers)
 	mux.HandleFunc("POST /v1/postgres/users", s.handlePostgresCreateUser)
@@ -506,11 +510,16 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("GET /v1/postgres/viewer/status", s.handlePostgresViewerStatus)
 	mux.HandleFunc("POST /v1/postgres/viewer/install", s.handlePostgresViewerInstall)
 
-	// Built-in Database Studio (MySQL/MariaDB + PostgreSQL)
+	// Built-in Database Studio (MySQL/MariaDB + PostgreSQL + Redis)
 	mux.HandleFunc("GET /v1/databases/studio/tables", s.handleStudioListTables)
 	mux.HandleFunc("GET /v1/databases/studio/schema", s.handleStudioGetSchema)
 	mux.HandleFunc("GET /v1/databases/studio/rows", s.handleStudioBrowseRows)
 	mux.HandleFunc("POST /v1/databases/studio/query", s.handleStudioExecuteQuery)
+	mux.HandleFunc("POST /v1/databases/studio/row", s.handleStudioInsertRow)
+	mux.HandleFunc("PUT /v1/databases/studio/row", s.handleStudioUpdateRow)
+	mux.HandleFunc("DELETE /v1/databases/studio/row", s.handleStudioDeleteRow)
+	mux.HandleFunc("GET /v1/databases/studio/redis/keys", s.handleStudioRedisKeys)
+	mux.HandleFunc("POST /v1/databases/studio/redis/exec", s.handleStudioRedisExec)
 
 	// AI Security Posture & Hardening Scanner
 	mux.HandleFunc("GET /v1/security/posture", s.handleGetSecurityPosture)

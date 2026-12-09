@@ -16,10 +16,14 @@ import {
   History,
   KeyRound,
   Layers,
+  Pencil,
   Play,
+  Plus,
   RefreshCw,
   Search,
   Table2,
+  Terminal,
+  Trash2,
   X,
 } from "lucide-react";
 import type { MySQLListDatabasesResponse } from "@/lib/types";
@@ -34,8 +38,29 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/cn";
 import { formatBytes } from "@/components/format";
 
-type StudioEngine = "mysql" | "postgres";
+type StudioEngine = "mysql" | "postgres" | "redis";
 type StudioTab = "browse" | "structure" | "sql";
+
+interface RedisKeyInfo {
+  key: string;
+  type: string;
+  ttl: number;
+  value?: string;
+}
+
+interface RedisExecResult {
+  command: string;
+  result: unknown;
+  output: string;
+  type: string;
+  durationMs: number;
+}
+
+interface RowFieldState {
+  value: string;
+  isNull: boolean;
+  omit: boolean;
+}
 
 interface TableInfo {
   name: string;
@@ -118,12 +143,64 @@ function downloadText(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+function buildRowWhere(
+  row: (string | null)[],
+  columns: string[],
+  schema: TableSchema | null,
+): Record<string, string | null> {
+  const pkCols = new Set<string>();
+  if (schema) {
+    for (const col of schema.columns) {
+      if (col.key === "PRI") pkCols.add(col.name);
+    }
+    if (pkCols.size === 0) {
+      const pkIdx = schema.indexes.find((idx) => idx.primary);
+      if (pkIdx?.columns) {
+        for (const c of pkIdx.columns.split(",")) {
+          const trimmed = c.trim();
+          if (trimmed) pkCols.add(trimmed);
+        }
+      }
+    }
+  }
+
+  const where: Record<string, string | null> = {};
+  if (pkCols.size > 0) {
+    columns.forEach((col, i) => {
+      if (pkCols.has(col)) {
+        where[col] = row[i] ?? null;
+      }
+    });
+    if (Object.keys(where).length > 0) return where;
+  }
+
+  // Fallback to first non-null column(s) or first column
+  for (let i = 0; i < columns.length && Object.keys(where).length < 2; i++) {
+    if (row[i] !== null) {
+      where[columns[i]] = row[i];
+    }
+  }
+  if (Object.keys(where).length === 0 && columns.length > 0) {
+    where[columns[0]] = row[0] ?? null;
+  }
+  return where;
+}
+
+function formatRedisTtl(ttl: number): string {
+  if (ttl === -1) return "No expiry";
+  if (ttl === -2) return "Missing";
+  if (ttl < 60) return `${ttl}s`;
+  if (ttl < 3600) return `${Math.floor(ttl / 60)}m ${ttl % 60}s`;
+  return `${Math.floor(ttl / 3600)}h ${Math.floor((ttl % 3600) / 60)}m`;
+}
+
 export function DatabaseStudioView() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const rawEngine = searchParams.get("engine");
   const initialEngine: StudioEngine =
-    searchParams.get("engine") === "postgres" ? "postgres" : "mysql";
+    rawEngine === "postgres" ? "postgres" : rawEngine === "redis" ? "redis" : "mysql";
   const initialDb = searchParams.get("db") ?? "";
 
   const [engine, setEngine] = useState<StudioEngine>(initialEngine);
@@ -163,8 +240,39 @@ export function DatabaseStudioView() {
   const [history, setHistory] = useState<string[]>([]);
 
   // Cell inspector modal
-  const [inspectedCell, setInspectedCell] = useState<{ column: string; value: string | null } | null>(null);
+  const [inspectedCell, setInspectedCell] = useState<{
+    column: string;
+    value: string | null;
+    rowIndex?: number;
+  } | null>(null);
   const [copiedNotice, setCopiedNotice] = useState<string | null>(null);
+
+  // Row CRUD modals
+  const [insertOpen, setInsertOpen] = useState(false);
+  const [insertFields, setInsertFields] = useState<Record<string, RowFieldState>>({});
+  const [insertSaving, setInsertSaving] = useState(false);
+  const [insertError, setInsertError] = useState<string | null>(null);
+
+  const [editRowIndex, setEditRowIndex] = useState<number | null>(null);
+  const [editFields, setEditFields] = useState<Record<string, RowFieldState>>({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const [deleteRowIndex, setDeleteRowIndex] = useState<number | null>(null);
+  const [deleteSaving, setDeleteSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Redis Studio state
+  const [redisPattern, setRedisPattern] = useState("*");
+  const [appliedRedisPattern, setAppliedRedisPattern] = useState("*");
+  const [redisKeys, setRedisKeys] = useState<RedisKeyInfo[]>([]);
+  const [redisKeysLoading, setRedisKeysLoading] = useState(false);
+  const [redisKeysError, setRedisKeysError] = useState<string | null>(null);
+  const [selectedRedisKey, setSelectedRedisKey] = useState<RedisKeyInfo | null>(null);
+  const [redisCommand, setRedisCommand] = useState("INFO server");
+  const [redisResult, setRedisResult] = useState<RedisExecResult | null>(null);
+  const [redisExecLoading, setRedisExecLoading] = useState(false);
+  const [redisExecError, setRedisExecError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -192,6 +300,14 @@ export function DatabaseStudioView() {
 
   const loadDatabases = useCallback(
     async (targetEngine: StudioEngine, preferredDb?: string) => {
+      if (targetEngine === "redis") {
+        setDatabases([]);
+        setSelectedDb("");
+        setDbLoading(false);
+        setTablesError(null);
+        syncUrl("redis", "");
+        return;
+      }
       setDbLoading(true);
       setTablesError(null);
       try {
@@ -220,6 +336,32 @@ export function DatabaseStudioView() {
     },
     [syncUrl],
   );
+
+  const loadRedisKeys = useCallback(async (patternOverride?: string) => {
+    setRedisKeysLoading(true);
+    setRedisKeysError(null);
+    try {
+      const pattern = (patternOverride ?? appliedRedisPattern).trim() || "*";
+      const qs = new URLSearchParams({ pattern, limit: "200" }).toString();
+      const res = await apiFetch<{ keys: RedisKeyInfo[] }>(`/api/databases/studio/redis/keys?${qs}`);
+      const list = res.keys ?? [];
+      setRedisKeys(list);
+      setSelectedRedisKey((prev) =>
+        prev ? list.find((k) => k.key === prev.key) ?? null : null,
+      );
+    } catch (err) {
+      setRedisKeys([]);
+      setRedisKeysError(err instanceof Error ? err.message : "Failed to load Redis keys");
+    } finally {
+      setRedisKeysLoading(false);
+    }
+  }, [appliedRedisPattern]);
+
+  useEffect(() => {
+    if (engine === "redis") {
+      void loadRedisKeys();
+    }
+  }, [engine, loadRedisKeys]);
 
   useEffect(() => {
     void loadDatabases(engine, initialDb);
@@ -311,9 +453,14 @@ export function DatabaseStudioView() {
   }, [engine, selectedDb, selectedTable]);
 
   useEffect(() => {
-    if (tab === "browse") void loadRows();
-    else if (tab === "structure") void loadSchema();
-  }, [tab, loadRows, loadSchema]);
+    if (engine === "redis") return;
+    if (tab === "browse") {
+      void loadRows();
+      void loadSchema();
+    } else if (tab === "structure") {
+      void loadSchema();
+    }
+  }, [engine, tab, loadRows, loadSchema]);
 
   function onSelectEngine(next: StudioEngine) {
     if (next === engine) return;
@@ -388,6 +535,178 @@ export function DatabaseStudioView() {
     }
   }
 
+  function openInsertModal() {
+    if (!selectedTable) return;
+    const cols = schemaData?.columns.length
+      ? schemaData.columns
+      : (browseResult?.columns ?? []).map((name) => ({
+          name,
+          type: "text",
+          nullable: true,
+          defaultValue: null,
+          key: "",
+          extra: "",
+        }));
+    const initial: Record<string, RowFieldState> = {};
+    for (const col of cols) {
+      const hasAuto =
+        Boolean(col.extra?.toLowerCase().includes("auto_increment")) ||
+        col.defaultValue !== null;
+      initial[col.name] = {
+        value: "",
+        isNull: false,
+        omit: hasAuto,
+      };
+    }
+    setInsertFields(initial);
+    setInsertError(null);
+    setInsertOpen(true);
+  }
+
+  async function handleInsertSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || !selectedTable) return;
+    setInsertSaving(true);
+    setInsertError(null);
+    try {
+      const values: Record<string, string | null> = {};
+      for (const [col, state] of Object.entries(insertFields)) {
+        if (state.omit) continue;
+        values[col] = state.isNull ? null : state.value;
+      }
+      await apiPost("/api/databases/studio/row", {
+        engine,
+        db: selectedDb,
+        table: selectedTable.name,
+        schema: selectedTable.schema,
+        values,
+      });
+      setInsertOpen(false);
+      notifyCopy("Row inserted");
+      void loadRows();
+      void loadTables(engine, selectedDb);
+    } catch (err) {
+      setInsertError(err instanceof Error ? err.message : "Failed to insert row");
+    } finally {
+      setInsertSaving(false);
+    }
+  }
+
+  function openEditModal(rIdx: number) {
+    if (!browseResult) return;
+    const row = browseResult.rows[rIdx];
+    if (!row) return;
+    const initial: Record<string, RowFieldState> = {};
+    browseResult.columns.forEach((col, cIdx) => {
+      const val = row[cIdx] ?? null;
+      initial[col] = {
+        value: val === null ? "" : val,
+        isNull: val === null,
+        omit: false,
+      };
+    });
+    setEditFields(initial);
+    setEditError(null);
+    setEditRowIndex(rIdx);
+  }
+
+  async function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || !selectedTable || !browseResult || editRowIndex === null) return;
+    const row = browseResult.rows[editRowIndex];
+    if (!row) return;
+    setEditSaving(true);
+    setEditError(null);
+    try {
+      const where = buildRowWhere(row, browseResult.columns, schemaData);
+      const updates: Record<string, string | null> = {};
+      browseResult.columns.forEach((col, cIdx) => {
+        const origVal = row[cIdx] ?? null;
+        const field = editFields[col];
+        if (!field) return;
+        const nextVal = field.isNull ? null : field.value;
+        if (nextVal !== origVal) {
+          updates[col] = nextVal;
+        }
+      });
+      if (Object.keys(updates).length === 0) {
+        setEditRowIndex(null);
+        return;
+      }
+      await apiFetch("/api/databases/studio/row", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engine,
+          db: selectedDb,
+          table: selectedTable.name,
+          schema: selectedTable.schema,
+          where,
+          updates,
+        }),
+      });
+      setEditRowIndex(null);
+      notifyCopy("Row updated");
+      void loadRows();
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Failed to update row");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function handleDeleteConfirm() {
+    if (!selectedDb || !selectedTable || !browseResult || deleteRowIndex === null) return;
+    const row = browseResult.rows[deleteRowIndex];
+    if (!row) return;
+    setDeleteSaving(true);
+    setDeleteError(null);
+    try {
+      const where = buildRowWhere(row, browseResult.columns, schemaData);
+      await apiFetch("/api/databases/studio/row", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          engine,
+          db: selectedDb,
+          table: selectedTable.name,
+          schema: selectedTable.schema,
+          where,
+        }),
+      });
+      setDeleteRowIndex(null);
+      notifyCopy("Row deleted");
+      void loadRows();
+      void loadTables(engine, selectedDb);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete row");
+    } finally {
+      setDeleteSaving(false);
+    }
+  }
+
+  async function runRedisCommand(cmdOverride?: string) {
+    const cmd = (cmdOverride ?? redisCommand).trim();
+    if (!cmd) return;
+    if (cmdOverride) setRedisCommand(cmdOverride);
+    setRedisExecLoading(true);
+    setRedisExecError(null);
+    try {
+      const res = await apiPost<RedisExecResult>("/api/databases/studio/redis/exec", {
+        command: cmd,
+      });
+      setRedisResult(res);
+      const upper = cmd.toUpperCase();
+      if (upper.startsWith("SET ") || upper.startsWith("DEL ") || upper.startsWith("FLUSH")) {
+        void loadRedisKeys();
+      }
+    } catch (err) {
+      setRedisExecError(err instanceof Error ? err.message : "Redis command failed");
+    } finally {
+      setRedisExecLoading(false);
+    }
+  }
+
   const filteredTables = useMemo(() => {
     const q = tableFilter.trim().toLowerCase();
     if (!q) return tables;
@@ -449,49 +768,289 @@ export function DatabaseStudioView() {
             >
               PostgreSQL
             </button>
-          </div>
-
-          {/* Database Selector */}
-          <div className="min-w-48">
-            <Select
-              aria-label="Select database"
-              value={selectedDb}
-              onChange={(e) => onSelectDb(e.target.value)}
-              disabled={dbLoading || databases.length === 0}
-              className="h-8 text-xs font-mono"
-            >
-              {databases.length === 0 ? (
-                <option value="">No databases</option>
-              ) : (
-                databases.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))
+            <button
+              type="button"
+              onClick={() => onSelectEngine("redis")}
+              className={cn(
+                "cursor-pointer rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                engine === "redis"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
               )}
-            </Select>
+            >
+              Redis
+            </button>
           </div>
 
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              void loadTables(engine, selectedDb);
-              if (tab === "browse") void loadRows();
-              if (tab === "structure") void loadSchema();
-            }}
-            disabled={!selectedDb}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            Refresh
-          </Button>
+          {engine !== "redis" ? (
+            <>
+              {/* Database Selector */}
+              <div className="min-w-48">
+                <Select
+                  aria-label="Select database"
+                  value={selectedDb}
+                  onChange={(e) => onSelectDb(e.target.value)}
+                  disabled={dbLoading || databases.length === 0}
+                  className="h-8 text-xs font-mono"
+                >
+                  {databases.length === 0 ? (
+                    <option value="">No databases</option>
+                  ) : (
+                    databases.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))
+                  )}
+                </Select>
+              </div>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  void loadTables(engine, selectedDb);
+                  if (tab === "browse") void loadRows();
+                  if (tab === "structure") void loadSchema();
+                }}
+                disabled={!selectedDb}
+              >
+                <RefreshCw size={14} aria-hidden="true" />
+                Refresh
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void loadRedisKeys()}
+              disabled={redisKeysLoading}
+            >
+              <RefreshCw size={14} className={redisKeysLoading ? "animate-spin" : ""} aria-hidden="true" />
+              Refresh Keys
+            </Button>
+          )}
         </div>
       </div>
 
-      {tablesError ? <Alert variant="error">{tablesError}</Alert> : null}
+      {tablesError && engine !== "redis" ? <Alert variant="error">{tablesError}</Alert> : null}
 
-      {/* Main Split Workspace */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)] items-start">
+      {engine === "redis" ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
+          {/* Left Redis Key Explorer */}
+          <Card className="overflow-hidden">
+            <CardHeader className="py-3 px-4">
+              <div className="flex items-center justify-between w-full">
+                <CardTitle className="text-sm">Redis Keys</CardTitle>
+                <Badge variant="neutral" className="text-[11px] font-mono">
+                  {redisKeys.length}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardBody className="p-3 pt-0 grid gap-2.5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const next = redisPattern.trim() || "*";
+                  setAppliedRedisPattern(next);
+                  void loadRedisKeys(next);
+                }}
+                className="flex items-center gap-1.5"
+              >
+                <div className="relative flex-1">
+                  <Search size={13} className="absolute left-2.5 top-2.5 text-muted-foreground" />
+                  <Input
+                    value={redisPattern}
+                    onChange={(e) => setRedisPattern(e.target.value)}
+                    placeholder="Pattern (e.g. *)"
+                    className="h-8 pl-8 text-xs font-mono"
+                  />
+                </div>
+                <Button type="submit" variant="secondary" size="sm">
+                  Filter
+                </Button>
+              </form>
+
+              {redisKeysError ? <Alert variant="error">{redisKeysError}</Alert> : null}
+
+              {redisKeysLoading ? (
+                <div className="grid gap-1.5 py-1">
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                  <Skeleton className="h-8" />
+                </div>
+              ) : redisKeys.length === 0 ? (
+                <p className="py-6 text-center text-xs text-muted-foreground">
+                  No keys matching <span className="font-mono">{appliedRedisPattern}</span>.
+                </p>
+              ) : (
+                <div className="max-h-[62vh] overflow-y-auto grid gap-1 pr-0.5">
+                  {redisKeys.map((item) => {
+                    const active = selectedRedisKey?.key === item.key;
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRedisKey(item);
+                          void runRedisCommand(`GET ${item.key}`);
+                        }}
+                        className={cn(
+                          "flex w-full cursor-pointer flex-col gap-1 rounded-md px-2.5 py-2 text-left text-xs transition-colors border",
+                          active
+                            ? "border-brand/40 bg-brand/10 text-foreground"
+                            : "border-transparent text-foreground/85 hover:bg-muted/60",
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2 min-w-0">
+                          <span className="truncate font-mono font-medium">{item.key}</span>
+                          <Badge variant="neutral" className="shrink-0 text-[10px] font-mono">
+                            {item.type}
+                          </Badge>
+                        </div>
+                        <span className="text-[10px] font-mono text-muted-foreground">
+                          TTL: {formatRedisTtl(item.ttl)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          {/* Right Redis Command Console */}
+          <Card className="overflow-hidden min-w-0">
+            <CardHeader className="py-3 px-4 border-b border-border">
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Terminal size={15} className="text-brand" />
+                  Redis Command Console
+                </CardTitle>
+                <span className="text-[11px] font-mono text-muted-foreground">127.0.0.1:6379</span>
+              </div>
+            </CardHeader>
+            <CardBody className="p-4 grid gap-4">
+              {selectedRedisKey ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span className="font-mono font-medium text-foreground truncate max-w-xs">
+                      {selectedRedisKey.key}
+                    </span>
+                    <Badge variant="indigo" className="text-[10px] font-mono">
+                      {selectedRedisKey.type}
+                    </Badge>
+                    <span className="text-[11px] font-mono text-muted-foreground">
+                      TTL: {formatRedisTtl(selectedRedisKey.ttl)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(selectedRedisKey.key);
+                        notifyCopy("Copied key");
+                      }}
+                    >
+                      <Copy size={12} />
+                      Copy
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void runRedisCommand(`GET ${selectedRedisKey.key}`)}
+                    >
+                      GET
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-400 hover:text-red-500"
+                      onClick={() => void runRedisCommand(`DEL ${selectedRedisKey.key}`)}
+                    >
+                      DEL
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: "INFO", cmd: "INFO server" },
+                    { label: "KEYS *", cmd: "KEYS *" },
+                    {
+                      label: "GET",
+                      cmd: selectedRedisKey ? `GET ${selectedRedisKey.key}` : "GET mykey",
+                    },
+                    {
+                      label: "SET",
+                      cmd: selectedRedisKey ? `SET ${selectedRedisKey.key} "value"` : 'SET mykey "value"',
+                    },
+                    {
+                      label: "DEL",
+                      cmd: selectedRedisKey ? `DEL ${selectedRedisKey.key}` : "DEL mykey",
+                    },
+                  ].map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      onClick={() => setRedisCommand(chip.cmd)}
+                      className="cursor-pointer rounded border border-border bg-muted/40 px-2 py-1 text-[11px] font-mono text-muted-foreground hover:text-foreground"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="text-[11px] text-muted-foreground">Ctrl+Enter to run</span>
+              </div>
+
+              <textarea
+                value={redisCommand}
+                onChange={(e) => setRedisCommand(e.target.value)}
+                onKeyDown={(e) => {
+                  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+                    e.preventDefault();
+                    void runRedisCommand();
+                  }
+                }}
+                rows={3}
+                spellCheck={false}
+                placeholder='Enter Redis command (e.g. GET key, SET key "val", DEL key, INFO, KEYS *)'
+                className="w-full rounded-lg border border-input bg-background/80 p-3 font-mono text-xs text-foreground focus:border-brand focus:outline-none"
+              />
+
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  onClick={() => void runRedisCommand()}
+                  loading={redisExecLoading}
+                  disabled={!redisCommand.trim()}
+                >
+                  <Play size={13} />
+                  Run command
+                </Button>
+                {redisResult ? (
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {redisResult.type} · {redisResult.durationMs}ms
+                  </span>
+                ) : null}
+              </div>
+
+              {redisExecError ? <Alert variant="error">{redisExecError}</Alert> : null}
+
+              {redisResult ? (
+                <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-background/70 p-3 font-mono text-xs text-foreground whitespace-pre-wrap break-all">
+                  {redisResult.output || JSON.stringify(redisResult.result, null, 2)}
+                </pre>
+              ) : null}
+            </CardBody>
+          </Card>
+        </div>
+      ) : (
+        /* Main Split Workspace (SQL) */
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[260px_minmax(0,1fr)] items-start">
         {/* Left Table Explorer */}
         <Card className="overflow-hidden">
           <CardHeader className="py-3 px-4">
@@ -666,6 +1225,15 @@ export function DatabaseStudioView() {
                     <option value="50">50 rows</option>
                     <option value="100">100 rows</option>
                   </Select>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!selectedTable}
+                    onClick={openInsertModal}
+                  >
+                    <Plus size={13} />
+                    Insert Row
+                  </Button>
                   {browseResult && browseResult.columns.length > 0 ? (
                     <>
                       <Button
@@ -738,13 +1306,16 @@ export function DatabaseStudioView() {
                               </th>
                             );
                           })}
+                          <th className="px-3.5 py-2.5 text-right font-medium whitespace-nowrap">
+                            Actions
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {browseResult.rows.length === 0 ? (
                           <tr>
                             <td
-                              colSpan={Math.max(1, browseResult.columns.length)}
+                              colSpan={Math.max(1, browseResult.columns.length + 1)}
                               className="px-4 py-10 text-center text-muted-foreground"
                             >
                               No matching rows.
@@ -758,7 +1329,9 @@ export function DatabaseStudioView() {
                                 return (
                                   <td
                                     key={cIdx}
-                                    onClick={() => setInspectedCell({ column: col, value: val })}
+                                    onClick={() =>
+                                      setInspectedCell({ column: col, value: val, rowIndex: rIdx })
+                                    }
                                     className="max-w-64 truncate px-3.5 py-2 font-mono cursor-pointer hover:bg-muted/50"
                                     title={val ?? "NULL"}
                                   >
@@ -772,6 +1345,31 @@ export function DatabaseStudioView() {
                                   </td>
                                 );
                               })}
+                              <td className="px-3.5 py-2 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(rIdx)}
+                                    className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    title="Edit row"
+                                    aria-label="Edit row"
+                                  >
+                                    <Pencil size={13} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setDeleteError(null);
+                                      setDeleteRowIndex(rIdx);
+                                    }}
+                                    className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
+                                    title="Delete row"
+                                    aria-label="Delete row"
+                                  >
+                                    <Trash2 size={13} />
+                                  </button>
+                                </div>
+                              </td>
                             </tr>
                           ))
                         )}
@@ -1094,6 +1692,7 @@ export function DatabaseStudioView() {
           ) : null}
         </Card>
       </div>
+      )}
 
       {/* Cell Inspector Modal */}
       {inspectedCell ? (
@@ -1121,6 +1720,20 @@ export function DatabaseStudioView() {
               {inspectedCell.value === null ? "NULL" : inspectedCell.value}
             </pre>
             <div className="flex justify-end gap-2">
+              {inspectedCell.rowIndex !== undefined && browseResult ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    const idx = inspectedCell.rowIndex;
+                    setInspectedCell(null);
+                    if (idx !== undefined) openEditModal(idx);
+                  }}
+                >
+                  <Pencil size={13} />
+                  Edit Row
+                </Button>
+              ) : null}
               <Button
                 variant="secondary"
                 size="sm"
@@ -1134,6 +1747,265 @@ export function DatabaseStudioView() {
               </Button>
               <Button variant="ghost" size="sm" onClick={() => setInspectedCell(null)}>
                 Close
+              </Button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Insert Row Modal */}
+      {insertOpen && selectedTable ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !insertSaving && setInsertOpen(false)}
+        >
+          <div
+            className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-xl border border-border bg-card p-5 shadow-2xl gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-sm font-semibold text-foreground">
+                Insert Row · {selectedTable.name}
+              </span>
+              <button
+                type="button"
+                disabled={insertSaving}
+                onClick={() => setInsertOpen(false)}
+                className="cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleInsertSubmit} className="flex flex-col gap-3 min-h-0">
+              <div className="overflow-y-auto pr-1 grid gap-3 max-h-[55vh]">
+                {Object.entries(insertFields).map(([col, field]) => {
+                  const colMeta = schemaData?.columns.find((c) => c.name === col);
+                  return (
+                    <div key={col} className="grid gap-1 rounded-lg border border-border/70 bg-muted/15 p-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-xs font-medium text-foreground">{col}</span>
+                          {colMeta ? (
+                            <span className="font-mono text-[10px] text-muted-foreground">{colMeta.type}</span>
+                          ) : null}
+                        </div>
+                        <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                          <label className="inline-flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={field.omit}
+                              onChange={(e) =>
+                                setInsertFields((prev) => ({
+                                  ...prev,
+                                  [col]: { ...prev[col], omit: e.target.checked },
+                                }))
+                              }
+                            />
+                            Default/Omit
+                          </label>
+                          <label className="inline-flex items-center gap-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={field.isNull}
+                              disabled={field.omit}
+                              onChange={(e) =>
+                                setInsertFields((prev) => ({
+                                  ...prev,
+                                  [col]: { ...prev[col], isNull: e.target.checked, omit: false },
+                                }))
+                              }
+                            />
+                            NULL
+                          </label>
+                        </div>
+                      </div>
+                      <Input
+                        value={field.value}
+                        disabled={field.omit || field.isNull}
+                        placeholder={
+                          field.omit
+                            ? colMeta?.defaultValue !== null && colMeta?.defaultValue !== undefined
+                              ? `Default: ${colMeta.defaultValue}`
+                              : "Omitted (auto/default)"
+                            : field.isNull
+                              ? "NULL"
+                              : "Enter value..."
+                        }
+                        onChange={(e) =>
+                          setInsertFields((prev) => ({
+                            ...prev,
+                            [col]: { ...prev[col], value: e.target.value, omit: false, isNull: false },
+                          }))
+                        }
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {insertError ? <Alert variant="error">{insertError}</Alert> : null}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={insertSaving}
+                  onClick={() => setInsertOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={insertSaving}>
+                  Insert Row
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Edit Row Modal */}
+      {editRowIndex !== null && selectedTable && browseResult ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !editSaving && setEditRowIndex(null)}
+        >
+          <div
+            className="w-full max-w-xl max-h-[85vh] flex flex-col rounded-xl border border-border bg-card p-5 shadow-2xl gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-sm font-semibold text-foreground">
+                Edit Row · {selectedTable.name}
+              </span>
+              <button
+                type="button"
+                disabled={editSaving}
+                onClick={() => setEditRowIndex(null)}
+                className="cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="flex flex-col gap-3 min-h-0">
+              <div className="overflow-y-auto pr-1 grid gap-3 max-h-[55vh]">
+                {browseResult.columns.map((col) => {
+                  const field = editFields[col] ?? { value: "", isNull: false, omit: false };
+                  const colMeta = schemaData?.columns.find((c) => c.name === col);
+                  return (
+                    <div key={col} className="grid gap-1 rounded-lg border border-border/70 bg-muted/15 p-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-xs font-medium text-foreground">{col}</span>
+                          {colMeta ? (
+                            <span className="font-mono text-[10px] text-muted-foreground">{colMeta.type}</span>
+                          ) : null}
+                        </div>
+                        <label className="inline-flex items-center gap-1 text-[11px] text-muted-foreground cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={field.isNull}
+                            onChange={(e) =>
+                              setEditFields((prev) => ({
+                                ...prev,
+                                [col]: { ...prev[col], isNull: e.target.checked },
+                              }))
+                            }
+                          />
+                          NULL
+                        </label>
+                      </div>
+                      <Input
+                        value={field.value}
+                        disabled={field.isNull}
+                        placeholder={field.isNull ? "NULL" : ""}
+                        onChange={(e) =>
+                          setEditFields((prev) => ({
+                            ...prev,
+                            [col]: { ...prev[col], value: e.target.value, isNull: false },
+                          }))
+                        }
+                        className="h-8 text-xs font-mono"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
+              {editError ? <Alert variant="error">{editError}</Alert> : null}
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={editSaving}
+                  onClick={() => setEditRowIndex(null)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={editSaving}>
+                  Save Changes
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Delete Row Confirmation Modal */}
+      {deleteRowIndex !== null && selectedTable && browseResult && browseResult.rows[deleteRowIndex] ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !deleteSaving && setDeleteRowIndex(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl grid gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-foreground">Delete Row</span>
+              <button
+                type="button"
+                disabled={deleteSaving}
+                onClick={() => setDeleteRowIndex(null)}
+                className="cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Delete this row from <span className="font-mono text-foreground">{selectedTable.name}</span>?
+            </p>
+            <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-background/70 p-2.5 font-mono text-[11px] text-foreground">
+              {JSON.stringify(
+                buildRowWhere(browseResult.rows[deleteRowIndex], browseResult.columns, schemaData),
+                null,
+                2,
+              )}
+            </pre>
+            {deleteError ? <Alert variant="error">{deleteError}</Alert> : null}
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={deleteSaving}
+                onClick={() => setDeleteRowIndex(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                loading={deleteSaving}
+                onClick={() => void handleDeleteConfirm()}
+              >
+                Delete Row
               </Button>
             </div>
           </div>

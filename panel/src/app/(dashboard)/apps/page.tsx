@@ -1,14 +1,5 @@
-import { AppStoreView } from "@/components/apps/app-store-view";
-import { PageHeader } from "@/components/page-header";
+import { redirect } from "next/navigation";
 
 export default function AppsPage() {
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="App store"
-        description="Deploy curated production stacks (Ghost, Plausible, Umami, n8n, MinIO, Vaultwarden) via Docker Compose."
-      />
-      <AppStoreView />
-    </div>
-  );
+  redirect("/databases");
 }
