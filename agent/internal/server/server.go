@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.86"
+const Version = "0.6.87"
 
 const maxBodyBytes = 1 << 20
 
@@ -209,7 +209,9 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /v1/backups/upload", s.handleUploadBackup)
 	mux.HandleFunc("GET /v1/backups/{id}", s.handleGetBackup)
 	mux.HandleFunc("GET /v1/backups/{id}/download", s.handleDownloadBackup)
+	mux.HandleFunc("GET /v1/backups/{id}/contents", s.handleInspectBackupArchive)
 	mux.HandleFunc("POST /v1/backups/{id}/restore", s.handleRestoreBackup)
+	mux.HandleFunc("POST /v1/backups/{id}/restore-selective", s.handleRestoreBackupSelective)
 	mux.HandleFunc("DELETE /v1/backups/{id}", s.handleDeleteBackup)
 	mux.HandleFunc("GET /v1/backups/schedule", s.handleGetBackupSchedule)
 	mux.HandleFunc("PUT /v1/backups/schedule", s.handleSetBackupSchedule)
@@ -577,6 +579,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("GET /v1/fleet/overview", s.handleGetFleetOverview)
 	mux.HandleFunc("GET /api/fleet/overview", s.handleGetFleetOverview)
 
+	mux.HandleFunc("GET /v1/audit", s.handleListAuditLogs)
 	mux.HandleFunc("GET /v1/tasks", s.handleListTasks)
 	mux.HandleFunc("GET /v1/tasks/{id}", s.handleGetTask)
 	mux.HandleFunc("/", s.handleNotFound)

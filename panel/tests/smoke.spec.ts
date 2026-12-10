@@ -9,6 +9,7 @@ const AUTHENTICATED_ROUTES = [
   "/databases/studio",
   "/backups",
   "/monitoring",
+  "/security",
   "/settings",
 ];
 

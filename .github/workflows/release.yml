@@ -76,9 +76,83 @@ jobs:
       - name: Installer lifecycle tests
         run: bash scripts/install-test.sh
 
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: "1.23"
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build agent
+        working-directory: agent
+        run: go build -o "${{ runner.temp }}/clouddeck-agent" ./cmd/clouddeck-agent
+      - name: Install panel dependencies
+        working-directory: panel
+        run: npm ci --no-audit --no-fund
+      - name: Install Playwright Chromium
+        working-directory: panel
+        run: npx playwright install --with-deps chromium
+      - name: Build panel
+        working-directory: panel
+        run: npm run build
+      - name: Run Playwright E2E tests
+        working-directory: panel
+        env:
+          AGENT_DRY_RUN: "true"
+          AGENT_AUTH_TOKEN: ci-agent-token
+          AGENT_LISTEN: 127.0.0.1:9090
+          AGENT_STATE_DIR: ${{ runner.temp }}/agent-state
+          PANEL_SEED_ADMIN: admin
+          PANEL_SEED_PASSWORD: TestPassword123!
+          PANEL_SESSION_SECRET: ci-test-secret
+          PANEL_COOKIE_SECURE: "false"
+          PANEL_DATA_DIR: ${{ runner.temp }}/panel-data
+          AGENT_TOKEN: ci-agent-token
+          AGENT_URL: http://127.0.0.1:9090
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:2083
+          PLAYWRIGHT_USERNAME: admin
+          PLAYWRIGHT_PASSWORD: TestPassword123!
+        run: |
+          mkdir -p "$AGENT_STATE_DIR" "$PANEL_DATA_DIR"
+          "${{ runner.temp }}/clouddeck-agent" >"${{ runner.temp }}/agent.log" 2>&1 &
+          AGENT_PID=$!
+          npx next start -p 2083 >"${{ runner.temp }}/panel.log" 2>&1 &
+          PANEL_PID=$!
+          cleanup() {
+            kill "$PANEL_PID" "$AGENT_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for i in $(seq 1 30); do
+            if curl -sf -H "Authorization: Bearer $AGENT_AUTH_TOKEN" "http://127.0.0.1:9090/v1/health" >/dev/null 2>&1 || curl -s -o /dev/null "http://127.0.0.1:9090/"; then
+              break
+            fi
+            sleep 1
+          done
+
+          for i in $(seq 1 30); do
+            if curl -sf "http://127.0.0.1:2083/login" >/dev/null 2>&1; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat "${{ runner.temp }}/agent.log" || true
+              cat "${{ runner.temp }}/panel.log" || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+          npx playwright test
+
   release:
     name: Release
-    needs: [agent, panel, scripts]
+    needs: [agent, panel, scripts, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:

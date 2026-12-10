@@ -463,7 +463,11 @@ func (s *Service) UploadToS3(ctx context.Context, archivePath string, dest Desti
 	}
 
 	req.ContentLength = stat.Size()
-	req.Header.Set("Content-Type", "application/gzip")
+	contentType := "application/gzip"
+	if strings.HasSuffix(archivePath, ".zip") {
+		contentType = "application/zip"
+	}
+	req.Header.Set("Content-Type", contentType)
 	now := time.Now().UTC()
 	signS3Request(req, dest.AccessKey, dest.SecretKey, dest.Region, "s3", now)
 

@@ -383,6 +383,19 @@ export interface CreateBackupRequest {
   uploads?: BackupUploadTarget[];
 }
 
+export type BackupRestoreMode = "all" | "webroot" | "database";
+
+export interface BackupArchiveEntry {
+  path: string;
+  size: number;
+  isDir: boolean;
+}
+
+export interface BackupArchiveContentsResponse {
+  id: string;
+  entries: BackupArchiveEntry[];
+}
+
 // ---- v0.4: mail (docs/api.md section 1.6) ----
 export interface MailStatus {
   baseDir: string;

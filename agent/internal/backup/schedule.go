@@ -256,6 +256,9 @@ func (s *Service) startScheduledRun(ctx context.Context, sc Schedule) (int, stri
 
 	hook := func(target backupTarget) func(archiveID string) {
 		return func(archiveID string) {
+			if strings.HasSuffix(archiveID, ".zip") {
+				s.uploadArchiveToDestinations(context.Background(), filepath.Join(s.cfg.BackupDir, archiveID))
+			}
 			if err := s.recordScheduledArchive(target.kind, target.source, sc.Keep, archiveID); err != nil {
 				stdlog.Printf("backup: prune scheduled archives of %s %q: %v", target.kind, target.source, err)
 			}

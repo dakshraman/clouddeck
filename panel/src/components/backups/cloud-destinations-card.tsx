@@ -211,7 +211,7 @@ export function CloudDestinationsCard() {
           <div>
             <CardTitle>Cloud Storage Destinations</CardTitle>
             <CardDescription>
-              Offsite S3-compatible replication for zero-data-loss disaster recovery.
+              Offsite S3-compatible replication for zero-data-loss disaster recovery. Scheduled site &amp; database backups automatically replicate to all configured destinations.
             </CardDescription>
           </div>
         </div>
