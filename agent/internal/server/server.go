@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.87"
+const Version = "0.6.88"
 
 const maxBodyBytes = 1 << 20
 
@@ -137,6 +137,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 		dbstudio:  dbstudio.New(cfg),
 	}
 	s.alerts.Start()
+	s.startUptimeMonitor()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", s.handleHealth)
@@ -532,6 +533,25 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("DELETE /v1/databases/studio/index", s.handleStudioDropIndex)
 	mux.HandleFunc("GET /v1/databases/studio/redis/keys", s.handleStudioRedisKeys)
 	mux.HandleFunc("POST /v1/databases/studio/redis/exec", s.handleStudioRedisExec)
+	mux.HandleFunc("POST /v1/databases/studio/clone", s.handleStudioCloneDatabase)
+
+	// Per-site Workers, .env Vault, Traffic Inspector, Uptime Monitor, & Branch Previews
+	mux.HandleFunc("GET /v1/sites/{domain}/workers", s.handleListSiteWorkers)
+	mux.HandleFunc("POST /v1/sites/{domain}/workers", s.handleCreateSiteWorker)
+	mux.HandleFunc("POST /v1/sites/{domain}/workers/{name}/{action}", s.handleActionSiteWorker)
+	mux.HandleFunc("DELETE /v1/sites/{domain}/workers/{name}", s.handleDeleteSiteWorker)
+	mux.HandleFunc("GET /v1/sites/{domain}/workers/{name}/logs", s.handleSiteWorkerLogs)
+	mux.HandleFunc("GET /v1/sites/{domain}/env", s.handleGetSiteEnv)
+	mux.HandleFunc("PUT /v1/sites/{domain}/env", s.handleSaveSiteEnv)
+	mux.HandleFunc("GET /v1/sites/{domain}/env/history", s.handleListSiteEnvHistory)
+	mux.HandleFunc("POST /v1/sites/{domain}/env/rollback", s.handleRollbackSiteEnv)
+	mux.HandleFunc("GET /v1/sites/{domain}/traffic", s.handleGetSiteTraffic)
+	mux.HandleFunc("GET /v1/sites/{domain}/uptime", s.handleGetSiteUptime)
+	mux.HandleFunc("POST /v1/sites/{domain}/uptime/check", s.handleCheckSiteUptime)
+	mux.HandleFunc("GET /v1/uptime/summary", s.handleGetUptimeSummary)
+	mux.HandleFunc("GET /v1/sites/{domain}/previews", s.handleListSitePreviews)
+	mux.HandleFunc("POST /v1/sites/{domain}/previews", s.handleCreateSitePreview)
+	mux.HandleFunc("DELETE /v1/sites/{domain}/previews/{slug}", s.handleDeleteSitePreview)
 
 	// AI Security Posture & Hardening Scanner
 	mux.HandleFunc("GET /v1/security/posture", s.handleGetSecurityPosture)

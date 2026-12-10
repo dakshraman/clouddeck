@@ -12,6 +12,9 @@ import {
   Check,
   RotateCcw,
   HeartPulse,
+  Database,
+  Activity,
+  Copy,
 } from "lucide-react";
 
 interface Subsystem {
@@ -28,6 +31,8 @@ interface Subsystem {
 export function TourGallery() {
   const [activeTab, setActiveTab] = useState<string>("sites");
   const [selectedPhp, setSelectedPhp] = useState<string>("8.4");
+  const [selectedDbEngine, setSelectedDbEngine] = useState<"mysql" | "postgres" | "redis">("mysql");
+  const [dbCloned, setDbCloned] = useState<boolean>(false);
   const [doctorDiagnosing, setDoctorDiagnosing] = useState<boolean>(false);
   const [doctorScore, setDoctorScore] = useState<number>(98);
   const [rollbackSuccess, setRollbackSuccess] = useState<boolean>(false);
@@ -36,22 +41,106 @@ export function TourGallery() {
     {
       id: "sites",
       tag: "Hosting",
-      label: "Websites & Runtimes",
+      label: "Websites & Workers",
       icon: Globe,
-      title: "Host fast websites with zero fuss",
+      title: "Host fast websites and background queue workers",
       userStory:
-        "Launch WordPress, WooCommerce, PHP, Node.js, Python, Go, or Rust apps. Add domains, enable HTTPS in one click, and never edit raw server configs.",
+        "Launch WordPress, PHP, Node.js, Python, Go, or Rust apps alongside managed systemd queue daemons per site—no raw Nginx or supervisor configs.",
       specs: [
         { label: "Load speed", value: "Bare-metal Nginx" },
-        { label: "Memory per site", value: "~14 MB" },
+        { label: "Background workers", value: "Systemd queue daemons" },
         { label: "SSL certificates", value: "Auto-renewing HTTPS" },
         { label: "Runtimes", value: "PHP 8.1–8.4, Node, Rust" },
       ],
       highlights: [
-        "Create WordPress or custom websites in seconds",
-        "Free automatic SSL certificates that renew themselves",
+        "Create WordPress, PHP, Node.js, Go, or Rust sites in seconds",
+        "Dedicated systemd background workers & queue daemons per site",
         "Switch PHP versions per site from a simple dropdown",
         "Built-in file manager and code editor in your browser",
+      ],
+    },
+    {
+      id: "db",
+      tag: "Databases",
+      label: "Unified DB Studio",
+      icon: Database,
+      title: "Built-in studio for MySQL, Postgres, and Redis",
+      userStory:
+        "Inspect tables and Redis keys, edit rows inline, build schemas visually with the DDL builder, and clone entire databases in one click.",
+      specs: [
+        { label: "Engines", value: "MySQL, Postgres, Redis" },
+        { label: "Editing", value: "Inline CRUD & DDL" },
+        { label: "Duplication", value: "1-click DB Clone" },
+        { label: "Setup", value: "Zero external tools" },
+      ],
+      highlights: [
+        "Unified browser studio for MySQL/MariaDB, PostgreSQL & Redis",
+        "Inline row CRUD editing and visual table/column DDL builder",
+        "Redis Key Browser with TTL inspection and value editing",
+        "1-click DB Clone for instant staging copies or backups",
+      ],
+    },
+    {
+      id: "observability",
+      tag: "Telemetry",
+      label: "Traffic & Uptime",
+      icon: Activity,
+      title: "Live HTTP traffic, slow endpoints, and 60s uptime",
+      userStory:
+        "Spot slow endpoints in real time, stream live SSE logs from Nginx and workers, and monitor uptime and SSL health every 60 seconds.",
+      specs: [
+        { label: "Traffic view", value: "Live HTTP inspector" },
+        { label: "Bottlenecks", value: "Slow-endpoint alerts" },
+        { label: "Health probes", value: "60s Uptime & SSL" },
+        { label: "Log streaming", value: "Real-time SSE" },
+      ],
+      highlights: [
+        "Live HTTP Traffic & Slow-Endpoint Inspector with p95 latency",
+        "60-second automated Uptime & SSL certificate health monitor",
+        "Zero-refresh Live SSE Log Streaming for sites and queue workers",
+        "Instant visibility without paying for external APM tools",
+      ],
+    },
+    {
+      id: "git",
+      tag: "Deployments",
+      label: "Git Previews & .env",
+      icon: GitBranch,
+      title: "Branch previews, .env vault, and 1-click rollback",
+      userStory:
+        "Spin up isolated preview environments per Git branch, manage versioned .env secrets with 1-click rollback, and ship zero-downtime releases.",
+      specs: [
+        { label: "Branch previews", value: "Isolated per-branch URL" },
+        { label: "Secrets vault", value: "Versioned .env + undo" },
+        { label: "Deployments", value: "Zero-downtime swap" },
+        { label: "Rollback", value: "Under 1 second" },
+      ],
+      highlights: [
+        "Isolated Git Branch Preview Environments with automatic HTTPS",
+        "Versioned .env & Secrets Vault with 1-click rollback",
+        "Automatic deployment on push with zero-downtime swaps",
+        "Full build logs and 1-click release rollback in the panel",
+      ],
+    },
+    {
+      id: "ai",
+      tag: "Diagnostics",
+      label: "Site Doctor & Logs",
+      icon: Bot,
+      title: "Automated diagnostics with DB check and live logs",
+      userStory:
+        "Site Doctor checks Nginx, SSL, PHP, and database connectivity, streams live SSE logs, and fixes common server issues in one click.",
+      specs: [
+        { label: "Health score", value: "0–100 rating" },
+        { label: "DB diagnostics", value: "Site Doctor DB Check" },
+        { label: "Log streaming", value: "Live SSE stream" },
+        { label: "AI assistants", value: "Claude, Codex & Ollama" },
+      ],
+      highlights: [
+        "Site Doctor DB Check verifies MySQL/Postgres reachability & grants",
+        "1-click remediation for permissions, Nginx, and SSL",
+        "Real-time SSE Log Streaming for instant debugging",
+        "Built-in AI assistant drawer for quick troubleshooting",
       ],
     },
     {
@@ -76,34 +165,13 @@ export function TourGallery() {
       ],
     },
     {
-      id: "ai",
-      tag: "Diagnostics",
-      label: "Site Doctor",
-      icon: Bot,
-      title: "An automated doctor that fixes server issues",
-      userStory:
-        "Never get stuck on broken permissions or stopped services. Site Doctor checks your server health and fixes common issues in one click.",
-      specs: [
-        { label: "Health score", value: "0–100 rating" },
-        { label: "Auto-repair", value: "1-click remediation" },
-        { label: "Checks", value: "Nginx, SSL, PHP & DB" },
-        { label: "AI assistants", value: "Claude, Codex & Ollama" },
-      ],
-      highlights: [
-        "Instant 0–100 health check across all server services",
-        "1-click button to fix permissions and masked units",
-        "Clear explanations in plain language",
-        "Built-in AI assistant drawer for quick troubleshooting",
-      ],
-    },
-    {
       id: "fleet",
       tag: "Multi-server",
-      label: "Fleet Management",
+      label: "Fleet Control",
       icon: Server,
-      title: "Control multiple servers from one dashboard",
+      title: "Multi-server fleet control from one dashboard",
       userStory:
-        "Manage servers across Hetzner, DigitalOcean, AWS, or bare metal from one clean panel without logging in and out of separate dashboards.",
+        "Manage servers across Hetzner, DigitalOcean, AWS, or bare metal from one unified control plane without logging into separate panels.",
       specs: [
         { label: "Sync", value: "Live heartbeats" },
         { label: "Providers", value: "Any Linux VPS" },
@@ -111,57 +179,43 @@ export function TourGallery() {
         { label: "Switching", value: "Instant" },
       ],
       highlights: [
-        "Manage multiple Linux servers from one unified screen",
-        "Live CPU, memory, and disk usage for every node",
-        "Switch between servers instantly",
+        "Multi-Server Fleet Control across all your Linux nodes",
+        "Live CPU, memory, and disk usage for every server",
+        "Switch between servers and deploy updates instantly",
         "No per-server licensing fees",
-      ],
-    },
-    {
-      id: "git",
-      tag: "Deployments",
-      label: "GitHub Sync & Undo",
-      icon: GitBranch,
-      title: "Zero-downtime updates with instant rollback",
-      userStory:
-        "Push code to GitHub or GitLab and update your site automatically. If an update ever breaks something, restore the previous version in one click.",
-      specs: [
-        { label: "Deployments", value: "Zero-downtime swap" },
-        { label: "Rollback", value: "Under 1 second" },
-        { label: "Webhooks", value: "GitHub & GitLab" },
-        { label: "History", value: "Last 5 releases saved" },
-      ],
-      highlights: [
-        "Automatic deployment when you push to your branch",
-        "Visitors never see downtime during updates",
-        "1-click rollback button to undo a bad deploy",
-        "Full build logs visible directly in the panel",
       ],
     },
     {
       id: "sec",
       tag: "Protection",
-      label: "Domains, Mail & Security",
+      label: "Mail, Backups & Audit",
       icon: Shield,
-      title: "Domains, business email, and built-in security",
+      title: "Mail deliverability, S3 backups, and audit logs",
       userStory:
-        "Manage domains and DNS records, create @yourdomain.com mailboxes with Roundcube webmail, and protect your server with 2FA and Fail2ban.",
+        "Verify MX/SPF/DKIM/DMARC/PTR records automatically, restore individual files from .zip backups synced to S3, and review immutable audit logs.",
       specs: [
-        { label: "Email", value: "Postfix + Roundcube" },
-        { label: "Domains", value: "PowerDNS + DKIM/SPF" },
-        { label: "Firewall", value: "UFW & Fail2ban" },
-        { label: "Account", value: "2FA Authenticator" },
+        { label: "Deliverability", value: "MX/SPF/DKIM/DMARC/PTR" },
+        { label: "Backups", value: "Selective .zip + S3" },
+        { label: "Compliance", value: "Immutable Audit Logs" },
+        { label: "Account", value: "2FA + Fail2ban" },
       ],
       highlights: [
-        "Custom domain mailboxes with automatic DKIM & SPF",
-        "Visual DNS record manager inside Domains",
-        "Active firewall blocks brute-force attackers",
-        "Two-factor authentication with recovery codes",
+        "Mail & DNS Deliverability Checker (MX, SPF, DKIM, DMARC, PTR)",
+        "Selective .zip Restore & automated S3 Replication",
+        "Full Audit Logs tracking panel, vault, and fleet changes",
+        "UFW firewall, Fail2ban, and Two-Factor Authentication",
       ],
     },
   ];
 
   const current = subsystems.find((s) => s.id === activeTab) || subsystems[0];
+
+  const handleCloneDb = () => {
+    setDbCloned(true);
+    setTimeout(() => {
+      setDbCloned(false);
+    }, 2200);
+  };
 
   const handleRunDoctor = () => {
     setDoctorDiagnosing(true);
@@ -193,7 +247,7 @@ export function TourGallery() {
           </p>
         </div>
 
-        <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" role="tablist">
+        <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="tablist">
           {subsystems.map((sub) => {
             const SubIcon = sub.icon;
             const isActive = activeTab === sub.id;
@@ -334,6 +388,122 @@ export function TourGallery() {
                   </div>
                 )}
 
+                {current.id === "db" && (
+                  <div>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">Unified Database Studio</span>
+                      <div className="flex items-center gap-1">
+                        {(
+                          [
+                            { id: "mysql", label: "MySQL" },
+                            { id: "postgres", label: "Postgres" },
+                            { id: "redis", label: "Redis" },
+                          ] as const
+                        ).map((eng) => (
+                          <button
+                            key={eng.id}
+                            type="button"
+                            onClick={() => setSelectedDbEngine(eng.id)}
+                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                              selectedDbEngine === eng.id
+                                ? "bg-[#0F766E] text-white"
+                                : "bg-white text-[#57534E] border border-black/10 hover:text-[#141413]"
+                            }`}
+                          >
+                            {eng.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 space-y-2 text-xs">
+                      {selectedDbEngine === "redis" ? (
+                        <>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between font-mono">
+                            <span className="text-[#141413]">session:usr_8492</span>
+                            <span className="text-[#0F766E]">TTL 3540s</span>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between font-mono">
+                            <span className="text-[#141413]">queue:emails:pending</span>
+                            <span className="text-[#059669]">List (14)</span>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between font-mono">
+                            <span className="text-[#57534E]">rate_limit:api:10.0.1</span>
+                            <span className="text-[#78716C]">String</span>
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between">
+                            <div>
+                              <span className="font-mono font-semibold text-[#141413]">
+                                {selectedDbEngine === "mysql" ? "app_prod.users" : "public.accounts"}
+                              </span>
+                              <div className="text-[11px] text-[#57534E]">Inline CRUD • DDL Builder</div>
+                            </div>
+                            <span className="text-[#059669] font-mono">12,480 rows</span>
+                          </div>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
+                            <span className="font-mono text-[#57534E]">
+                              {selectedDbEngine === "mysql" ? "app_prod.orders" : "public.invoices"}
+                            </span>
+                            <span className="text-[#78716C] font-mono">48,910 rows</span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-black/10 flex items-center justify-between">
+                      <span className="text-xs text-[#57534E]">Need a staging copy?</span>
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
+                        type="button"
+                        onClick={handleCloneDb}
+                        className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                          dbCloned
+                            ? "border-[#059669] bg-[#059669]/10 text-[#059669]"
+                            : "border-black/15 bg-white text-[#141413] hover:bg-[#FAF9F6]"
+                        }`}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>{dbCloned ? "Cloned to _staging" : "1-click DB Clone"}</span>
+                      </motion.button>
+                    </div>
+                  </div>
+                )}
+
+                {current.id === "observability" && (
+                  <div>
+                    <div className="flex items-center justify-between pb-3 border-b border-black/10">
+                      <span className="text-xs font-semibold text-[#141413]">HTTP Traffic &amp; 60s Monitor</span>
+                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                        99.98% Uptime
+                      </span>
+                    </div>
+
+                    <div className="mt-4 space-y-2 text-xs">
+                      <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between">
+                        <div>
+                          <div className="font-mono font-semibold text-[#141413]">POST /api/checkout</div>
+                          <div className="text-[11px] text-[#D97706]">Slow-Endpoint Alert • 200 OK</div>
+                        </div>
+                        <span className="font-mono font-semibold text-[#D97706]">412 ms</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
+                        <div>
+                          <div className="font-mono text-[#141413]">GET /v1/products</div>
+                          <div className="text-[11px] text-[#57534E]">Nginx FastCGI • 200 OK</div>
+                        </div>
+                        <span className="font-mono text-[#059669]">18 ms</span>
+                      </div>
+                      <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
+                        <span className="text-[#57534E]">60s SSL &amp; Health Probe</span>
+                        <span className="text-[#059669] font-medium">TLS valid • 82d</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {current.id === "appstore" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
@@ -373,16 +543,16 @@ export function TourGallery() {
 
                     <div className="mt-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#57534E]">Nginx configuration</span>
-                        <span className="text-[#059669] font-medium">Valid</span>
+                        <span className="text-[#57534E]">Nginx &amp; Live SSE Logs</span>
+                        <span className="text-[#059669] font-medium">Streaming</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
                         <span className="text-[#57534E]">SSL certificate expiry</span>
                         <span className="text-[#059669] font-medium">82 days left</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#57534E]">Database connections</span>
-                        <span className="text-[#059669] font-medium">Healthy</span>
+                        <span className="text-[#57534E]">Site Doctor DB Check</span>
+                        <span className="text-[#059669] font-medium">MySQL &amp; Postgres OK</span>
                       </div>
                     </div>
 
@@ -433,24 +603,24 @@ export function TourGallery() {
                 {current.id === "git" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Release History</span>
+                      <span className="text-xs font-semibold text-[#141413]">Branch Previews &amp; .env Vault</span>
                       <span className="text-[11px] font-medium text-[#059669]">Zero downtime</span>
                     </div>
 
                     <div className="mt-4 space-y-2 text-xs">
                       <div className="p-3 rounded-lg bg-white border border-black/10 flex items-center justify-between">
                         <div>
-                          <div className="font-semibold text-[#141413]">Release #42 (Current)</div>
-                          <div className="text-[11px] text-[#57534E]">Deployed from main • 1.4s</div>
+                          <div className="font-semibold text-[#141413]">feat-billing.preview.app</div>
+                          <div className="text-[11px] text-[#57534E]">Isolated Git branch preview • Auto SSL</div>
+                        </div>
+                        <span className="text-[#0F766E] font-medium">Preview</span>
+                      </div>
+                      <div className="p-3 rounded-lg bg-white border border-black/10 flex items-center justify-between">
+                        <div>
+                          <div className="font-semibold text-[#141413]">.env Secrets Vault (v12)</div>
+                          <div className="text-[11px] text-[#57534E]">Release #42 • Versioned secrets</div>
                         </div>
                         <span className="text-[#059669] font-medium">Live</span>
-                      </div>
-                      <div className="p-3 rounded-lg bg-white border border-black/5 flex items-center justify-between">
-                        <div>
-                          <div className="font-medium text-[#57534E]">Release #41</div>
-                          <div className="text-[11px] text-[#78716C]">Previous build</div>
-                        </div>
-                        <span className="text-[#78716C]">Saved</span>
                       </div>
                     </div>
 
@@ -484,15 +654,15 @@ export function TourGallery() {
 
                     <div className="mt-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Business mailboxes &amp; Roundcube</span>
-                        <span className="text-[#059669] font-medium">DKIM signed</span>
+                        <span className="text-[#141413]">Mail &amp; DNS Deliverability</span>
+                        <span className="text-[#059669] font-medium">MX/SPF/DKIM/DMARC/PTR OK</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Domains &amp; DNS records</span>
-                        <span className="text-[#059669] font-medium">PowerDNS active</span>
+                        <span className="text-[#141413]">Selective .zip Restore</span>
+                        <span className="text-[#059669] font-medium">Synced to S3</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Two-factor authentication</span>
+                        <span className="text-[#141413]">Audit Logs &amp; 2FA</span>
                         <span className="text-[#059669] font-medium">Enabled</span>
                       </div>
                     </div>

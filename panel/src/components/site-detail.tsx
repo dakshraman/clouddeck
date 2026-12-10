@@ -34,6 +34,11 @@ import { WordPressCard } from "@/components/site/wordpress-card";
 import { StaticSpaCard } from "@/components/site/static-spa-card";
 import { TrafficAnalyticsCard } from "@/components/site/traffic-analytics-card";
 import { WildcardSslModal } from "@/components/site/wildcard-ssl-modal";
+import { WorkersCard } from "@/components/site/workers-card";
+import { EnvEditorCard } from "@/components/site/env-editor-card";
+import { TrafficInspectorCard } from "@/components/site/traffic-inspector-card";
+import { UptimeCard } from "@/components/site/uptime-card";
+import { BranchPreviewsCard } from "@/components/site/branch-previews-card";
 import { cn } from "@/components/ui/cn";
 import { phpVersionLabel, shortDateTime, siteStatusVariant, titleCase } from "@/components/format";
 import { ArrowLeft, ExternalLink, Eye, FolderOpen, Globe, HelpCircle, ShieldCheck, Trash2 } from "lucide-react";
@@ -668,10 +673,13 @@ export function SiteDetail({
           refreshTrigger={appsRefreshTrigger}
           onProcessChanged={() => setAppsRefreshTrigger((v) => v + 1)}
         />
+        <WorkersCard domain={site.domain} />
+        <EnvEditorCard domain={site.domain} />
       </TabPanel>
 
       <TabPanel id="git" active={tab === "git"}>
         <GitCard domain={site.domain} />
+        <BranchPreviewsCard domain={site.domain} />
       </TabPanel>
 
       <TabPanel id="security" active={tab === "security"}>
@@ -680,12 +688,14 @@ export function SiteDetail({
       </TabPanel>
 
       <TabPanel id="usage" active={tab === "usage"}>
+        <UptimeCard domain={site.domain} />
         <TrafficAnalyticsCard domain={site.domain} />
         <UsageCard domain={site.domain} />
         <StatsCard domain={site.domain} />
       </TabPanel>
 
       <TabPanel id="logs" active={tab === "logs"}>
+        <TrafficInspectorCard domain={site.domain} />
         <LogsCard domain={site.domain} />
       </TabPanel>
 

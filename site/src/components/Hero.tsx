@@ -158,10 +158,10 @@ export function Hero() {
                     <div className="text-xs font-semibold text-[#141413] mb-3">Managed Services</div>
                     <div className="space-y-2 text-xs">
                       {[
-                        { name: "Nginx Web Server", status: "Running" },
-                        { name: "PHP 8.1 – 8.4 Pools", status: "Running" },
-                        { name: "MariaDB & PostgreSQL", status: "Running" },
-                        { name: "PowerDNS & Business Mail", status: "Running" },
+                        { name: "Nginx & Slow-Endpoint Inspector", status: "Running" },
+                        { name: "PHP 8.1–8.4 & Queue Workers", status: "Running" },
+                        { name: "MariaDB, PostgreSQL & Redis", status: "Running" },
+                        { name: "60s Uptime & SSL Monitor", status: "Healthy" },
                       ].map((svc) => (
                         <div key={svc.name} className="flex items-center justify-between py-1">
                           <span className="text-[#57534E]">{svc.name}</span>
@@ -231,16 +231,16 @@ export function Hero() {
                   className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs"
                 >
                   <div className="rounded-xl border border-black/10 bg-[#FAF9F6] p-3.5">
-                    <div className="font-semibold text-[#141413]">MariaDB &amp; phpMyAdmin</div>
-                    <p className="mt-1 text-[#57534E]">1-click database creation, user grants, and direct phpMyAdmin access.</p>
+                    <div className="font-semibold text-[#141413]">Unified Database Studio</div>
+                    <p className="mt-1 text-[#57534E]">MySQL/MariaDB, PostgreSQL &amp; Redis key browser with inline CRUD, DDL builder, and 1-click DB clone.</p>
                   </div>
                   <div className="rounded-xl border border-black/10 bg-[#FAF9F6] p-3.5">
-                    <div className="font-semibold text-[#141413]">PostgreSQL &amp; Adminer</div>
-                    <p className="mt-1 text-[#57534E]">Manage Postgres databases, roles, and browse tables in Adminer.</p>
+                    <div className="font-semibold text-[#141413]">Workers &amp; .env Secrets Vault</div>
+                    <p className="mt-1 text-[#57534E]">Managed systemd queue daemons per site plus versioned .env secrets with 1-click rollback.</p>
                   </div>
                   <div className="rounded-xl border border-black/10 bg-[#FAF9F6] p-3.5">
-                    <div className="font-semibold text-[#141413]">Business Email &amp; Webmail</div>
-                    <p className="mt-1 text-[#57534E]">Custom @yourdomain.com mailboxes with Roundcube and Rspamd.</p>
+                    <div className="font-semibold text-[#141413]">Mail &amp; DNS Deliverability</div>
+                    <p className="mt-1 text-[#57534E]">@yourdomain.com mailboxes, Roundcube, and automated MX/SPF/DKIM/DMARC/PTR checks.</p>
                   </div>
                 </motion.div>
               )}
@@ -255,10 +255,10 @@ export function Hero() {
                   className="space-y-2.5 text-xs"
                 >
                   {[
-                    "Zero-root web panel (unprivileged user)",
-                    "1-click Security Auto-Fix & posture scoring",
-                    "Automated UFW firewall & Fail2ban IP blocking",
-                    "Two-Factor Authentication (TOTP) with recovery codes",
+                    "Zero-root web panel (unprivileged user) & immutable Audit Logs",
+                    "1-click Security Auto-Fix, Site Doctor DB Check & posture scoring",
+                    "Automated UFW firewall, Fail2ban & Two-Factor Authentication",
+                    "Selective .zip backup restore with automated S3 replication",
                   ].map((item) => (
                     <div key={item} className="flex items-center gap-2.5 rounded-lg border border-black/10 bg-[#FAF9F6] px-3.5 py-2.5">
                       <CheckCircle2 className="h-4 w-4 text-[#059669] shrink-0" />

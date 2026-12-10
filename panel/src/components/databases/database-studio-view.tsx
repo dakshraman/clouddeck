@@ -286,6 +286,12 @@ export function DatabaseStudioView() {
   const [createTableSaving, setCreateTableSaving] = useState(false);
   const [createTableError, setCreateTableError] = useState<string | null>(null);
 
+  // Clone DB modal state
+  const [cloneDbOpen, setCloneDbOpen] = useState(false);
+  const [cloneTargetName, setCloneTargetName] = useState("");
+  const [cloneSaving, setCloneSaving] = useState(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
+
   const [addColOpen, setAddColOpen] = useState(false);
   const [addCol, setAddCol] = useState<ColumnDefInput>({
     name: "",
@@ -798,6 +804,50 @@ export function DatabaseStudioView() {
     persistSavedQueries(savedQueries.filter((q) => q.id !== id));
   }
 
+  function openCloneDbModal() {
+    if (!selectedDb || (engine !== "mysql" && engine !== "postgres")) return;
+    setCloneTargetName(`${selectedDb}_clone`);
+    setCloneError(null);
+    setCloneDbOpen(true);
+  }
+
+  async function handleCloneDb(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedDb || (engine !== "mysql" && engine !== "postgres")) return;
+    const target = cloneTargetName.trim();
+    if (!target) {
+      setCloneError("Target database name is required.");
+      return;
+    }
+    if (target === selectedDb) {
+      setCloneError("Target database name must be different from the source database.");
+      return;
+    }
+    setCloneSaving(true);
+    setCloneError(null);
+    try {
+      await apiPost("/api/databases/studio/clone", {
+        engine,
+        source: selectedDb,
+        target,
+      });
+      setCloneDbOpen(false);
+      setSelectedTable(null);
+      setBrowseResult(null);
+      setSchemaData(null);
+      setPage(1);
+      setSortCol("");
+      setRowSearch("");
+      setAppliedSearch("");
+      notifyCopy(`Database ${selectedDb} cloned to ${target}`);
+      await loadDatabases(engine, target);
+    } catch (err) {
+      setCloneError(err instanceof Error ? err.message : "Failed to clone database");
+    } finally {
+      setCloneSaving(false);
+    }
+  }
+
   function openCreateTableModal() {
     setNewTableName("");
     setNewTableSchema("public");
@@ -1119,6 +1169,17 @@ export function DatabaseStudioView() {
                 <RefreshCw size={14} aria-hidden="true" />
                 Refresh
               </Button>
+
+              {(engine === "mysql" || engine === "postgres") && selectedDb ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={openCloneDbModal}
+                >
+                  <Copy size={14} aria-hidden="true" />
+                  Clone DB
+                </Button>
+              ) : null}
             </>
           ) : (
             <Button
@@ -2836,6 +2897,75 @@ export function DatabaseStudioView() {
                 </Button>
                 <Button type="submit" variant="primary" size="sm" loading={createTableSaving}>
                   Create Table
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {/* Clone Database Modal */}
+      {cloneDbOpen ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => !cloneSaving && setCloneDbOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl grid gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Copy size={16} className="text-brand" />
+                <span className="text-sm font-semibold text-foreground">
+                  Clone Database ({selectedDb})
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={cloneSaving}
+                onClick={() => setCloneDbOpen(false)}
+                className="cursor-pointer rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-50"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleCloneDb} className="grid gap-4">
+              <div className="grid gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Source database</label>
+                <Input
+                  value={selectedDb}
+                  disabled
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+              <div className="grid gap-1">
+                <label className="text-xs font-medium text-muted-foreground">Target database name</label>
+                <Input
+                  value={cloneTargetName}
+                  onChange={(e) => setCloneTargetName(e.target.value)}
+                  placeholder="e.g. app_staging"
+                  className="h-8 text-xs font-mono"
+                  autoFocus
+                  required
+                />
+              </div>
+
+              {cloneError ? <Alert variant="error">{cloneError}</Alert> : null}
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={cloneSaving}
+                  onClick={() => setCloneDbOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" variant="primary" size="sm" loading={cloneSaving}>
+                  Clone Database
                 </Button>
               </div>
             </form>

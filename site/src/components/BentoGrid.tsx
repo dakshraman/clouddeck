@@ -17,6 +17,10 @@ import {
   Stethoscope,
   Clock,
   CheckCircle,
+  GitBranch,
+  Activity,
+  Archive,
+  ClipboardList,
 } from "lucide-react";
 
 export function BentoGrid() {
@@ -42,7 +46,7 @@ export function BentoGrid() {
             {[
               { id: "features", label: "Highlights" },
               { id: "hosting", label: "Websites & Databases" },
-              { id: "security", label: "Security" },
+              { id: "security", label: "Security & Ops" },
             ].map((tab) => (
               <button
                 key={tab.id}
@@ -73,40 +77,40 @@ export function BentoGrid() {
               >
                 {[
                   {
-                    icon: Globe,
-                    title: "1-Click Website Creation",
-                    desc: "Add a domain, choose WordPress, PHP, Node.js, or Rust, and launch with automatic HTTPS.",
-                    foot: "Automatic SSL included",
+                    icon: Database,
+                    title: "Unified Database Studio",
+                    desc: "Browse MySQL/MariaDB, PostgreSQL, and Redis keys in one place with inline CRUD, a visual DDL builder, and 1-click DB Clone.",
+                    foot: "MySQL, Postgres & Redis",
                   },
                   {
                     icon: Cpu,
-                    title: "Runs on a $4/mo VPS",
-                    desc: "Unlike bulky panels that consume 1.5 GB of RAM idling, CloudDeck uses under 50 MB.",
-                    foot: "Ultra-lightweight engine",
+                    title: "Workers & .env Secrets Vault",
+                    desc: "Run systemd background queue daemons per site and manage versioned .env secrets with instant 1-click rollback.",
+                    foot: "Systemd workers + undo",
+                  },
+                  {
+                    icon: Activity,
+                    title: "Live Traffic & 60s Monitor",
+                    desc: "Inspect live HTTP requests, pinpoint slow endpoints, and track uptime and SSL certificate health every 60 seconds.",
+                    foot: "Real-time telemetry",
+                  },
+                  {
+                    icon: GitBranch,
+                    title: "Isolated Git Branch Previews",
+                    desc: "Spin up isolated preview environments per Git branch with automatic HTTPS before merging to production.",
+                    foot: "Per-branch preview URLs",
+                  },
+                  {
+                    icon: Stethoscope,
+                    title: "Site Doctor & Live SSE Logs",
+                    desc: "Diagnoses Nginx, PHP, SSL, and database connectivity (DB Check), streams live SSE logs, and auto-fixes issues in 1 click.",
+                    foot: "1-click self-healing",
                   },
                   {
                     icon: Zap,
                     title: "100% Free & Open Source",
-                    desc: "No per-server licenses, artificial limits, or surprise renewals. Full features out of the box.",
+                    desc: "Under 50 MB idle RAM on a $4/mo VPS. No per-server licenses, artificial limits, or surprise renewals.",
                     foot: "MIT licensed",
-                  },
-                  {
-                    icon: Stethoscope,
-                    title: "Automated Site Doctor",
-                    desc: "Diagnoses configuration issues across Nginx, PHP, SSL, and databases and fixes them in one click.",
-                    foot: "1-click self-healing",
-                  },
-                  {
-                    icon: Server,
-                    title: "Works on Mac & Windows",
-                    desc: "Replace XAMPP or MAMP with genuine Nginx parity on macOS and Windows WSL 2.",
-                    foot: "Linux, macOS & Windows",
-                  },
-                  {
-                    icon: FileCode,
-                    title: "In-Browser File Manager",
-                    desc: "Upload files, edit code, extract archives, and manage permissions without separate FTP tools.",
-                    foot: "Built-in code editor",
                   },
                 ].map((card) => {
                   const Icon = card.icon;
@@ -140,40 +144,40 @@ export function BentoGrid() {
               >
                 {[
                   {
-                    icon: Zap,
-                    title: "Multi-PHP Coexistence",
-                    desc: "Run PHP 8.1, 8.2, 8.3, and 8.4 side by side and switch versions per website.",
-                    foot: "Isolated PHP-FPM pools",
-                  },
-                  {
                     icon: Database,
-                    title: "MariaDB & PostgreSQL",
-                    desc: "Create databases and users in one click, with phpMyAdmin for MySQL and Adminer for PostgreSQL.",
-                    foot: "Web viewers included",
+                    title: "Unified DB Studio & Clone",
+                    desc: "MySQL/MariaDB, PostgreSQL, and Redis Key Browser with inline CRUD, DDL builder, and 1-click DB Clone.",
+                    foot: "Zero external DB clients",
                   },
                   {
-                    icon: Mail,
-                    title: "Custom Domain Email",
-                    desc: "Host @yourdomain.com mailboxes with Roundcube webmail, Rspamd anti-spam, and automatic DKIM.",
-                    foot: "DKIM & SPF automated",
+                    icon: Globe,
+                    title: "Multi-PHP, Node, Go & Rust",
+                    desc: "Run PHP 8.1–8.4 side by side alongside Node.js, Python, Go, and Rust with automatic process supervision.",
+                    foot: "Isolated bare-metal pools",
                   },
                   {
                     icon: Clock,
-                    title: "Visual Scheduled Tasks",
-                    desc: "Create cron jobs with human-friendly presets and test them anytime with one click.",
-                    foot: "Run-now testing",
+                    title: "Background Queue Daemons",
+                    desc: "Managed systemd queue workers per site plus visual cron tasks with human-friendly presets and run-now testing.",
+                    foot: "Auto-restarting workers",
+                  },
+                  {
+                    icon: GitBranch,
+                    title: "Branch Previews & File Editor",
+                    desc: "Isolated Git branch preview environments, zero-downtime swaps, and an in-browser file & code editor.",
+                    foot: "Instant release rollback",
+                  },
+                  {
+                    icon: Mail,
+                    title: "Mail & DNS Deliverability",
+                    desc: "Host @yourdomain.com mailboxes with Roundcube and verify MX, SPF, DKIM, DMARC, and PTR records automatically.",
+                    foot: "Deliverability checker",
                   },
                   {
                     icon: Layers,
                     title: "1-Click Docker Apps",
-                    desc: "Deploy Ghost, n8n, Redis, or MinIO with automatic reverse proxying.",
-                    foot: "Zero port conflicts",
-                  },
-                  {
-                    icon: Server,
-                    title: "Node.js, Go, Python & Rust",
-                    desc: "Run modern compiled binaries and app servers with automatic process supervision.",
-                    foot: "Always-on restarts",
+                    desc: "Deploy Ghost, n8n, Redis, or MinIO with automatic reverse proxying and zero port conflicts.",
+                    foot: "Compose YAML ready",
                   },
                 ].map((card) => {
                   const Icon = card.icon;
@@ -213,16 +217,34 @@ export function BentoGrid() {
                     foot: "Sandboxed execution",
                   },
                   {
-                    icon: Lock,
-                    title: "Firewall & Fail2ban",
-                    desc: "Automatically blocks brute-force attackers and lets you manage UFW rules visually.",
-                    foot: "Automated IP banning",
+                    icon: Key,
+                    title: "Versioned .env & Secrets Vault",
+                    desc: "Store per-site environment secrets safely with full version history and 1-click rollback.",
+                    foot: "Encrypted + 1-click undo",
                   },
                   {
-                    icon: Key,
-                    title: "Two-Factor Authentication",
-                    desc: "Protect your panel login with standard TOTP authenticator apps and backup recovery codes.",
-                    foot: "TOTP + recovery keys",
+                    icon: Archive,
+                    title: "Selective .zip Restore & S3",
+                    desc: "Restore individual files or databases from .zip archives with automated S3 off-site replication.",
+                    foot: "Granular S3 backups",
+                  },
+                  {
+                    icon: Server,
+                    title: "Multi-Server Fleet Control",
+                    desc: "Control Hetzner, DigitalOcean, AWS, and bare-metal nodes from one unified control plane.",
+                    foot: "Live node heartbeats",
+                  },
+                  {
+                    icon: ClipboardList,
+                    title: "Immutable Audit Logs",
+                    desc: "Track every panel login, .env change, deployment, and fleet action in a searchable audit trail.",
+                    foot: "Full activity history",
+                  },
+                  {
+                    icon: Lock,
+                    title: "Firewall, Fail2ban & 2FA",
+                    desc: "Blocks brute-force attackers automatically, manages UFW rules, and enforces TOTP 2FA.",
+                    foot: "TOTP + IP banning",
                   },
                 ].map((card) => {
                   const Icon = card.icon;

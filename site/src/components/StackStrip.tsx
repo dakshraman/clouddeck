@@ -4,8 +4,8 @@ export function StackStrip() {
     { title: "One-Click Apps", subtitle: "WordPress, Ghost & n8n" },
     { title: "Automatic Free SSL", subtitle: "Wildcard Let's Encrypt" },
     { title: "Multi-Language", subtitle: "PHP, Node, Python, Go, Rust" },
-    { title: "MariaDB & Postgres", subtitle: "phpMyAdmin & Adminer" },
-    { title: "Built-in Email", subtitle: "Mailboxes, DKIM & Roundcube" },
+    { title: "Unified DB Studio", subtitle: "MySQL, Postgres, Redis & Clone" },
+    { title: "Built-in Email & DNS", subtitle: "MX/SPF/DKIM/DMARC/PTR check" },
     { title: "Zero-Root Safety", subtitle: "Unprivileged web panel" },
     { title: "Works Everywhere", subtitle: "Linux, macOS & Windows" },
   ];

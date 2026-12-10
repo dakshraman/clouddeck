@@ -23,8 +23,16 @@ export function FaqSection() {
       a: "CloudDeck integrates orchestrators for Claude Code, OpenAI Codex, Antigravity, OpenCode, Aider, Ollama, Goose, and Hermes Agent. You can inspect installation states, launch them directly in the browser terminal, and store credentials safely in an encrypted mode-0600 key vault that automatically exports keys to shell sessions.",
     },
     {
-      q: "How do Dual-Mode .zip backups protect my data?",
-      a: "CloudDeck creates standard, cross-platform .zip archives containing your site document root and MariaDB database dump. You can download the archive to your personal computer for off-site cold storage or retain it on the server for 1-click in-place restoration, with optional automated sync to Telegram or cloud storage.",
+      q: "How do Selective .zip Restore & S3 Replication protect my data?",
+      a: "CloudDeck creates standard, cross-platform .zip archives containing your site document root and MariaDB/PostgreSQL database dumps. You can perform selective restores of individual files or databases in 1 click, download archives locally, or enable automated S3 replication for off-site redundancy.",
+    },
+    {
+      q: "What is included in the Unified Database Studio & Observability suite?",
+      a: "CloudDeck ships a built-in Unified Database Studio for MySQL/MariaDB, PostgreSQL, and Redis (including a Redis Key Browser, inline CRUD editing, visual DDL builder, and 1-click DB Clone), alongside a Live HTTP Traffic & Slow-Endpoint Inspector, 60-second Uptime & SSL Health Monitor, and real-time SSE Log Streaming.",
+    },
+    {
+      q: "Does CloudDeck support background queue workers, .env secrets, and branch previews?",
+      a: "Yes. You can run managed systemd background workers and queue daemons per site, store versioned .env secrets in the Secrets Vault with 1-click rollback, and automatically spin up isolated Git branch preview environments with HTTPS before merging.",
     },
     {
       q: "How does CloudDeck manage cron jobs and scheduled tasks?",
