@@ -9,7 +9,7 @@ import type {
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
 import { formatBytes } from "@/components/format";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -115,12 +115,9 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
   const [backingUp, setBackingUp] = useState(false);
   const [showConfigModal, setShowConfigModal] = useState(false);
 
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [lastBackupResult, setLastBackupResult] = useState<S3DatabaseBackupResult | null>(null);
 
   const loadConfig = useCallback(async () => {
-    setError(null);
     try {
       const data = await apiFetch<S3DatabaseBackupConfig>("/api/backups/database/s3");
       setConfig({
@@ -156,8 +153,6 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
   async function handleSave(e?: FormEvent) {
     if (e) e.preventDefault();
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<{ success: boolean; config: S3DatabaseBackupConfig }>(
         "/api/backups/database/s3",
@@ -172,10 +167,13 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
           retentionDays: res.config.retentionDays || res.config.retention_days || prev.retentionDays,
         }));
       }
-      setNotice("S3 Cloud Backup schedule and credentials saved successfully.");
+      toast.success("S3 backup settings saved", "Schedule and credentials updated.");
       setShowConfigModal(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save S3 backup configuration.");
+      toast.error(
+        "Failed to save S3 settings",
+        err instanceof Error ? err.message : "Failed to save S3 backup configuration.",
+      );
     } finally {
       setSaving(false);
     }
@@ -183,28 +181,32 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
 
   async function handleTestConnection() {
     if (!config.bucket?.trim()) {
-      setError("Please provide an S3 bucket name.");
+      toast.error("Missing S3 bucket", "Please provide an S3 bucket name.");
       return;
     }
     if (!config.accessKey?.trim() && !config.access_key?.trim()) {
-      setError("Please provide an S3 access key.");
+      toast.error("Missing S3 access key", "Please provide an S3 access key.");
       return;
     }
     setTesting(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<{ success: boolean; message: string }>(
         "/api/backups/database/s3/test",
         config,
       );
       if (res.success) {
-        setNotice(res.message || "S3 bucket connection and credentials verified successfully!");
+        toast.success(
+          "S3 connection verified",
+          res.message || "S3 bucket connection and credentials verified.",
+        );
       } else {
-        setError(res.message || "S3 connectivity test failed.");
+        toast.error("S3 connection test failed", res.message || "S3 connectivity test failed.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to connect to S3 cloud storage.");
+      toast.error(
+        "S3 connection test failed",
+        err instanceof Error ? err.message : "Failed to connect to S3 cloud storage.",
+      );
     } finally {
       setTesting(false);
     }
@@ -212,21 +214,22 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
 
   async function handleBackupNow() {
     setBackingUp(true);
-    setError(null);
-    setNotice(null);
     setLastBackupResult(null);
     try {
       const res = await apiPost<S3DatabaseBackupResult>("/api/backups/database/s3/run", {
         database: config.database || "all",
       });
       setLastBackupResult(res);
-      setNotice(
-        res.message ||
-          `Backup successfully dumped and transferred to S3 bucket ${config.bucket}.`,
+      toast.success(
+        "S3 backup completed",
+        res.message || `Backup dumped and transferred to S3 bucket ${config.bucket}.`,
       );
       void loadConfig();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to complete S3 database backup.");
+      toast.error(
+        "S3 backup failed",
+        err instanceof Error ? err.message : "Failed to complete S3 database backup.",
+      );
     } finally {
       setBackingUp(false);
     }
@@ -304,23 +307,6 @@ export function S3BackupCard({ databases }: S3BackupCardProps) {
         </CardHeader>
 
         <CardBody className="space-y-4">
-          {notice && (
-            <Alert variant="success">
-              <div className="flex items-center justify-between w-full">
-                <span>{notice}</span>
-                <button
-                  type="button"
-                  className="text-xs font-medium underline ml-2 cursor-pointer"
-                  onClick={() => setNotice(null)}
-                >
-                  Dismiss
-                </button>
-              </div>
-            </Alert>
-          )}
-
-          {error && <Alert variant="error">{error}</Alert>}
-
           {/* Quick Overview Grid */}
           <div className="grid gap-3 sm:grid-cols-4 rounded-lg border border-border/80 bg-muted/20 p-4">
             <div className="space-y-1">

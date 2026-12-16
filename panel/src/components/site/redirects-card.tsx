@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SiteRedirect, SiteRedirectsResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,24 +16,26 @@ export function RedirectsCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/redirects`;
 
   const [redirects, setRedirects] = useState<SiteRedirect[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [permanent, setPermanent] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteRedirectsResponse>(base);
       setRedirects(data.redirects);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load redirects");
+      setLoadFailed(true);
+      toast.error("Failed to load redirects", {
+        id: `site-redirects-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch redirects",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -45,12 +47,13 @@ export function RedirectsCard({ domain }: { domain: string }) {
     event.preventDefault();
     const source = from.trim();
     if (!source.startsWith("/")) {
-      setFormError('The "from" path must start with "/" (for example "/old-page").');
+      toast.error("Invalid source path", {
+        description: 'The "from" path must start with "/" (for example "/old-page").',
+      });
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       const data = await apiPost<SiteRedirectsResponse>(base, {
         from: source,
@@ -61,8 +64,11 @@ export function RedirectsCard({ domain }: { domain: string }) {
       setFrom("");
       setTo("");
       setPermanent(true);
+      toast.success("Redirect added", { description: `${source} → ${to.trim()}` });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to add the redirect");
+      toast.error("Failed to add redirect", {
+        description: error instanceof Error ? error.message : "Could not add redirect",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -70,21 +76,16 @@ export function RedirectsCard({ domain }: { domain: string }) {
 
   async function onDelete(id: string) {
     setPendingDelete(id);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
     try {
       const data = await apiFetch<SiteRedirectsResponse>(`${base}/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
       setRedirects(data.redirects);
+      toast.success("Redirect deleted");
     } catch (error) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [id]: error instanceof Error ? error.message : "Failed to delete the redirect",
-      }));
+      toast.error("Failed to delete redirect", {
+        description: error instanceof Error ? error.message : "Could not delete redirect",
+      });
     } finally {
       setPendingDelete(null);
     }
@@ -147,8 +148,6 @@ export function RedirectsCard({ domain }: { domain: string }) {
             Unchecked sends a 302 temporary redirect.
           </p>
 
-          {formError ? <Alert variant="error">{formError}</Alert> : null}
-
           <div>
             <Button type="submit" loading={submitting} disabled={busy}>
               Add redirect
@@ -156,15 +155,13 @@ export function RedirectsCard({ domain }: { domain: string }) {
           </div>
         </form>
 
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load redirects.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : redirects === null ? (
           <div className="grid gap-2">
             <Skeleton className="h-8" />
@@ -186,7 +183,6 @@ export function RedirectsCard({ domain }: { domain: string }) {
               <tbody>
                 {redirects.map((redirect) => {
                   const deleting = pendingDelete === redirect.id;
-                  const rowError = rowErrors[redirect.id];
                   return (
                     <tr key={redirect.id} className="border-t border-border">
                       <td className="py-3 pr-5 font-mono text-foreground">
@@ -230,11 +226,6 @@ export function RedirectsCard({ domain }: { domain: string }) {
                             </Button>
                           )}
                         </div>
-                        {rowError ? (
-                          <p className="mt-1 max-w-64 text-right text-xs text-red-400" title={rowError}>
-                            {rowError}
-                          </p>
-                        ) : null}
                       </td>
                     </tr>
                   );

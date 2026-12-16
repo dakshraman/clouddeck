@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PhpExtension, PhpExtensionsResponse, Task } from "@/lib/types";
 import { apiFetch, apiPost, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import { Check, Download, Power, RefreshCw, Search, Sliders } from "lucide-react";
 import { PhpIniModal } from "@/components/runtimes/php-ini-modal";
 
@@ -22,20 +22,15 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
   const [data, setData] = useState<PhpExtensionsResponse | null>(null);
   const [selectedVersion, setSelectedVersion] = useState<string>("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<"all" | "installed" | "available">("all");
 
   const [toggling, setToggling] = useState<string | null>(null);
   const [installing, setInstalling] = useState<string | null>(null);
-  const [installProgress, setInstallProgress] = useState<string | null>(null);
-  const [actionNotice, setActionNotice] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [iniModalOpen, setIniModalOpen] = useState(false);
 
   const load = useCallback(async (version?: string) => {
     setLoading(true);
-    setError(null);
     try {
       const v = version ?? selectedVersion;
       const url = v
@@ -46,8 +41,12 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
       if (!selectedVersion && res.version) {
         setSelectedVersion(res.version);
       }
+      toast.dismiss("php-extensions-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load PHP extensions.");
+      toast.error(err instanceof Error ? err.message : "Failed to load PHP extensions.", {
+        id: "php-extensions-load-error",
+        action: { label: "Retry", onClick: () => void load(version) },
+      });
     } finally {
       setLoading(false);
     }
@@ -59,16 +58,12 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
 
   const onVersionChange = (newVersion: string) => {
     setSelectedVersion(newVersion);
-    setActionNotice(null);
-    setActionError(null);
     void load(newVersion);
   };
 
   const handleToggle = async (ext: PhpExtension) => {
     if (!data?.version || toggling || installing) return;
     setToggling(ext.name);
-    setActionNotice(null);
-    setActionError(null);
     try {
       const nextState = !ext.enabled;
       await apiPost<{ success: boolean; version: string; extension: string; enabled: boolean }>(
@@ -79,12 +74,13 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
           enabled: nextState,
         },
       );
-      setActionNotice(
-        `PHP ${data.version} extension "${ext.name}" ${nextState ? "enabled" : "disabled"} and php-fpm reloaded.`,
+      toast.success(
+        `PHP ${data.version} extension "${ext.name}" ${nextState ? "enabled" : "disabled"}`,
+        "php-fpm reloaded.",
       );
       await load(data.version);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to toggle extension ${ext.name}.`);
+      toast.error(err instanceof Error ? err.message : `Failed to toggle extension ${ext.name}.`);
     } finally {
       setToggling(null);
     }
@@ -92,10 +88,9 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
 
   const handleInstall = async (ext: PhpExtension) => {
     if (!data?.version || toggling || installing) return;
+    const toastId = `php-ext-install-${data.version}-${ext.name}`;
     setInstalling(ext.name);
-    setInstallProgress(`Installing php${data.version}-${ext.name}...`);
-    setActionNotice(null);
-    setActionError(null);
+    toast.info(`Installing php${data.version}-${ext.name}...`, { id: toastId });
     try {
       const { task } = await apiPost<{ task: Task }>("/api/runtimes/php/extensions/install", {
         version: data.version,
@@ -103,25 +98,29 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
       });
 
       if (task?.id) {
-        setInstallProgress(`Running installation task (${task.id})...`);
+        toast.info(`Running installation task (${task.id})...`, { id: toastId });
         const finished = await waitForTask(task.id);
         if (finished.status === "succeeded") {
-          setActionNotice(
-            `PHP ${data.version} extension "${ext.name}" installed successfully and php-fpm reloaded.`,
+          toast.success(
+            `PHP ${data.version} extension "${ext.name}" installed`,
+            { id: toastId, description: "php-fpm reloaded." },
           );
           await load(data.version);
         } else {
-          setActionError(finished.error || `Failed to install extension ${ext.name}.`);
+          toast.error(finished.error || `Failed to install extension ${ext.name}.`, {
+            id: toastId,
+          });
         }
       } else {
-        setActionNotice(`Installation of "${ext.name}" started.`);
+        toast.success(`Installation of "${ext.name}" started`, { id: toastId });
         await load(data.version);
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to install extension ${ext.name}.`);
+      toast.error(err instanceof Error ? err.message : `Failed to install extension ${ext.name}.`, {
+        id: toastId,
+      });
     } finally {
       setInstalling(null);
-      setInstallProgress(null);
     }
   };
 
@@ -159,7 +158,7 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
       <CardHeader className="flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>PHP Extensions</CardTitle>
+            <CardTitle>PHP extensions</CardTitle>
             {data?.version ? (
               <Badge variant="indigo" className="font-mono text-xs">
                 PHP {data.version}
@@ -221,33 +220,6 @@ export function PhpExtensionsCard({ installedPhpVersions = [] }: PhpExtensionsCa
       </CardHeader>
 
       <CardBody className="grid gap-4">
-        {actionNotice ? (
-          <Alert variant="success" className="text-xs">
-            {actionNotice}
-          </Alert>
-        ) : null}
-        {actionError ? (
-          <Alert variant="error" className="text-xs">
-            {actionError}
-          </Alert>
-        ) : null}
-        {installProgress ? (
-          <Alert variant="info" className="flex items-center gap-2 text-xs">
-            <Spinner size={14} />
-            <span>{installProgress}</span>
-          </Alert>
-        ) : null}
-
-        {error ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
-        ) : null}
 
         {/* Filter and search bar */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">

@@ -3,7 +3,7 @@
 import { useRef, useState, type DragEvent, type ChangeEvent } from "react";
 import type { BackupArchive, BackupUploadResponse, Task } from "@/lib/types";
 import { apiFetch, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,40 +24,33 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   // Post-upload state
   const [uploadedArchive, setUploadedArchive] = useState<BackupArchive | null>(null);
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [restoreTaskId, setRestoreTaskId] = useState<string | null>(null);
-  const [restoreError, setRestoreError] = useState<string | null>(null);
-  const [keptNotice, setKeptNotice] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function resetState() {
     setFile(null);
     setProgress(null);
-    setError(null);
     setUploadedArchive(null);
     setConfirmRestore(false);
     setRestoring(false);
     setRestoreTaskId(null);
-    setRestoreError(null);
-    setKeptNotice(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   }
 
   function handleFile(selected: File) {
-    setError(null);
-    setKeptNotice(null);
     setUploadedArchive(null);
     const filename = selected.name.toLowerCase();
     if (!BACKUP_NAME_REGEX.test(filename)) {
-      setError(
+      toast.error(
+        "Invalid backup filename",
         `"${selected.name}" does not match the CloudDeck backup format (e.g. site-<domain>-<timestamp>.zip or database-<name>-<timestamp>.zip).`,
       );
       setFile(null);
@@ -95,9 +88,7 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
     if (!file) return;
     setUploading(true);
     setProgress(0);
-    setError(null);
     setUploadedArchive(null);
-    setKeptNotice(null);
 
     const formData = new FormData();
     formData.append("file", file, file.name);
@@ -118,16 +109,17 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
         try {
           const res = JSON.parse(xhr.responseText) as BackupUploadResponse;
           setUploadedArchive(res.archive);
+          toast.success("Backup uploaded", `"${res.archive.id}" is ready to restore or keep.`);
           onRefresh();
         } catch {
-          setError("Failed to parse agent response.");
+          toast.error("Upload failed", "Failed to parse agent response.");
         }
       } else {
         try {
           const errRes = JSON.parse(xhr.responseText) as { error?: { message?: string } };
-          setError(errRes.error?.message ?? `Upload failed with HTTP ${xhr.status}`);
+          toast.error("Upload failed", errRes.error?.message ?? `Upload failed with HTTP ${xhr.status}`);
         } catch {
-          setError(`Upload failed with HTTP ${xhr.status}`);
+          toast.error("Upload failed", `Upload failed with HTTP ${xhr.status}`);
         }
       }
     });
@@ -135,13 +127,13 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
     xhr.addEventListener("error", () => {
       setUploading(false);
       setProgress(null);
-      setError("Network error while uploading backup to server.");
+      toast.error("Upload failed", "Network error while uploading backup to server.");
     });
 
     xhr.addEventListener("abort", () => {
       setUploading(false);
       setProgress(null);
-      setError("Upload was aborted.");
+      toast.warning("Upload aborted");
     });
 
     xhr.open("POST", "/api/backups/upload");
@@ -152,7 +144,6 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
     if (!uploadedArchive) return;
     setConfirmRestore(false);
     setRestoring(true);
-    setRestoreError(null);
     try {
       const { taskId } = await apiFetch<{ taskId: string }>(
         `/api/backups/${encodeURIComponent(uploadedArchive.id)}/restore`,
@@ -161,22 +152,28 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
       setRestoreTaskId(taskId);
     } catch (err) {
       setRestoring(false);
-      setRestoreError(err instanceof Error ? err.message : "Failed to start restore task");
+      toast.error(
+        "Failed to start restore",
+        err instanceof Error ? err.message : "Failed to start restore task",
+      );
     }
   }
 
   function onRestoreTaskDone(task: Task) {
     setRestoring(false);
     if (task.status === "failed") {
-      setRestoreError(task.error ?? "Restore failed");
+      toast.error("Restore failed", task.error ?? "Restore failed");
+    } else if (task.status === "succeeded") {
+      toast.success("Backup restored");
     }
     onRefresh();
   }
 
   function onKeepOnServer() {
     if (!uploadedArchive) return;
-    setKeptNotice(
-      `Backup "${uploadedArchive.id}" has been registered and kept on the server. You can restore it anytime from the server archives list below.`,
+    toast.info(
+      "Backup kept on server",
+      `Backup "${uploadedArchive.id}" is registered in the server archives list below.`,
     );
     setFile(null);
     setUploadedArchive(null);
@@ -199,18 +196,6 @@ export function UploadBackupCard({ onRefresh }: UploadBackupCardProps) {
         </div>
       </CardHeader>
       <CardBody className="flex flex-1 flex-col justify-between gap-5">
-        {keptNotice ? (
-          <Alert variant="info" className="flex items-center justify-between gap-3">
-            <span>{keptNotice}</span>
-            <Button variant="ghost" size="sm" onClick={() => setKeptNotice(null)}>
-              Dismiss
-            </Button>
-          </Alert>
-        ) : null}
-
-        {error ? <Alert variant="error">{error}</Alert> : null}
-        {restoreError ? <Alert variant="error">{restoreError}</Alert> : null}
-
         {!uploadedArchive && !restoreTaskId ? (
           <div className="flex flex-1 flex-col justify-between gap-4">
             <div

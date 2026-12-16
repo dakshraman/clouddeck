@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { Site, SiteListResponse, SystemInfo, Task, TaskListResponse } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,7 +21,7 @@ import {
   titleCase,
   usageTone,
 } from "@/components/format";
-import { Activity, AlertCircle, CheckCircle, Cpu, HardDrive, MemoryStick, Plus, X } from "lucide-react";
+import { Activity, Cpu, HardDrive, MemoryStick, Plus } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 
 type LoadState = "loading" | "ready" | "error";
@@ -104,22 +104,29 @@ export default function DashboardPage() {
       setSystem(systemResult.value);
       setState("ready");
     } else {
-      setSystem(null);
-      setState("error");
-      setErrorMessage(
+      const msg =
         systemResult.reason instanceof Error
           ? systemResult.reason.message
-          : "Cannot reach the CloudDeck agent",
-      );
+          : "Cannot reach the CloudDeck agent";
+      setSystem(null);
+      setState("error");
+      setErrorMessage(msg);
+      toast.error("Cannot reach the CloudDeck agent", {
+        id: "dashboard-agent-error",
+        description: msg,
+      });
     }
 
     if (tasksResult.status === "fulfilled") {
       setTasks(tasksResult.value.tasks);
     } else {
+      const msg = tasksResult.reason instanceof Error ? tasksResult.reason.message : "Failed to load tasks";
       setTasks(null);
-      setTasksError(
-        tasksResult.reason instanceof Error ? tasksResult.reason.message : "Failed to load tasks",
-      );
+      setTasksError(msg);
+      toast.error("Failed to load tasks", {
+        id: "dashboard-tasks-error",
+        description: msg,
+      });
     }
 
     if (sitesResult.status === "fulfilled") {
@@ -168,6 +175,40 @@ export default function DashboardPage() {
       return Number.isFinite(expiry) && expiry - Date.now() <= 30 * 24 * 60 * 60 * 1000;
     }) ?? [];
 
+  useEffect(() => {
+    if (unacknowledgedFailedTasks.length === 0) return;
+    toast.warning(
+      unacknowledgedFailedTasks.length === 1
+        ? "Latest agent operation failed"
+        : `${unacknowledgedFailedTasks.length} recent agent operations failed`,
+      {
+        id: "dashboard-failed-tasks",
+        description: "Review Recent tasks for error details.",
+        action: {
+          label: `View failed (${unacknowledgedFailedTasks.length})`,
+          onClick: () => {
+            setTaskFilter("failed");
+            dismissFailedTasks();
+            document.getElementById("recent-tasks")?.scrollIntoView({ behavior: "smooth" });
+          },
+        },
+      },
+    );
+  }, [unacknowledgedFailedTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (expiringCertificates.length === 0) return;
+    toast.warning(
+      expiringCertificates.length === 1
+        ? `SSL certificate expiring soon: ${expiringCertificates[0].domain}`
+        : `${expiringCertificates.length} SSL certificates expire within 30 days`,
+      {
+        id: "dashboard-expiring-ssl",
+        description: "Review the affected site before renewal.",
+      },
+    );
+  }, [expiringCertificates.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const filteredTasks = (tasks ?? []).filter((task) => {
     if (taskFilter === "failed") return task.status === "failed";
     if (taskFilter === "succeeded") return task.status === "succeeded";
@@ -188,52 +229,6 @@ export default function DashboardPage() {
           </Link>
         }
       />
-
-      {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          {errorMessage ?? "Cannot reach the CloudDeck agent"}
-        </Alert>
-      ) : null}
-      {unacknowledgedFailedTasks.length > 0 ? (
-        <Alert variant="warning" className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span>
-              {unacknowledgedFailedTasks.length === 1
-                ? "The latest agent operation failed. Review Recent tasks for details."
-                : `${unacknowledgedFailedTasks.length} recent agent operations failed. Review Recent tasks for details.`}
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setTaskFilter("failed");
-                document.getElementById("recent-tasks")?.scrollIntoView({ behavior: "smooth" });
-              }}
-              className="text-xs font-medium text-amber-800 dark:text-amber-300 underline underline-offset-2 hover:opacity-80"
-            >
-              View failed tasks ({unacknowledgedFailedTasks.length})
-            </button>
-            <button
-              type="button"
-              onClick={dismissFailedTasks}
-              className="flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-              title="Dismiss warning"
-            >
-              <X size={13} aria-hidden="true" />
-              Dismiss
-            </button>
-          </div>
-        </Alert>
-      ) : null}
-      {expiringCertificates.length > 0 ? (
-        <Alert variant="warning" className="mb-6">
-          {expiringCertificates.length === 1
-            ? `SSL certificate for ${expiringCertificates[0].domain} expires within 30 days.`
-            : `${expiringCertificates.length} SSL certificates expire within 30 days.`}{" "}
-          Review the affected site before renewal.
-        </Alert>
-      ) : null}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
@@ -291,8 +286,8 @@ export default function DashboardPage() {
             ) : null}
 
             {tasksError ? (
-              <CardBody>
-                <Alert variant="error">{tasksError}</Alert>
+              <CardBody className="py-8 text-center text-xs text-muted-foreground">
+                {tasksError}
               </CardBody>
             ) : null}
 

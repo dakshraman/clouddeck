@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { CreateUserRequest, PanelUser, UserListResponse, UserRole } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   Globe,
   HardDrive,
@@ -29,9 +29,6 @@ export function UsersRbacCard() {
   const [saving, setSaving] = useState(false);
   const [deletingUser, setDeletingUser] = useState<string | null>(null);
 
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // Form State
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -43,7 +40,6 @@ export function UsersRbacCard() {
   const [maxMails, setMaxMails] = useState("10");
 
   const loadUsers = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<UserListResponse>("/api/users");
       setUsers(res.users || []);
@@ -71,13 +67,11 @@ export function UsersRbacCard() {
   async function handleCreateUser(e: FormEvent) {
     e.preventDefault();
     if (!newUsername.trim() || !newPassword.trim()) {
-      setError("Username and initial password are required.");
+      toast.error("Username and initial password are required.");
       return;
     }
 
     setSaving(true);
-    setError(null);
-    setNotice(null);
 
     const domains = assignedDomainsStr
       .split(",")
@@ -99,7 +93,7 @@ export function UsersRbacCard() {
 
     try {
       await apiPost("/api/users", payload);
-      setNotice(`Sub-account "${payload.username}" created with role "${payload.role}".`);
+      toast.success(`Sub-account "${payload.username}" created`, `Role: ${payload.role}`);
       setShowAddForm(false);
       // Reset form
       setNewUsername("");
@@ -108,7 +102,7 @@ export function UsersRbacCard() {
       setAssignedDomainsStr("");
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create user sub-account.");
+      toast.error(err instanceof Error ? err.message : "Failed to create user sub-account.");
     } finally {
       setSaving(false);
     }
@@ -116,20 +110,18 @@ export function UsersRbacCard() {
 
   async function handleDelete(username: string) {
     if (username === "admin") {
-      setError("Cannot delete the primary root administrator account.");
+      toast.error("Cannot delete the primary root administrator account.");
       return;
     }
     setDeletingUser(username);
-    setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/users/${encodeURIComponent(username)}`, {
         method: "DELETE",
       });
-      setNotice(`Sub-account "${username}" removed.`);
+      toast.success(`Sub-account "${username}" removed`);
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete user.");
+      toast.error(err instanceof Error ? err.message : "Failed to delete user.");
     } finally {
       setDeletingUser(null);
     }
@@ -143,7 +135,7 @@ export function UsersRbacCard() {
             <Users size={18} aria-hidden="true" />
           </div>
           <div>
-            <CardTitle>Client Sub-Accounts & RBAC</CardTitle>
+            <CardTitle>Client sub-accounts &amp; RBAC</CardTitle>
             <CardDescription>
               Role-based access control for client tenants, reseller delegation, and resource quotas.
             </CardDescription>
@@ -164,23 +156,6 @@ export function UsersRbacCard() {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {showAddForm && (
           <div className="rounded-lg border border-border/80 bg-muted/20 p-5 space-y-4">
             <h4 className="text-sm font-medium text-foreground flex items-center gap-2">

@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { CronJob } from "@/lib/types";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { toast } from "@/components/ui/toaster";
 import { CRON_PRESETS, describeCron } from "./cron-presets";
 import { X, Clock, Terminal } from "lucide-react";
 
@@ -46,12 +46,10 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
   const [enabled, setEnabled] = useState(true);
 
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   // Sync state when modal opens or job changes
   useEffect(() => {
     if (!open) return;
-    setError(null);
     if (job) {
       setTitle(job.title || job.comment || "");
       setCommand(job.command);
@@ -122,17 +120,16 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (!command.trim()) {
-      setError("Command is required.");
+      toast.error("Command is required.");
       return;
     }
     const finalSchedule = schedule.trim();
     if (!finalSchedule || finalSchedule.split(/\s+/).length !== 5) {
-      setError("Please provide a valid 5-field cron expression.");
+      toast.error("Please provide a valid 5-field cron expression.");
       return;
     }
 
     setSaving(true);
-    setError(null);
     try {
       await onSave({
         command: command.trim(),
@@ -150,7 +147,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
       });
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save scheduled task");
+      toast.error(err instanceof Error ? err.message : "Failed to save scheduled task");
     } finally {
       setSaving(false);
     }
@@ -163,7 +160,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
           <div className="flex items-center gap-2.5">
             <Clock size={20} className="text-primary" />
             <h3 className="text-lg font-medium text-foreground">
-              {isEditing ? "Edit Scheduled Task" : "Add Scheduled Task"}
+              {isEditing ? "Edit scheduled task" : "Add scheduled task"}
             </h3>
           </div>
           <button
@@ -178,11 +175,9 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-          {error ? <Alert variant="error">{error}</Alert> : null}
-
           {/* Title / Description */}
           <div className="grid gap-1.5">
-            <Label htmlFor="cron-title">Task Name / Description</Label>
+            <Label htmlFor="cron-title">Task name / description</Label>
             <Input
               id="cron-title"
               value={title}
@@ -194,7 +189,7 @@ export function CronJobModal({ job, open, onClose, onSave }: CronJobModalProps) 
 
           {/* Preset Selector */}
           <div className="grid gap-1.5">
-            <Label htmlFor="cron-preset">Schedule Preset</Label>
+            <Label htmlFor="cron-preset">Schedule preset</Label>
             <Select
               id="cron-preset"
               value={preset}

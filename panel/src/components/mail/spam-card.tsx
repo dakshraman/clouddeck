@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SpamConfig, SpamStatusResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,11 +43,8 @@ export function SpamCard() {
   const [running, setRunning] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<SpamStatusResponse>("/api/mail/spam/status");
       setConfig(normalizeSpamConfig(res.config as Partial<SpamConfig> & Record<string, unknown>));
@@ -69,13 +66,14 @@ export function SpamCard() {
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/mail/spam/config", config);
-      setNotice("Anti-spam thresholds and protection rules saved");
+      toast.success("Spam filtering settings saved", "Anti-spam thresholds and protection rules updated.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update anti-spam settings.");
+      toast.error(
+        "Failed to save anti-spam settings",
+        err instanceof Error ? err.message : "Failed to update anti-spam settings.",
+      );
     } finally {
       setSaving(false);
     }
@@ -103,23 +101,6 @@ export function SpamCard() {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Skeleton className="h-20 w-full" />

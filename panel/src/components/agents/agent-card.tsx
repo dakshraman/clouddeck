@@ -4,11 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AIAgentInfo, OllamaModel, OllamaModelsResponse, Task } from "@/lib/types";
 import { apiFetch, apiPost, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   Bot,
   Boxes,
@@ -98,8 +98,6 @@ export function AgentCard({
   const [loadingModels, setLoadingModels] = useState(false);
   const [pullModelName, setPullModelName] = useState("qwen2.5-coder:1.5b");
   const [pulling, setPulling] = useState(false);
-  const [pullNotice, setPullNotice] = useState<string | null>(null);
-  const [pullError, setPullError] = useState<string | null>(null);
 
   const fetchOllamaModels = async () => {
     setLoadingModels(true);
@@ -123,9 +121,9 @@ export function AgentCard({
     const target = (modelToPull ?? pullModelName).trim();
     if (!target || pulling) return;
 
+    const toastId = `ollama-pull-${target}`;
     setPulling(true);
-    setPullNotice(`Pulling ${target} into Ollama daemon...`);
-    setPullError(null);
+    toast.info(`Pulling ${target} into Ollama daemon...`, { id: toastId });
 
     try {
       const res = await apiPost<{ task?: Task; model?: string }>("/api/agents/ollama/pull", {
@@ -133,20 +131,20 @@ export function AgentCard({
       });
 
       if (res?.task?.id) {
-        setPullNotice(`Running pull task (${res.task.id})...`);
+        toast.info(`Running pull task (${res.task.id})...`, { id: toastId });
         const finalTask = await waitForTask(res.task.id);
         if (finalTask.status === "succeeded") {
-          setPullNotice(`Successfully pulled ${target}!`);
+          toast.success(`Successfully pulled ${target}`, { id: toastId });
           await fetchOllamaModels();
         } else {
-          setPullError(finalTask.error || `Failed to pull ${target}.`);
+          toast.error(finalTask.error || `Failed to pull ${target}.`, { id: toastId });
         }
       } else {
-        setPullNotice(`Pull task triggered for ${target}.`);
+        toast.success(`Pull task triggered for ${target}`, { id: toastId });
         await fetchOllamaModels();
       }
     } catch (err) {
-      setPullError(err instanceof Error ? err.message : `Failed to pull ${target}.`);
+      toast.error(err instanceof Error ? err.message : `Failed to pull ${target}.`, { id: toastId });
     } finally {
       setPulling(false);
     }
@@ -307,7 +305,7 @@ export function AgentCard({
                   <Cpu size={18} aria-hidden="true" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-medium text-foreground">Ollama Model Manager</h3>
+                  <h3 className="text-sm font-medium text-foreground">Ollama model manager</h3>
                   <p className="text-[11px] text-muted-foreground">Download and inspect local open-weight coding models</p>
                 </div>
               </div>
@@ -321,21 +319,10 @@ export function AgentCard({
               </Button>
             </div>
 
-            {pullNotice ? (
-              <Alert variant="info" className="mb-3">
-                {pullNotice}
-              </Alert>
-            ) : null}
-            {pullError ? (
-              <Alert variant="error" className="mb-3">
-                {pullError}
-              </Alert>
-            ) : null}
-
             {/* Pull Model Form */}
             <div className="mb-4 rounded-lg border border-border/80 bg-muted/20 p-3.5">
               <label htmlFor="model-input" className="mb-1 block text-xs font-medium text-foreground">
-                Pull Model by Tag
+                Pull model by tag
               </label>
               <div className="flex items-center gap-2 mb-2">
                 <input
@@ -385,7 +372,7 @@ export function AgentCard({
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-medium text-foreground flex items-center gap-1.5">
                   <HardDrive size={13} className="text-muted-foreground" />
-                  Installed Models ({ollamaModels.length})
+                  Installed models ({ollamaModels.length})
                 </span>
                 <Button
                   variant="ghost"

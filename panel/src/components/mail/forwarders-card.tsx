@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { MailForwarder, MailForwardersResponse } from "@/lib/types";
 import { apiFetch, apiPost, isAbortError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -32,12 +32,9 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
   const [createDomain, setCreateDomain] = useState("");
   const [target, setTarget] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmSource, setConfirmSource] = useState<string | null>(null);
   const [deletingSource, setDeletingSource] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const refresh = useCallback(() => {
     setReloadKey((key) => key + 1);
@@ -74,8 +71,13 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : "Failed to load forwarders");
+        const msg = err instanceof Error ? err.message : "Failed to load forwarders";
+        setError(msg);
         setLoading(false);
+        toast.error("Failed to load forwarders", {
+          id: "mail-forwarders-load-error",
+          description: msg,
+        });
       });
 
     return () => {
@@ -86,14 +88,11 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
     setCreateDomain(domain || (domains && domains.length > 0 ? domains[0] : ""));
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setLocalPart("");
     setTarget("");
   }
@@ -102,13 +101,14 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
     event.preventDefault();
     const candidateLocal = localPart.trim().toLowerCase();
     if (!LOCAL_PART_PATTERN.test(candidateLocal)) {
-      setCreateError(
+      toast.error(
+        "Invalid source local part",
         "Enter a source local part like sales (lowercase letters, numbers, dots, underscores and hyphens).",
       );
       return;
     }
     if (!createDomain) {
-      setCreateError("Select the domain the source address belongs to.");
+      toast.error("Select a domain", "Select the domain the source address belongs to.");
       return;
     }
     const candidateTargets = target
@@ -116,11 +116,12 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
       .map((part) => part.trim())
       .filter((part) => part !== "");
     if (candidateTargets.length === 0) {
-      setCreateError("Enter at least one destination address.");
+      toast.error("Destination required", "Enter at least one destination address.");
       return;
     }
     if (!candidateTargets.every((part) => isValidEmail(part))) {
-      setCreateError(
+      toast.error(
+        "Invalid destination",
         "Every destination must be a full address like you@example.com (comma-separate several).",
       );
       return;
@@ -128,13 +129,12 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
 
     const source = buildEmail(candidateLocal, createDomain);
     setCreating(true);
-    setCreateError(null);
     try {
       const created = await apiPost<MailForwarder>("/api/mail/forwarders", {
         source,
         target: candidateTargets.join(", "),
       });
-      setNotice(`Forwarder ${created.source} → ${created.target} added.`);
+      toast.success(`Forwarder ${created.source} → ${created.target} added`);
       setCreateOpen(false);
       setLocalPart("");
       setTarget("");
@@ -142,7 +142,7 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
       if (created.source.endsWith(`@${domain}`)) refresh();
       else setDomain(createDomain);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to add forwarder");
+      toast.error("Failed to add forwarder", err instanceof Error ? err.message : "Create failed");
     } finally {
       setCreating(false);
     }
@@ -150,25 +150,16 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
 
   async function onDelete(source: string) {
     setConfirmSource(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[source];
-      return next;
-    });
     setDeletingSource(source);
     try {
       await apiFetch<{ source: string; deleted: boolean }>(
         `/api/mail/forwarders/${encodeURIComponent(source)}`,
         { method: "DELETE" },
       );
-      setNotice(`Forwarder ${source} deleted.`);
+      toast.success(`Forwarder ${source} deleted`);
       refresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [source]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(`Failed to delete ${source}`, err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingSource(null);
     }
@@ -205,7 +196,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
           value={domain}
           onChange={(event) => {
             setDomain(event.target.value);
-            setNotice(null);
             setConfirmSource(null);
           }}
           disabled={domains === null || noDomains}
@@ -287,7 +277,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
               One address or a comma-separated list of destination addresses.
             </p>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Add forwarder
@@ -297,12 +286,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
             </Button>
           </div>
         </form>
-      ) : null}
-
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
       ) : null}
 
       {noDomains ? (
@@ -316,15 +299,11 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
           <p className="text-sm text-muted-foreground">Loading mail domains…</p>
         </CardBody>
       ) : error && forwarders === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={refresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="secondary" size="sm" onClick={refresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : forwarders === null ? (
         <CardBody className="grid gap-3">
@@ -334,19 +313,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={refresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {forwarders.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -371,7 +337,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
                   {forwarders.map((forwarder) => {
                     const isDeleting = deletingSource === forwarder.source;
                     const isConfirming = confirmSource === forwarder.source;
-                    const rowError = rowErrors[forwarder.source];
                     return (
                       <tr
                         key={forwarder.source}
@@ -437,14 +402,6 @@ export function ForwardersCard({ domains, onRefresh }: ForwardersCardProps) {
                               </Button>
                             )}
                           </div>
-                          {rowError ? (
-                            <p
-                              className="mt-1 max-w-64 truncate text-right text-xs text-red-600 dark:text-red-400"
-                              title={rowError}
-                            >
-                              {rowError}
-                            </p>
-                          ) : null}
                         </td>
                       </tr>
                     );

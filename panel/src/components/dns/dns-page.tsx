@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DNSStatus, DNSZone, DNSZoneListResponse, Task } from "@/lib/types";
 import { apiFetch, apiPost, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,11 +26,9 @@ export function DnsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedZone, setSelectedZone] = useState<string | null>(null);
   const [installing, setInstalling] = useState(false);
-  const [installError, setInstallError] = useState<string | null>(null);
 
   async function handleInstallPowerDns() {
     setInstalling(true);
-    setInstallError(null);
     try {
       const res = await apiPost<{ task: Task }>("/api/dns/install", {});
       if (res?.task?.id) {
@@ -39,9 +37,13 @@ export function DnsPage() {
           throw new Error(finalTask.error || "Failed to install PowerDNS");
         }
       }
+      toast.success("PowerDNS installed");
       await load();
     } catch (err) {
-      setInstallError(err instanceof Error ? err.message : "Failed to install PowerDNS");
+      toast.error(
+        "Failed to install PowerDNS",
+        err instanceof Error ? err.message : "Failed to install PowerDNS",
+      );
     } finally {
       setInstalling(false);
     }
@@ -57,12 +59,16 @@ export function DnsPage() {
     ]);
 
     if (statusResult.status === "rejected") {
-      setState("error");
-      setErrorMessage(
+      const msg =
         statusResult.reason instanceof Error
           ? statusResult.reason.message
-          : "Cannot reach the CloudDeck agent",
-      );
+          : "Cannot reach the CloudDeck agent";
+      setState("error");
+      setErrorMessage(msg);
+      toast.error("Failed to load DNS status", {
+        id: "dns-status-load-error",
+        description: msg,
+      });
       return;
     }
 
@@ -112,14 +118,12 @@ export function DnsPage() {
       <NameserversCard />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <Card className="mb-6 p-5 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
+          <Button variant="secondary" size="sm" onClick={() => void load()}>
+            Retry
+          </Button>
+        </Card>
       ) : null}
 
       {state === "loading" ? (
@@ -139,12 +143,6 @@ export function DnsPage() {
             </div>
           </Card>
         </>
-      ) : null}
-
-      {installError ? (
-        <Alert variant="error" className="mb-6">
-          {installError}
-        </Alert>
       ) : null}
 
       {state === "ready" && status && !status.available ? (

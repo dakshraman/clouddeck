@@ -7,7 +7,7 @@ import type {
   DeliverabilityReport,
 } from "@/lib/types";
 import { apiFetch, apiPost, isAbortError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,8 +51,6 @@ export function DeliverabilityCard({
   const [report, setReport] = useState<DeliverabilityReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [fixing, setFixing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -70,7 +68,6 @@ export function DeliverabilityCard({
   useEffect(() => {
     if (!domain) {
       setReport(null);
-      setError(null);
       setLoading(false);
       return;
     }
@@ -78,7 +75,6 @@ export function DeliverabilityCard({
     let active = true;
     const controller = new AbortController();
     setLoading(true);
-    setError(null);
 
     apiFetch<DeliverabilityReport>(`/api/mail/deliverability/${encodeURIComponent(domain)}`, {
       signal: controller.signal,
@@ -90,8 +86,11 @@ export function DeliverabilityCard({
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : "Failed to check deliverability");
         setLoading(false);
+        toast.error("Failed to check deliverability", {
+          id: `mail-deliverability-error-${domain}`,
+          description: err instanceof Error ? err.message : "Failed to check deliverability",
+        });
       });
 
     return () => {
@@ -103,18 +102,19 @@ export function DeliverabilityCard({
   async function handleAutoFix() {
     if (!domain) return;
     setFixing(true);
-    setError(null);
-    setNotice(null);
     try {
       const updated = await apiPost<DeliverabilityReport>(
         `/api/mail/deliverability/${encodeURIComponent(domain)}/fix`,
         {},
       );
       setReport(updated);
-      setNotice(`Auto-fixed missing PowerDNS records for ${domain}.`);
+      toast.success("DNS records fixed", `Auto-fixed missing PowerDNS records for ${domain}.`);
       onRefresh?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to auto-fix DNS records");
+      toast.error(
+        "Failed to auto-fix DNS records",
+        err instanceof Error ? err.message : "Failed to auto-fix DNS records",
+      );
     } finally {
       setFixing(false);
     }
@@ -160,7 +160,6 @@ export function DeliverabilityCard({
                 id="deliverability-domain"
                 value={domain}
                 onChange={(e) => {
-                  setNotice(null);
                   setDomain(e.target.value);
                 }}
               >
@@ -178,7 +177,6 @@ export function DeliverabilityCard({
                 size="sm"
                 disabled={loading || fixing || !domain}
                 onClick={() => {
-                  setNotice(null);
                   setReloadKey((k) => k + 1);
                 }}
               >
@@ -200,9 +198,6 @@ export function DeliverabilityCard({
               ) : null}
             </div>
           </div>
-
-          {error ? <Alert variant="error">{error}</Alert> : null}
-          {notice ? <Alert variant="success">{notice}</Alert> : null}
 
           {loading ? (
             <div className="grid gap-2">

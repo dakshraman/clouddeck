@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useRef, type FormEvent, type ChangeEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent, type ChangeEvent } from "react";
 import Link from "next/link";
 import type { MySQLDatabase } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -30,47 +30,46 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState<string | null>(null);
   const [deletingName, setDeletingName] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const [importTarget, setImportTarget] = useState<string | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (error && !disabled) {
+      toast.error("Failed to load databases", {
+        id: "mysql-databases-load-error",
+        description: error,
+      });
+    }
+  }, [error, disabled]);
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setName("");
   }
 
   function openImport(target: string) {
     setImportTarget(target);
     setImportFile(null);
-    setImportError(null);
   }
 
   function closeImport() {
     if (importing) return;
     setImportTarget(null);
     setImportFile(null);
-    setImportError(null);
   }
 
   function onFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setImportFile(file);
-    setImportError(null);
   }
 
   async function onImportSubmit(event: FormEvent<HTMLFormElement>) {
@@ -78,7 +77,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
     if (!importTarget || !importFile) return;
 
     setImporting(true);
-    setImportError(null);
 
     const formData = new FormData();
     formData.append("file", importFile);
@@ -94,12 +92,18 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
         throw new Error(data?.error?.message || `Import failed with status ${res.status}`);
       }
 
-      setNotice(`Database "${importTarget}" restored successfully from "${importFile.name}".`);
+      toast.success(
+        `Database "${importTarget}" restored`,
+        `Imported from "${importFile.name}".`,
+      );
       setImportTarget(null);
       setImportFile(null);
       onRefresh();
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Failed to import database dump");
+      toast.error(
+        "Database import failed",
+        err instanceof Error ? err.message : "Failed to import database dump",
+      );
     } finally {
       setImporting(false);
     }
@@ -109,19 +113,18 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
     event.preventDefault();
     const candidate = name.trim();
     if (!DATABASE_NAME_PATTERN.test(candidate)) {
-      setCreateError("Use 1-64 characters: letters, numbers and underscores only.");
+      toast.error("Invalid database name", "Use 1-64 characters: letters, numbers and underscores only.");
       return;
     }
     setCreating(true);
-    setCreateError(null);
     try {
       await apiPost<{ name: string }>("/api/mysql/databases", { name: candidate });
-      setNotice(`Database ${candidate} created.`);
+      toast.success(`Database ${candidate} created`);
       setCreateOpen(false);
       setName("");
       onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create database");
+      toast.error("Failed to create database", err instanceof Error ? err.message : "Create failed");
     } finally {
       setCreating(false);
     }
@@ -129,25 +132,19 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
 
   async function onDelete(target: string) {
     setConfirmName(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[target];
-      return next;
-    });
     setDeletingName(target);
     try {
       await apiFetch<{ name: string; deleted: boolean }>(
         `/api/mysql/databases/${encodeURIComponent(target)}`,
         { method: "DELETE" },
       );
-      setNotice(`Database ${target} deleted.`);
+      toast.success(`Database ${target} deleted`);
       onRefresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [target]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(
+        `Failed to delete ${target}`,
+        err instanceof Error ? err.message : "Delete failed",
+      );
     } finally {
       setDeletingName(null);
     }
@@ -192,7 +189,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
               />
               <p className="text-xs text-muted-foreground">Letters, numbers and underscores - 1 to 64 characters.</p>
             </div>
-            {createError ? <Alert variant="error">{createError}</Alert> : null}
             <div className="flex items-center gap-2">
               <Button type="submit" size="sm" loading={creating}>
                 Create
@@ -204,12 +200,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
           </form>
         ) : null}
 
-        {notice ? (
-          <div className="px-5 pt-4">
-            <Alert variant="success">{notice}</Alert>
-          </div>
-        ) : null}
-
         {disabled ? (
           <CardBody>
             <p className="text-sm text-muted-foreground">
@@ -217,15 +207,11 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
             </p>
           </CardBody>
         ) : error && databases === null ? (
-          <CardBody>
-            <Alert variant="error">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span>{error}</span>
-                <Button variant="secondary" size="sm" onClick={onRefresh}>
-                  Retry
-                </Button>
-              </div>
-            </Alert>
+          <CardBody className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">{error}</p>
+            <Button variant="secondary" size="sm" onClick={onRefresh}>
+              Retry
+            </Button>
           </CardBody>
         ) : databases === null ? (
           <CardBody className="grid gap-3">
@@ -235,19 +221,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
           </CardBody>
         ) : (
           <>
-            {error ? (
-              <div className="px-5 pt-4">
-                <Alert variant="error">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span>{error}</span>
-                    <Button variant="secondary" size="sm" onClick={onRefresh}>
-                      Retry
-                    </Button>
-                  </div>
-                </Alert>
-              </div>
-            ) : null}
-
             {databases.length === 0 ? (
               <CardBody>
                 <EmptyState
@@ -269,7 +242,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
                     {databases.map((db) => {
                       const isDeleting = deletingName === db.name;
                       const isConfirming = confirmName === db.name;
-                      const rowError = rowErrors[db.name];
                       return (
                         <tr key={db.name} className="border-t border-border hover:bg-muted/40">
                           <td className="px-5 py-3 font-mono text-sm text-foreground">{db.name}</td>
@@ -347,14 +319,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
                                 </>
                               )}
                             </div>
-                            {rowError ? (
-                              <p
-                                className="mt-1 max-w-64 truncate text-right text-xs text-red-400"
-                                title={rowError}
-                              >
-                                {rowError}
-                              </p>
-                            ) : null}
                           </td>
                         </tr>
                       );
@@ -435,8 +399,6 @@ export function DatabasesCard({ databases, error, disabled, onRefresh, pmaInstal
                   )}
                 </div>
               </div>
-
-              {importError ? <Alert variant="error">{importError}</Alert> : null}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
                 <Button

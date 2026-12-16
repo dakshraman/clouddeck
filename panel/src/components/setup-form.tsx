@@ -4,9 +4,9 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CloudDeckLogo } from "@/components/brand/clouddeck-logo";
 import { readError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
 
 export function SetupForm() {
   const router = useRouter();
@@ -14,18 +14,16 @@ export function SetupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     if (password !== confirm) {
-      setError("Passwords do not match");
+      toast.error("Passwords do not match");
       return;
     }
     setPending(true);
-    setError(null);
     try {
       const res = await fetch("/api/setup", {
         method: "POST",
@@ -43,9 +41,9 @@ export function SetupForm() {
         router.refresh();
         return;
       }
-      setError(await readError(res));
+      toast.error(await readError(res));
     } catch {
-      setError("Cannot reach the panel. Check the connection and try again.");
+      toast.error("Cannot reach the panel. Check the connection and try again.");
     } finally {
       setPending(false);
     }
@@ -122,7 +120,6 @@ export function SetupForm() {
                 disabled={pending}
               />
             </div>
-            {error ? <Alert variant="error">{error}</Alert> : null}
             <Button type="submit" loading={pending} className="w-full">
               Create account &amp; sign in
             </Button>

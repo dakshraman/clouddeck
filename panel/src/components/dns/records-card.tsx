@@ -8,7 +8,7 @@ import type {
   DNSRecordType,
 } from "@/lib/types";
 import { apiFetch, apiPost, isAbortError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -85,11 +85,8 @@ export function RecordsCard({ zone }: RecordsCardProps) {
   const [content, setContent] = useState("");
   const [ttl, setTtl] = useState("");
   const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const refresh = useCallback(() => {
     setReloadKey((key) => key + 1);
@@ -120,8 +117,13 @@ export function RecordsCard({ zone }: RecordsCardProps) {
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : "Failed to load records");
+        const msg = err instanceof Error ? err.message : "Failed to load records";
+        setError(msg);
         setLoading(false);
+        toast.error("Failed to load DNS records", {
+          id: "dns-records-load-error",
+          description: msg,
+        });
       });
 
     return () => {
@@ -137,10 +139,7 @@ export function RecordsCard({ zone }: RecordsCardProps) {
     setRecordType("A");
     setContent("");
     setTtl("");
-    setAddError(null);
-    setNotice(null);
     setConfirmKey(null);
-    setRowErrors({});
   }, [zone]);
 
   const visibleRecords = zone !== null && loadedZone === zone ? records : null;
@@ -148,13 +147,10 @@ export function RecordsCard({ zone }: RecordsCardProps) {
 
   function openAdd() {
     setAddOpen(true);
-    setAddError(null);
-    setNotice(null);
   }
 
   function closeAdd() {
     setAddOpen(false);
-    setAddError(null);
   }
 
   async function onAdd(event: FormEvent<HTMLFormElement>) {
@@ -167,17 +163,20 @@ export function RecordsCard({ zone }: RecordsCardProps) {
       candidateName !== "*" &&
       (candidateName.length > RECORD_NAME_MAX || !RECORD_NAME_REGEX.test(candidateName))
     ) {
-      setAddError("Enter a relative record name like www, * for wildcard, or @ for the zone apex.");
+      toast.error(
+        "Invalid record name",
+        "Enter a relative record name like www, * for wildcard, or @ for the zone apex.",
+      );
       return;
     }
 
     const candidateContent = content.trim();
     if (candidateContent === "") {
-      setAddError("Enter the record content.");
+      toast.error("Record content required", "Enter the record content.");
       return;
     }
     if (candidateContent.length > RECORD_CONTENT_MAX) {
-      setAddError(`Content must be ${RECORD_CONTENT_MAX} characters or fewer.`);
+      toast.error("Record content too long", `Content must be ${RECORD_CONTENT_MAX} characters or fewer.`);
       return;
     }
 
@@ -185,7 +184,7 @@ export function RecordsCard({ zone }: RecordsCardProps) {
     const ttlCandidate = ttl.trim();
     if (ttlCandidate !== "") {
       if (!/^\d+$/.test(ttlCandidate) || Number(ttlCandidate) > RECORD_TTL_MAX) {
-        setAddError(`TTL must be a whole number between 0 and ${RECORD_TTL_MAX}.`);
+        toast.error("Invalid TTL", `TTL must be a whole number between 0 and ${RECORD_TTL_MAX}.`);
         return;
       }
       parsedTtl = Number(ttlCandidate);
@@ -199,10 +198,9 @@ export function RecordsCard({ zone }: RecordsCardProps) {
     if (parsedTtl !== undefined) payload.ttl = parsedTtl;
 
     setAdding(true);
-    setAddError(null);
     try {
       await apiPost<{ record: DNSRecord }>(`/api/dns/zones/${encodeURIComponent(zone)}/records`, payload);
-      setNotice(`Added ${candidateName} ${recordType} to ${zone}.`);
+      toast.success(`Added ${candidateName} ${recordType} to ${zone}`);
       setAddOpen(false);
       setRecordName("@");
       setRecordType("A");
@@ -210,7 +208,7 @@ export function RecordsCard({ zone }: RecordsCardProps) {
       setTtl("");
       refresh();
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Failed to add record");
+      toast.error("Failed to add record", err instanceof Error ? err.message : "Failed to add record");
     } finally {
       setAdding(false);
     }
@@ -220,25 +218,19 @@ export function RecordsCard({ zone }: RecordsCardProps) {
     if (!zone) return;
     const key = rrsetKey(set);
     setConfirmKey(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
     setDeletingKey(key);
     try {
       await apiFetch<{ name: string; type: string; deleted: boolean }>(
         `/api/dns/zones/${encodeURIComponent(zone)}/records?name=${encodeURIComponent(set.name)}&type=${encodeURIComponent(set.type)}`,
         { method: "DELETE" },
       );
-      setNotice(`Deleted ${set.name} ${set.type} records from ${zone}.`);
+      toast.success(`Deleted ${set.name} ${set.type} records from ${zone}`);
       refresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [key]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(
+        `Failed to delete ${set.name} ${set.type}`,
+        err instanceof Error ? err.message : "Delete failed",
+      );
     } finally {
       setDeletingKey(null);
     }
@@ -328,7 +320,6 @@ export function RecordsCard({ zone }: RecordsCardProps) {
             />
             <p className="text-xs text-muted-foreground">Record value - TXT values are quoted automatically.</p>
           </div>
-          {addError ? <Alert variant="error">{addError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={adding}>
               Add record
@@ -340,12 +331,6 @@ export function RecordsCard({ zone }: RecordsCardProps) {
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {zone === null ? (
         <CardBody>
           <p className="text-sm text-muted-foreground">
@@ -353,15 +338,11 @@ export function RecordsCard({ zone }: RecordsCardProps) {
           </p>
         </CardBody>
       ) : error && visibleRecords === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={refresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="secondary" size="sm" onClick={refresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : visibleRecords === null ? (
         <CardBody className="grid gap-3">
@@ -371,19 +352,6 @@ export function RecordsCard({ zone }: RecordsCardProps) {
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={refresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {visibleRecords.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -409,7 +377,6 @@ export function RecordsCard({ zone }: RecordsCardProps) {
                     const key = rrsetKey(set);
                     const isDeleting = deletingKey === key;
                     const isConfirming = confirmKey === key;
-                    const rowError = rowErrors[key];
                     return (
                       <tr key={key} className="border-t border-border hover:bg-muted/40">
                         <td className="px-5 py-3 align-top">
@@ -468,14 +435,6 @@ export function RecordsCard({ zone }: RecordsCardProps) {
                               </Button>
                             )}
                           </div>
-                          {rowError ? (
-                            <p
-                              className="mt-1 max-w-64 truncate text-right text-xs text-red-600 dark:text-red-400"
-                              title={rowError}
-                            >
-                              {rowError}
-                            </p>
-                          ) : null}
                         </td>
                       </tr>
                     );

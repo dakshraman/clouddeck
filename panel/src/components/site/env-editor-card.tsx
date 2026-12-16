@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch, apiPost } from "@/components/api";
 import { shortDateTime } from "@/components/format";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,9 +58,7 @@ export function EnvEditorCard({ domain }: { domain: string }) {
   const [revealed, setRevealed] = useState<Record<number, boolean>>({});
   const [reloadServices, setReloadServices] = useState(false);
 
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [showHistory, setShowHistory] = useState(false);
@@ -70,16 +68,20 @@ export function EnvEditorCard({ domain }: { domain: string }) {
   const [previewRevId, setPreviewRevId] = useState<string | null>(null);
 
   const loadEnv = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteEnvData>(base);
       setEnvData(data);
       setEntries(data.entries ?? []);
       setRawText(data.raw ?? "");
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load .env");
+      setLoadFailed(true);
+      toast.error("Failed to load .env", {
+        id: `site-env-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch environment file",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   const loadHistory = useCallback(async () => {
     setHistoryLoading(true);
@@ -99,8 +101,6 @@ export function EnvEditorCard({ domain }: { domain: string }) {
 
   async function onSave() {
     setSaving(true);
-    setSaveError(null);
-    setSaveSuccess(null);
     try {
       const payload =
         mode === "raw"
@@ -120,12 +120,16 @@ export function EnvEditorCard({ domain }: { domain: string }) {
       setEnvData(updated);
       setEntries(updated.entries ?? []);
       setRawText(updated.raw ?? "");
-      setSaveSuccess("Environment saved and snapshot recorded.");
+      toast.success("Environment saved", {
+        description: "Snapshot recorded.",
+      });
       if (showHistory) {
         void loadHistory();
       }
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to save .env");
+      toast.error("Failed to save .env", {
+        description: error instanceof Error ? error.message : "Could not save environment",
+      });
     } finally {
       setSaving(false);
     }
@@ -133,17 +137,19 @@ export function EnvEditorCard({ domain }: { domain: string }) {
 
   async function onRollback(revisionId: string) {
     setRollingBackId(revisionId);
-    setSaveError(null);
-    setSaveSuccess(null);
     try {
       const updated = await apiPost<SiteEnvData>(`${base}/rollback`, { revisionId });
       setEnvData(updated);
       setEntries(updated.entries ?? []);
       setRawText(updated.raw ?? "");
-      setSaveSuccess(`Rolled back .env to revision ${revisionId}.`);
+      toast.success("Environment rolled back", {
+        description: `Restored revision ${revisionId}.`,
+      });
       void loadHistory();
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to rollback .env");
+      toast.error("Failed to rollback .env", {
+        description: error instanceof Error ? error.message : "Could not rollback environment",
+      });
     } finally {
       setRollingBackId(null);
     }
@@ -201,11 +207,14 @@ export function EnvEditorCard({ domain }: { domain: string }) {
       </CardHeader>
 
       <CardBody className="space-y-4">
-        {loadError && <Alert variant="error">{loadError}</Alert>}
-        {saveError && <Alert variant="error">{saveError}</Alert>}
-        {saveSuccess && <Alert variant="success">{saveSuccess}</Alert>}
-
-        {envData === null ? (
+        {loadFailed && envData === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load environment file.</span>
+            <Button variant="secondary" size="sm" onClick={() => void loadEnv()}>
+              Retry
+            </Button>
+          </div>
+        ) : envData === null ? (
           <Skeleton className="h-40 w-full" />
         ) : mode === "structured" ? (
           <div className="space-y-2">

@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FileContentResponse, FileWriteResponse } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBytes } from "@/components/format";
+import { toast } from "@/components/ui/toaster";
 import {
   ArrowLeft,
   Check,
@@ -123,9 +123,8 @@ function getLanguageInfo(filename: string): LanguageInfo {
 export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: FileEditorProps) {
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(!isNew);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -141,15 +140,20 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
 
   const loadContent = useCallback(async () => {
     setLoading(true);
-    setLoadError(null);
+    setLoadFailed(false);
     try {
       const data = await apiFetch<FileContentResponse>(contentUrl);
       setContent(data.content);
       initialContentRef.current = data.content;
       setIsDirty(false);
       setSavedNotice(false);
+      toast.dismiss("file-editor-load-error");
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load the file");
+      setLoadFailed(true);
+      toast.error(error instanceof Error ? error.message : "Failed to load the file", {
+        id: "file-editor-load-error",
+        action: { label: "Retry", onClick: () => void loadContent() },
+      });
     } finally {
       setLoading(false);
     }
@@ -166,7 +170,6 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
 
   const onSave = useCallback(async () => {
     setSaving(true);
-    setSaveError(null);
     try {
       await apiFetch<FileWriteResponse>(contentUrl, {
         method: "PUT",
@@ -176,14 +179,15 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
       initialContentRef.current = content;
       setIsDirty(false);
       setSavedNotice(true);
+      toast.success(`Saved ${name}`);
       onSaved();
       setTimeout(() => setSavedNotice(false), 3000);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to save the file");
+      toast.error(error instanceof Error ? error.message : "Failed to save the file");
     } finally {
       setSaving(false);
     }
-  }, [contentUrl, path, content, onSaved]);
+  }, [contentUrl, path, content, name, onSaved]);
 
   const handleCloseRequest = useCallback(() => {
     if (isDirty) {
@@ -198,7 +202,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (!saving && !loading && loadError === null) {
+        if (!saving && !loading && !loadFailed) {
           void onSave();
         }
       } else if (event.key === "Escape") {
@@ -213,7 +217,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onSave, saving, loading, loadError, showConfirmClose, handleCloseRequest]);
+  }, [onSave, saving, loading, loadFailed, showConfirmClose, handleCloseRequest]);
 
   // Update cursor position and line/col
   const updateCursorPosition = useCallback(() => {
@@ -343,7 +347,7 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
             <Button
               size="sm"
               loading={saving}
-              disabled={loading || loadError !== null}
+              disabled={loading || loadFailed}
               onClick={() => void onSave()}
               title="Save changes (Ctrl+S / Cmd+S)"
             >
@@ -355,22 +359,9 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
 
         {/* Content Body */}
         <CardBody className={`flex min-h-0 flex-1 flex-col gap-3 p-4 ${isFullscreen ? "h-full" : ""}`}>
-          {saveError ? <Alert variant="error">{saveError}</Alert> : null}
-
-          {loadError ? (
-            <Alert variant="error">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="break-all">{loadError}</span>
-                <Button variant="secondary" size="sm" onClick={() => void loadContent()}>
-                  Retry
-                </Button>
-              </div>
-            </Alert>
-          ) : null}
-
           {loading ? (
             <Skeleton className={isFullscreen ? "h-full min-h-[500px]" : "h-96"} />
-          ) : loadError ? null : (
+          ) : loadFailed ? null : (
             <div
               className={`relative flex min-h-[420px] flex-1 overflow-hidden rounded-lg border border-input bg-background/80 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/30 ${
                 isFullscreen ? "h-full min-h-[500px]" : "h-[500px]"

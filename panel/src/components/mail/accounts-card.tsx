@@ -3,7 +3,7 @@
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import type { MailAccount, MailAccountsResponse } from "@/lib/types";
 import { apiFetch, apiPost, isAbortError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -49,7 +49,6 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
   const [showPassword, setShowPassword] = useState(false);
   const [quotaMb, setQuotaMb] = useState("0");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -59,22 +58,12 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
   const [newQuota, setNewQuota] = useState("");
   const [changingQuota, setChangingQuota] = useState(false);
 
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
   const [deletingEmail, setDeletingEmail] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const refresh = useCallback(() => {
     setReloadKey((key) => key + 1);
   }, []);
-
-  function clearRowError(email: string) {
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[email];
-      return next;
-    });
-  }
 
   // Keep the filter valid when the domain list changes.
   useEffect(() => {
@@ -109,8 +98,13 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setError(err instanceof Error ? err.message : "Failed to load mailboxes");
+        const msg = err instanceof Error ? err.message : "Failed to load mailboxes";
+        setError(msg);
         setLoading(false);
+        toast.error("Failed to load mailboxes", {
+          id: "mail-accounts-load-error",
+          description: msg,
+        });
       });
 
     return () => {
@@ -121,13 +115,10 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setLocalPart("");
     setPassword("");
     setQuotaMb("0");
@@ -138,51 +129,47 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
     setPasswordTarget(account.email);
     setNewPassword("");
     setShowNewPassword(false);
-    setNotice(null);
-    clearRowError(account.email);
   }
 
   function openQuotaEditor(account: MailAccount) {
     setPasswordTarget(null);
     setQuotaTarget(account.email);
     setNewQuota(String(account.quotaMb));
-    setNotice(null);
-    clearRowError(account.email);
   }
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const candidateLocal = localPart.trim().toLowerCase();
     if (!LOCAL_PART_PATTERN.test(candidateLocal)) {
-      setCreateError(
+      toast.error(
+        "Invalid local part",
         "Enter a local part like info or first.last (lowercase letters, numbers, dots, underscores and hyphens).",
       );
       return;
     }
     if (!createDomain) {
-      setCreateError("Select a domain for the mailbox.");
+      toast.error("Select a domain", "Select a domain for the mailbox.");
       return;
     }
     if (password.length < PASSWORD_MIN_LENGTH) {
-      setCreateError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+      toast.error("Password too short", `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
       return;
     }
     const parsedQuota = parseQuotaInput(quotaMb);
     if (parsedQuota === null) {
-      setCreateError(`Quota must be a whole number of MB between 0 and ${QUOTA_MAX_MB}.`);
+      toast.error("Invalid quota", `Quota must be a whole number of MB between 0 and ${QUOTA_MAX_MB}.`);
       return;
     }
 
     const email = buildEmail(candidateLocal, createDomain);
     setCreating(true);
-    setCreateError(null);
     try {
       await apiPost<MailAccount>("/api/mail/accounts", {
         email,
         password,
         quotaMb: parsedQuota,
       });
-      setNotice(`Mailbox ${email} created.`);
+      toast.success(`Mailbox ${email} created`);
       setCreateOpen(false);
       setLocalPart("");
       setPassword("");
@@ -190,7 +177,7 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
       refresh();
       onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create mailbox");
+      toast.error("Failed to create mailbox", err instanceof Error ? err.message : "Create failed");
     } finally {
       setCreating(false);
     }
@@ -199,29 +186,25 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
   async function onPasswordChange(event: FormEvent<HTMLFormElement>, email: string) {
     event.preventDefault();
     if (newPassword.length < PASSWORD_MIN_LENGTH) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [email]: `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`,
-      }));
+      toast.error("Password too short", `Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
       return;
     }
 
-    clearRowError(email);
     setChangingPassword(true);
     try {
       await apiPost<{ email: string; updated: boolean }>(
         `/api/mail/accounts/${encodeURIComponent(email)}/password`,
         { password: newPassword },
       );
-      setNotice(`Password updated for ${email}.`);
+      toast.success(`Password updated for ${email}`);
       setPasswordTarget(null);
       setNewPassword("");
       setShowNewPassword(false);
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [email]: err instanceof Error ? err.message : "Failed to change password",
-      }));
+      toast.error(
+        "Failed to change password",
+        err instanceof Error ? err.message : "Failed to change password",
+      );
     } finally {
       setChangingPassword(false);
     }
@@ -231,28 +214,21 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
     event.preventDefault();
     const parsedQuota = parseQuotaInput(newQuota);
     if (parsedQuota === null) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [email]: `Quota must be a whole number of MB between 0 and ${QUOTA_MAX_MB}.`,
-      }));
+      toast.error("Invalid quota", `Quota must be a whole number of MB between 0 and ${QUOTA_MAX_MB}.`);
       return;
     }
 
-    clearRowError(email);
     setChangingQuota(true);
     try {
       await apiPost<{ email: string; quotaMb: number; updated: boolean }>(
         `/api/mail/accounts/${encodeURIComponent(email)}/quota`,
         { quotaMb: parsedQuota },
       );
-      setNotice(`Quota updated for ${email}.`);
+      toast.success(`Quota updated for ${email}`);
       setQuotaTarget(null);
       refresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [email]: err instanceof Error ? err.message : "Failed to change quota",
-      }));
+      toast.error("Failed to change quota", err instanceof Error ? err.message : "Failed to change quota");
     } finally {
       setChangingQuota(false);
     }
@@ -260,22 +236,17 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
 
   async function onDelete(email: string) {
     setConfirmEmail(null);
-    setNotice(null);
-    clearRowError(email);
     setDeletingEmail(email);
     try {
       await apiFetch<{ email: string; deleted: boolean }>(
         `/api/mail/accounts/${encodeURIComponent(email)}`,
         { method: "DELETE" },
       );
-      setNotice(`Mailbox ${email} deleted.`);
+      toast.success(`Mailbox ${email} deleted`);
       refresh();
       onRefresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [email]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(`Failed to delete ${email}`, err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingEmail(null);
     }
@@ -425,7 +396,6 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
               <p className="text-xs text-muted-foreground">0 = unlimited.</p>
             </div>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Create mailbox
@@ -437,22 +407,12 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {error && accounts === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={refresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="secondary" size="sm" onClick={refresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : accounts === null ? (
         <CardBody className="grid gap-3">
@@ -462,19 +422,6 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={refresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {accounts.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -507,7 +454,6 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
                     const isConfirming = confirmEmail === account.email;
                     const isPasswordEditing = passwordTarget === account.email;
                     const isQuotaEditing = quotaTarget === account.email;
-                    const rowError = rowErrors[account.email];
                     return (
                       <Fragment key={account.email}>
                         <tr className="border-t border-border hover:bg-muted/40">
@@ -588,14 +534,6 @@ export function AccountsCard({ domains, onRefresh }: AccountsCardProps) {
                                 </>
                               )}
                             </div>
-                            {rowError ? (
-                              <p
-                                className="mt-1 max-w-64 truncate text-right text-xs text-red-600 dark:text-red-400"
-                                title={rowError}
-                              >
-                                {rowError}
-                              </p>
-                            ) : null}
                           </td>
                         </tr>
 

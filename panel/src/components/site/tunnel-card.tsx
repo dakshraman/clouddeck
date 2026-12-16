@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SiteTunnelInfo } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,7 +28,6 @@ export function TunnelCard({ domain }: TunnelCardProps) {
   const [tunnel, setTunnel] = useState<SiteTunnelInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -38,7 +37,6 @@ export function TunnelCard({ domain }: TunnelCardProps) {
         `/api/sites/${encodeURIComponent(domain)}/tunnel`,
       );
       setTunnel(res);
-      setError(null);
     } catch {
       // Tunnel not active or endpoint returned 404/error
       setTunnel(null);
@@ -62,15 +60,17 @@ export function TunnelCard({ domain }: TunnelCardProps) {
 
   async function handleStart() {
     setActionLoading(true);
-    setError(null);
     try {
       const res = await apiPost<SiteTunnelInfo>(
         `/api/sites/${encodeURIComponent(domain)}/tunnel`,
         {},
       );
       setTunnel(res);
+      toast.success("Public tunnel started", { description: res.publicUrl });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to start public tunnel");
+      toast.error("Failed to start public tunnel", {
+        description: err instanceof Error ? err.message : "Could not start tunnel",
+      });
     } finally {
       setActionLoading(false);
     }
@@ -78,15 +78,17 @@ export function TunnelCard({ domain }: TunnelCardProps) {
 
   async function handleStop() {
     setActionLoading(true);
-    setError(null);
     try {
       await apiFetch<SiteTunnelInfo>(
         `/api/sites/${encodeURIComponent(domain)}/tunnel`,
         { method: "DELETE" },
       );
       setTunnel(null);
+      toast.success("Public tunnel stopped", { description: domain });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to stop tunnel");
+      toast.error("Failed to stop tunnel", {
+        description: err instanceof Error ? err.message : "Could not stop tunnel",
+      });
     } finally {
       setActionLoading(false);
     }
@@ -104,7 +106,7 @@ export function TunnelCard({ domain }: TunnelCardProps) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Live Public Tunnel &amp; Browser Preview</CardTitle>
+          <CardTitle>Live public tunnel &amp; browser preview</CardTitle>
           <CardDescription>
             Instant public HTTPS access without DNS configuration, plus in-panel browser proxying.
           </CardDescription>
@@ -122,8 +124,6 @@ export function TunnelCard({ domain }: TunnelCardProps) {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {error ? <Alert variant="error">{error}</Alert> : null}
-
         {/* Live Public Tunnel Section */}
         <div className="rounded-xl border border-border bg-muted/20 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border/70">

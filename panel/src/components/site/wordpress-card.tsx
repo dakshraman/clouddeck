@@ -11,7 +11,7 @@ import type {
   WordPressUpdateResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,8 +45,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
   const [data, setData] = useState<WordPressStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   // Install form state
   const [installTitle, setInstallTitle] = useState("My WordPress Site");
@@ -62,7 +60,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
   const [pushTakeBackup, setPushTakeBackup] = useState(true);
 
   const loadStatus = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<WordPressStatus>(
         `/api/sites/${encodeURIComponent(domain)}/wordpress/status`,
@@ -88,8 +85,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
   async function handleInstall(e: FormEvent) {
     e.preventDefault();
     setBusyAction("install");
-    setError(null);
-    setNotice(null);
     try {
       const req: WordPressInstallRequest = {
         title: installTitle.trim(),
@@ -98,10 +93,14 @@ export function WordPressCard({ domain }: WordPressCardProps) {
         adminEmail: installEmail.trim(),
       };
       await apiPost(`/api/sites/${encodeURIComponent(domain)}/wordpress/install`, req);
-      setNotice("WordPress installed successfully! Database and configuration provisioned.");
+      toast.success("WordPress installed", {
+        description: "Database and configuration provisioned.",
+      });
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to install WordPress.");
+      toast.error("Failed to install WordPress", {
+        description: err instanceof Error ? err.message : "Could not install WordPress.",
+      });
     } finally {
       setBusyAction(null);
     }
@@ -109,8 +108,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
 
   async function handleMagicLogin() {
     setBusyAction("login");
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<WordPressLoginResponse>(
         `/api/sites/${encodeURIComponent(domain)}/wordpress/login`,
@@ -118,10 +115,14 @@ export function WordPressCard({ domain }: WordPressCardProps) {
       );
       if (res.loginUrl) {
         window.open(res.loginUrl, "_blank", "noopener,noreferrer");
-        setNotice("Magic login URL generated and opened in new window.");
+        toast.success("Magic login opened", {
+          description: "Generated one-time admin login URL in a new window.",
+        });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to generate magic login link.");
+      toast.error("Failed to generate magic login link", {
+        description: err instanceof Error ? err.message : "Could not generate login link.",
+      });
     } finally {
       setBusyAction(null);
     }
@@ -129,20 +130,21 @@ export function WordPressCard({ domain }: WordPressCardProps) {
 
   async function handleCloneStaging() {
     setBusyAction("stage");
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<WordPressStageResponse>(
         `/api/sites/${encodeURIComponent(domain)}/wordpress/stage`,
         { targetSubdomain: stagingSubdomain.trim() },
       );
-      setNotice(
-        res.message ||
-          `Staging site cloned successfully to ${res.stagingDomain || `staging.${domain}`}!`,
-      );
+      toast.success("Staging site cloned", {
+        description:
+          res.message ||
+          `Cloned to ${res.stagingDomain || `staging.${domain}`}.`,
+      });
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create staging clone.");
+      toast.error("Failed to create staging clone", {
+        description: err instanceof Error ? err.message : "Could not clone staging site.",
+      });
     } finally {
       setBusyAction(null);
     }
@@ -150,8 +152,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
 
   async function handlePushStaging() {
     setBusyAction("push-staging");
-    setError(null);
-    setNotice(null);
     try {
       const payload: WordPressPushStagingRequest = {
         stagingSubdomain: stagingSubdomain.trim() || "staging",
@@ -163,14 +163,17 @@ export function WordPressCard({ domain }: WordPressCardProps) {
         `/api/sites/${encodeURIComponent(domain)}/wordpress/push-staging`,
         payload,
       );
-      setNotice(
-        res.message ||
-          `Staging pushed to production successfully! ${res.backupId ? `(Automatic safety backup: ${res.backupId})` : ""}`,
-      );
+      toast.success("Staging pushed to production", {
+        description:
+          res.message ||
+          (res.backupId ? `Automatic safety backup: ${res.backupId}` : domain),
+      });
       setShowPushConfirm(false);
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to push staging to production.");
+      toast.error("Failed to push staging to production", {
+        description: err instanceof Error ? err.message : "Could not push staging.",
+      });
     } finally {
       setBusyAction(null);
     }
@@ -178,17 +181,19 @@ export function WordPressCard({ domain }: WordPressCardProps) {
 
   async function handleUpdate(type: "core" | "plugins" | "themes" | "all") {
     setBusyAction(`update-${type}`);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<WordPressUpdateResponse>(
         `/api/sites/${encodeURIComponent(domain)}/wordpress/update`,
         { type },
       );
-      setNotice(res.message || `WordPress ${type} updated successfully.`);
+      toast.success(`WordPress ${type} updated`, {
+        description: res.message || `Updated ${type} successfully.`,
+      });
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to update WordPress ${type}.`);
+      toast.error(`Failed to update WordPress ${type}`, {
+        description: err instanceof Error ? err.message : `Could not update ${type}.`,
+      });
     } finally {
       setBusyAction(null);
     }
@@ -234,23 +239,6 @@ export function WordPressCard({ domain }: WordPressCardProps) {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-4">
             <Skeleton className="h-16 w-full" />

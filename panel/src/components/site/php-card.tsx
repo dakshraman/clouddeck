@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { PhpVersionsResponse, Site } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,25 +21,27 @@ interface PhpCardProps {
 
 export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
   const [versions, setVersions] = useState<string[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [selected, setSelected] = useState(currentVersion);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     setSelected(currentVersion);
   }, [currentVersion]);
 
   const load = useCallback(async () => {
-    setLoadError(null);
+    setLoadFailed(false);
     try {
       const data = await apiFetch<PhpVersionsResponse>("/api/php-versions");
       setVersions(data.versions);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load PHP versions");
+      setLoadFailed(true);
+      toast.error("Failed to load PHP versions", {
+        id: `site-php-versions-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch PHP versions",
+      });
     }
-  }, []);
+  }, [domain]);
 
   useEffect(() => {
     void load();
@@ -50,8 +52,6 @@ export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
 
   async function onSave() {
     setSaving(true);
-    setSaveError(null);
-    setSaved(false);
     try {
       const site = await apiFetch<Site>(`/api/sites/${encodeURIComponent(domain)}/php`, {
         method: "PUT",
@@ -59,9 +59,13 @@ export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
         body: JSON.stringify({ version: selected }),
       });
       onUpdated(site);
-      setSaved(true);
+      toast.success("PHP version updated", {
+        description: `${domain} switched to ${phpVersionLabel(selected)}`,
+      });
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to switch the PHP version");
+      toast.error("Failed to switch PHP version", {
+        description: error instanceof Error ? error.message : "Could not update PHP version",
+      });
     } finally {
       setSaving(false);
     }
@@ -85,15 +89,13 @@ export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
           <Badge variant="indigo">{phpVersionLabel(currentVersion)}</Badge>
         </div>
 
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load PHP versions.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : versions === null ? (
           <Skeleton className="h-9 sm:max-w-xs" />
         ) : (
@@ -103,10 +105,7 @@ export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
               <Select
                 id="php-version"
                 value={selected}
-                onChange={(event) => {
-                  setSelected(event.target.value);
-                  setSaved(false);
-                }}
+                onChange={(event) => setSelected(event.target.value)}
                 disabled={busy}
               >
                 {versions.map((version) => (
@@ -128,14 +127,9 @@ export function PhpCard({ domain, currentVersion, onUpdated }: PhpCardProps) {
               >
                 Save
               </Button>
-              {saved && unchanged ? (
-                <span className="text-xs text-green-400">PHP version updated.</span>
-              ) : null}
             </div>
           </div>
         )}
-
-        {saveError ? <Alert variant="error">{saveError}</Alert> : null}
       </CardBody>
     </Card>
   );

@@ -3,10 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import type { AIAgentInfo, AIAgentsResponse, Task } from "@/lib/types";
 import { apiFetch, apiPost, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import { PageHeader } from "@/components/page-header";
 import { AgentCard } from "@/components/agents/agent-card";
 import { ApiKeyVaultCard } from "@/components/agents/api-key-vault-card";
@@ -82,21 +81,22 @@ const DEFAULT_AGENTS: DefaultAgentPreset[] = [
 export default function AgentsPage() {
   const [agents, setAgents] = useState<AIAgentInfo[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [busyAgent, setBusyAgent] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [confirmUninstall, setConfirmUninstall] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await apiFetch<AIAgentsResponse>("/api/agents");
       setAgents(res.agents);
+      toast.dismiss("agents-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load AI agents from server.");
+      const msg = err instanceof Error ? err.message : "Failed to load AI agents from server.";
+      toast.error("Failed to load AI agents", {
+        id: "agents-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
     } finally {
       setLoading(false);
     }
@@ -108,10 +108,9 @@ export default function AgentsPage() {
 
   const handleInstall = async (agentId: string, name: string) => {
     if (busyAgent) return;
+    const toastId = `agent-action-${agentId}`;
     setBusyAgent(agentId);
-    setBusyAction(`Installing ${name}...`);
-    setNotice(null);
-    setActionError(null);
+    toast.info(`Installing ${name}...`, { id: toastId });
 
     try {
       const res = await apiPost<{ task?: Task; success?: boolean }>("/api/agents/install", {
@@ -119,56 +118,71 @@ export default function AgentsPage() {
       });
 
       if (res?.task?.id) {
-        setBusyAction(`Running installation task (${res.task.id})...`);
+        toast.info(`Installing ${name}...`, {
+          id: toastId,
+          description: `Running installation task (${res.task.id})`,
+        });
         const finalTask = await waitForTask(res.task.id);
         if (finalTask.status === "succeeded") {
-          setNotice(`${name} installed successfully!`);
+          toast.success(`${name} installed`, { id: toastId });
           await load();
         } else {
-          setActionError(finalTask.error || `Failed to install ${name}.`);
+          toast.error(`Failed to install ${name}`, {
+            id: toastId,
+            description: finalTask.error || undefined,
+          });
         }
       } else {
-        setNotice(`${name} installation triggered.`);
+        toast.success(`${name} installation triggered`, { id: toastId });
         await load();
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to install ${name}.`);
+      toast.error(`Failed to install ${name}`, {
+        id: toastId,
+        description: err instanceof Error ? err.message : undefined,
+      });
     } finally {
       setBusyAgent(null);
-      setBusyAction(null);
     }
   };
 
   const handleUninstall = async (agentId: string, name: string) => {
     if (busyAgent) return;
+    const toastId = `agent-action-${agentId}`;
     setConfirmUninstall(null);
     setBusyAgent(agentId);
-    setBusyAction(`Uninstalling ${name}...`);
-    setNotice(null);
-    setActionError(null);
+    toast.info(`Uninstalling ${name}...`, { id: toastId });
 
     try {
       const res = await apiPost<{ task?: Task; success?: boolean }>("/api/agents/uninstall", {
         agent: agentId,
       });
       if (res?.task?.id) {
-        setBusyAction(`Running uninstall task (${res.task.id})...`);
+        toast.info(`Uninstalling ${name}...`, {
+          id: toastId,
+          description: `Running uninstall task (${res.task.id})`,
+        });
         const finalTask = await waitForTask(res.task.id);
         if (finalTask.status === "succeeded") {
-          setNotice(`${name} uninstalled successfully.`);
+          toast.success(`${name} uninstalled`, { id: toastId });
           await load();
         } else {
-          setActionError(finalTask.error || `Failed to uninstall ${name}.`);
+          toast.error(`Failed to uninstall ${name}`, {
+            id: toastId,
+            description: finalTask.error || undefined,
+          });
         }
       } else {
-        setNotice(`${name} uninstalled successfully.`);
+        toast.success(`${name} uninstalled`, { id: toastId });
         await load();
       }
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to uninstall ${name}.`);
+      toast.error(`Failed to uninstall ${name}`, {
+        id: toastId,
+        description: err instanceof Error ? err.message : undefined,
+      });
     } finally {
       setBusyAgent(null);
-      setBusyAction(null);
     }
   };
 
@@ -205,34 +219,6 @@ export default function AgentsPage() {
           </Button>
         }
       />
-
-      {notice ? (
-        <Alert variant="success" className="mb-4">
-          {notice}
-        </Alert>
-      ) : null}
-      {actionError ? (
-        <Alert variant="error" className="mb-4">
-          {actionError}
-        </Alert>
-      ) : null}
-      {busyAction ? (
-        <Alert variant="info" className="mb-4 flex items-center gap-2">
-          <Spinner size={16} />
-          <span>{busyAction}</span>
-        </Alert>
-      ) : null}
-
-      {error ? (
-        <Alert variant="error" className="mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
-      ) : null}
 
       {/* Secret API Key Vault */}
       <ApiKeyVaultCard />

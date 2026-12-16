@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { MailDKIMInfo, MailDNSOptions, MailDNSResult } from "@/lib/types";
 import { apiFetch, apiPost, isAbortError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -38,9 +38,7 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
 
   const [policy, setPolicy] = useState<DmarcPolicy>("none");
   const [applying, setApplying] = useState<ApplyKind | null>(null);
-  const [applyError, setApplyError] = useState<string | null>(null);
   const [result, setResult] = useState<MailDNSResult | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Keep the selected domain valid when the domain list changes.
   useEffect(() => {
@@ -51,8 +49,6 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
 
   useEffect(() => {
     setResult(null);
-    setApplyError(null);
-    setNotice(null);
     setPolicy("none");
   }, [domain]);
 
@@ -79,8 +75,13 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setDkimError(err instanceof Error ? err.message : "Failed to load the DKIM status");
+        const msg = err instanceof Error ? err.message : "Failed to load the DKIM status";
+        setDkimError(msg);
         setDkimLoading(false);
+        toast.error("Failed to load DKIM status", {
+          id: "mail-dkim-load-error",
+          description: msg,
+        });
       });
 
     return () => {
@@ -101,9 +102,7 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
             : { mx: true };
 
     setApplying(kind);
-    setApplyError(null);
     setResult(null);
-    setNotice(null);
     try {
       const data = await apiPost<MailDNSResult>(
         `/api/mail/dns/${encodeURIComponent(domain)}`,
@@ -111,15 +110,23 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
       );
       const appliedCount = Object.keys(data.applied ?? {}).length;
       setResult(data);
-      setNotice(
-        appliedCount > 0
-          ? `Published ${appliedCount} ${APPLY_LABELS[kind]} record${appliedCount === 1 ? "" : "s"} for ${domain}.`
-          : `No ${APPLY_LABELS[kind]} records were published for ${domain}.`,
-      );
+      if (data.errors && data.errors.length > 0) {
+        toast.warning("Some records were not published", data.errors.join("; "));
+      } else {
+        toast.success(
+          appliedCount > 0
+            ? `Published ${appliedCount} ${APPLY_LABELS[kind]} record${appliedCount === 1 ? "" : "s"}`
+            : `No ${APPLY_LABELS[kind]} records published`,
+          `Domain: ${domain}`,
+        );
+      }
       setDkimReloadKey((key) => key + 1);
       onRefresh();
     } catch (err) {
-      setApplyError(err instanceof Error ? err.message : "Failed to publish DNS records");
+      toast.error(
+        "Failed to publish DNS records",
+        err instanceof Error ? err.message : "Failed to publish DNS records",
+      );
     } finally {
       setApplying(null);
     }
@@ -197,19 +204,15 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
                 <Skeleton className="h-6" />
               </div>
             ) : dkimError ? (
-              <div className="mt-3">
-                <Alert variant="error">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span>{dkimError}</span>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setDkimReloadKey((key) => key + 1)}
-                    >
-                      Retry
-                    </Button>
-                  </div>
-                </Alert>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm text-muted-foreground">{dkimError}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setDkimReloadKey((key) => key + 1)}
+                >
+                  Retry
+                </Button>
               </div>
             ) : dkim ? (
               dkim.enabled ? (
@@ -316,18 +319,6 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
             </p>
           </div>
 
-          {applyError ? (
-            <div className="mt-4">
-              <Alert variant="error">{applyError}</Alert>
-            </div>
-          ) : null}
-
-          {notice ? (
-            <div className="mt-4">
-              <Alert variant="success">{notice}</Alert>
-            </div>
-          ) : null}
-
           {result ? (
             <div className="mt-4 grid gap-3 rounded-lg border border-border bg-background/40 p-4">
               <p className="text-xs font-medium text-muted-foreground">
@@ -352,14 +343,14 @@ export function EmailDnsCard({ domains, onRefresh }: EmailDnsCardProps) {
                 </div>
               )}
               {result.errors && result.errors.length > 0 ? (
-                <Alert variant="warning">
+                <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-700 dark:text-amber-300">
                   <p className="font-medium">Some records were not published:</p>
                   <ul className="mt-1 list-disc space-y-0.5 pl-4">
                     {result.errors.map((message) => (
                       <li key={message}>{message}</li>
                     ))}
                   </ul>
-                </Alert>
+                </div>
               ) : null}
             </div>
           ) : null}

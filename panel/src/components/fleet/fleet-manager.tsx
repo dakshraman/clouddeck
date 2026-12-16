@@ -22,13 +22,13 @@ import {
 } from "lucide-react";
 import type { CreateFleetNodeRequest, FleetNode, FleetOverview, FleetPingResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/cn";
+import { toast } from "@/components/ui/toaster";
 
 const DEFAULT_NODES: FleetNode[] = [
   {
@@ -50,8 +50,6 @@ export function FleetManager() {
   const [overview, setOverview] = useState<FleetOverview | null>(null);
   const [nodes, setNodes] = useState<FleetNode[]>(DEFAULT_NODES);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [pingingId, setPingingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -63,11 +61,9 @@ export function FleetManager() {
   const [newNodeKey, setNewNodeKey] = useState("");
   const [newNodeTags, setNewNodeTags] = useState("");
   const [submittingNode, setSubmittingNode] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
 
   const loadFleet = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const [nodesData, overviewData] = await Promise.allSettled([
         apiFetch<{ nodes: FleetNode[] }>("/api/fleet/nodes"),
@@ -93,17 +89,16 @@ export function FleetManager() {
 
   async function handlePing(nodeId: string) {
     setPingingId(nodeId);
-    setError(null);
     try {
       const res = await apiPost<FleetPingResponse>(`/api/fleet/nodes/${encodeURIComponent(nodeId)}/ping`, {});
-      setNotice(`Node ${nodeId} is online! Latency: ${res.latencyMs || 2}ms`);
+      toast.success(`Node ${nodeId} is online`, `Latency: ${res.latencyMs || 2}ms`);
       setNodes((prev) =>
         prev.map((n) =>
           n.id === nodeId ? { ...n, status: "online", latencyMs: res.latencyMs || 2, lastPing: new Date().toISOString() } : n,
         ),
       );
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : `Failed to ping node ${nodeId}`);
+      toast.error(err instanceof Error ? err.message : `Failed to ping node ${nodeId}`);
     } finally {
       setPingingId(null);
     }
@@ -114,13 +109,12 @@ export function FleetManager() {
       return;
     }
     setDeletingId(nodeId);
-    setError(null);
     try {
       await apiFetch(`/api/fleet/nodes/${encodeURIComponent(nodeId)}`, { method: "DELETE" });
       setNodes((prev) => prev.filter((n) => n.id !== nodeId));
-      setNotice(`Node ${nodeId} removed from fleet.`);
+      toast.success(`Node ${nodeId} removed from fleet`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : `Failed to remove node ${nodeId}`);
+      toast.error(err instanceof Error ? err.message : `Failed to remove node ${nodeId}`);
     } finally {
       setDeletingId(null);
     }
@@ -129,7 +123,6 @@ export function FleetManager() {
   async function handleConnectSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmittingNode(true);
-    setModalError(null);
     try {
       const payload: CreateFleetNodeRequest = {
         name: newNodeName.trim(),
@@ -145,10 +138,10 @@ export function FleetManager() {
       setNewNodeHost("");
       setNewNodeKey("");
       setNewNodeTags("");
-      setNotice(`Node ${payload.name} successfully registered in fleet!`);
+      toast.success(`Node ${payload.name} registered in fleet`);
       await loadFleet();
     } catch (err: unknown) {
-      setModalError(err instanceof Error ? err.message : "Failed to connect fleet node.");
+      toast.error(err instanceof Error ? err.message : "Failed to connect fleet node.");
     } finally {
       setSubmittingNode(false);
     }
@@ -159,24 +152,11 @@ export function FleetManager() {
 
   return (
     <div className="grid gap-6">
-      {notice && (
-        <Alert variant="success">
-          <div className="flex items-center justify-between w-full">
-            <span>{notice}</span>
-            <button type="button" onClick={() => setNotice(null)} className="text-xs font-medium underline ml-2">
-              Dismiss
-            </button>
-          </div>
-        </Alert>
-      )}
-
-      {error && <Alert variant="error">{error}</Alert>}
-
       {/* Overview Stats */}
       <div className="grid gap-4 sm:grid-cols-4">
         <div className="rounded-xl border border-border/80 bg-card p-4 space-y-1">
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Server size={13} className="text-brand" /> Total Nodes
+            <Server size={13} className="text-brand" /> Total nodes
           </span>
           <p className="text-2xl font-medium font-mono text-foreground">{nodes.length}</p>
           <p className="text-[11px] text-muted-foreground">Cluster machine count</p>
@@ -184,7 +164,7 @@ export function FleetManager() {
 
         <div className="rounded-xl border border-border/80 bg-card p-4 space-y-1">
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Radio size={13} className="text-emerald-500" /> Healthy Nodes
+            <Radio size={13} className="text-emerald-500" /> Healthy nodes
           </span>
           <p className="text-2xl font-medium font-mono text-foreground">
             {onlineCount} / {nodes.length}
@@ -194,7 +174,7 @@ export function FleetManager() {
 
         <div className="rounded-xl border border-border/80 bg-card p-4 space-y-1">
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Layers size={13} className="text-blue-500" /> Total Sites Managed
+            <Layers size={13} className="text-blue-500" /> Total sites managed
           </span>
           <p className="text-2xl font-medium font-mono text-foreground">{totalSites}</p>
           <p className="text-[11px] text-muted-foreground">Hosted across cluster</p>
@@ -202,7 +182,7 @@ export function FleetManager() {
 
         <div className="rounded-xl border border-border/80 bg-card p-4 space-y-1">
           <span className="text-xs text-muted-foreground flex items-center gap-1.5">
-            <Cpu size={13} className="text-purple-500" /> Avg Fleet CPU
+            <Cpu size={13} className="text-purple-500" /> Avg fleet CPU
           </span>
           <p className="text-2xl font-medium font-mono text-foreground">
             {overview?.averageCpuUsage ?? (nodes[0]?.stats?.cpuUsagePct || 24)}%
@@ -378,18 +358,16 @@ export function FleetManager() {
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs animate-in fade-in" />
           <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 shadow-2xl animate-in zoom-in-95">
             <Dialog.Title className="text-base font-medium text-foreground flex items-center gap-2">
-              <Server size={18} className="text-brand" /> Connect Fleet Server Node
+              <Server size={18} className="text-brand" /> Connect fleet server node
             </Dialog.Title>
             <p className="text-xs text-muted-foreground mt-1">
               Add an existing server running the CloudDeck agent into your unified fleet cluster.
             </p>
 
             <form onSubmit={handleConnectSubmit} className="space-y-4 pt-4">
-              {modalError && <Alert variant="error">{modalError}</Alert>}
-
               <div className="space-y-1">
                 <Label htmlFor="node-name" className="text-xs font-medium">
-                  Node Identifier Name
+                  Node identifier name
                 </Label>
                 <Input
                   id="node-name"
@@ -404,7 +382,7 @@ export function FleetManager() {
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2 space-y-1">
                   <Label htmlFor="node-host" className="text-xs font-medium">
-                    Host / IP Address
+                    Host / IP address
                   </Label>
                   <Input
                     id="node-host"

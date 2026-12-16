@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toaster";
 import { History, RefreshCw, Search } from "lucide-react";
 
 interface AuditRecord {
@@ -77,7 +77,6 @@ export function AuditLogCard() {
   const [records, setRecords] = useState<AuditRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [actionFilter, setActionFilter] = useState("");
   const [queryInput, setQueryInput] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -90,9 +89,11 @@ export function AuditLogCard() {
       if (q) params.set("q", q);
       const data = await apiFetch<AuditResponse>(`/api/audit?${params.toString()}`);
       setRecords(Array.isArray(data.records) ? data.records : []);
-      setError(null);
+      toast.dismiss("audit-log-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load audit logs");
+      toast.error(err instanceof Error ? err.message : "Failed to load audit logs", {
+        id: "audit-log-load-error",
+      });
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -161,8 +162,6 @@ export function AuditLogCard() {
             Search
           </Button>
         </form>
-
-        {error ? <Alert variant="error">{error}</Alert> : null}
 
         {loading ? (
           <div className="grid gap-2">

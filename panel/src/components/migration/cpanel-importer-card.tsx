@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { CpanelImportResult, MigrationRecord } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   CheckCircle2,
   Database,
@@ -32,8 +32,6 @@ export function CpanelImporterCard() {
   const [result, setResult] = useState<CpanelImportResult | null>(null);
   const [history, setHistory] = useState<MigrationRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadHistory = useCallback(async () => {
     try {
@@ -52,15 +50,13 @@ export function CpanelImporterCard() {
 
   async function handleImport(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    setNotice(null);
     setResult(null);
     setImporting(true);
 
     try {
       if (importMode === "upload") {
         if (!archiveFile) {
-          setError("Please select a cpmove-<user>.tar.gz backup archive.");
+          toast.error("Please select a cpmove-<user>.tar.gz backup archive.");
           setImporting(false);
           return;
         }
@@ -87,12 +83,13 @@ export function CpanelImporterCard() {
           overwrite,
         });
         setResult(importRes);
-        setNotice(
-          `cPanel account "${importRes.username}" imported successfully! Restored ${importRes.domainsRestored?.length || 0} domain(s).`,
+        toast.success(
+          `cPanel account "${importRes.username}" imported`,
+          `Restored ${importRes.domainsRestored?.length || 0} domain(s).`,
         );
       } else {
         if (!serverPath.trim()) {
-          setError("Please specify the absolute server path to the cpmove archive.");
+          toast.error("Please specify the absolute server path to the cpmove archive.");
           setImporting(false);
           return;
         }
@@ -102,13 +99,14 @@ export function CpanelImporterCard() {
           overwrite,
         });
         setResult(importRes);
-        setNotice(
-          `cPanel account "${importRes.username}" imported successfully! Restored ${importRes.domainsRestored?.length || 0} domain(s).`,
+        toast.success(
+          `cPanel account "${importRes.username}" imported`,
+          `Restored ${importRes.domainsRestored?.length || 0} domain(s).`,
         );
       }
       await loadHistory();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "cPanel migration failed.");
+      toast.error(err instanceof Error ? err.message : "cPanel migration failed.");
     } finally {
       setImporting(false);
     }
@@ -131,23 +129,6 @@ export function CpanelImporterCard() {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {/* Import Mode Selector */}
         <div className="flex gap-2 border-b border-border/60 pb-3">
           <button

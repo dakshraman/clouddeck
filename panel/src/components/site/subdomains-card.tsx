@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SiteSubdomain, SiteSubdomainsResponse } from "@/lib/types";
 import { apiFetch, isAbortError, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -21,24 +21,26 @@ export function SubdomainsCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/subdomains`;
 
   const [subdomains, setSubdomains] = useState<SiteSubdomain[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const controllersRef = useRef<Set<AbortController>>(new Set());
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteSubdomainsResponse>(base);
       setSubdomains(data.subdomains);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load subdomains");
+      setLoadFailed(true);
+      toast.error("Failed to load subdomains", {
+        id: `site-subdomains-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch subdomains",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -57,16 +59,17 @@ export function SubdomainsCard({ domain }: { domain: string }) {
     event.preventDefault();
     const candidate = name.trim().toLowerCase();
     if (candidate === "www") {
-      setFormError('"www" is reserved for the main site.');
+      toast.error("Reserved subdomain", { description: '"www" is reserved for the main site.' });
       return;
     }
     if (!SUBDOMAIN_REGEX.test(candidate)) {
-      setFormError('Use lowercase letters, digits and hyphens (for example "blog" or "shop-1").');
+      toast.error("Invalid subdomain", {
+        description: 'Use lowercase letters, digits and hyphens (for example "blog" or "shop-1").',
+      });
       return;
     }
 
     setCreating(true);
-    setFormError(null);
     const controller = new AbortController();
     controllersRef.current.add(controller);
     try {
@@ -78,14 +81,19 @@ export function SubdomainsCard({ domain }: { domain: string }) {
       });
       const task = await waitForTask(taskId, controller.signal);
       if (task.status === "failed") {
-        setFormError(task.error ?? `Creating ${candidate}.${domain} failed.`);
+        toast.error(`Failed to create ${candidate}.${domain}`, {
+          description: task.error ?? "Subdomain creation failed.",
+        });
         return;
       }
       setName("");
+      toast.success("Subdomain created", { description: `${candidate}.${domain}` });
       await load();
     } catch (error) {
       if (!isAbortError(error)) {
-        setFormError(error instanceof Error ? error.message : "Failed to create the subdomain");
+        toast.error("Failed to create subdomain", {
+          description: error instanceof Error ? error.message : "Could not create subdomain",
+        });
       }
     } finally {
       controllersRef.current.delete(controller);
@@ -96,11 +104,6 @@ export function SubdomainsCard({ domain }: { domain: string }) {
   async function onDelete(target: string) {
     setConfirmName(null);
     setPendingDelete(target);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[target];
-      return next;
-    });
 
     const controller = new AbortController();
     controllersRef.current.add(controller);
@@ -111,19 +114,18 @@ export function SubdomainsCard({ domain }: { domain: string }) {
       );
       const task = await waitForTask(taskId, controller.signal);
       if (task.status === "failed") {
-        setRowErrors((prev) => ({
-          ...prev,
-          [target]: task.error ?? `Deleting ${target}.${domain} failed.`,
-        }));
+        toast.error(`Failed to delete ${target}.${domain}`, {
+          description: task.error ?? "Subdomain deletion failed.",
+        });
         return;
       }
+      toast.success("Subdomain deleted", { description: `${target}.${domain}` });
       await load();
     } catch (error) {
       if (!isAbortError(error)) {
-        setRowErrors((prev) => ({
-          ...prev,
-          [target]: error instanceof Error ? error.message : "Failed to delete the subdomain",
-        }));
+        toast.error(`Failed to delete ${target}.${domain}`, {
+          description: error instanceof Error ? error.message : "Could not delete subdomain",
+        });
       }
     } finally {
       controllersRef.current.delete(controller);
@@ -169,8 +171,6 @@ export function SubdomainsCard({ domain }: { domain: string }) {
             </p>
           </div>
 
-          {formError ? <Alert variant="error">{formError}</Alert> : null}
-
           <div>
             <Button type="submit" loading={creating} disabled={busy}>
               Add subdomain
@@ -178,15 +178,13 @@ export function SubdomainsCard({ domain }: { domain: string }) {
           </div>
         </form>
 
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load subdomains.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : subdomains === null ? (
           <div className="grid gap-2">
             <Skeleton className="h-8" />
@@ -211,7 +209,6 @@ export function SubdomainsCard({ domain }: { domain: string }) {
                 {subdomains.map((subdomain) => {
                   const deleting = pendingDelete === subdomain.name;
                   const confirming = confirmName === subdomain.name;
-                  const rowError = rowErrors[subdomain.name];
                   return (
                     <tr key={subdomain.name} className="border-t border-border">
                       <td className="py-3 pr-5 font-mono text-foreground">{subdomain.name}</td>
@@ -256,11 +253,6 @@ export function SubdomainsCard({ domain }: { domain: string }) {
                             </Button>
                           )}
                         </div>
-                        {rowError ? (
-                          <p className="mt-1 max-w-64 text-right text-xs text-red-400" title={rowError}>
-                            {rowError}
-                          </p>
-                        ) : null}
                       </td>
                     </tr>
                   );

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MailDomainsResponse, MailStatus } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,14 +90,12 @@ export function MailPage() {
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <Card className="mb-6 p-5 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
+          <Button variant="secondary" size="sm" onClick={() => void load()}>
+            Retry
+          </Button>
+        </Card>
       ) : null}
 
       {state === "loading" ? (

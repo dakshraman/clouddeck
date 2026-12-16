@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SiteLogsResponse } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,13 +31,12 @@ export function LogsCard({ domain }: { domain: string }) {
   const [lines, setLines] = useState<LogLines>(200);
   const [data, setData] = useState<SiteLogsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [investigateOpen, setInvestigateOpen] = useState(false);
 
   const [liveTail, setLiveTail] = useState(false);
   const [liveConnected, setLiveConnected] = useState(false);
   const [liveLines, setLiveLines] = useState<string[]>([]);
-  const [liveError, setLiveError] = useState<string | null>(null);
   const [keyword, setKeyword] = useState("");
   const preRef = useRef<HTMLPreElement | null>(null);
 
@@ -50,7 +49,7 @@ export function LogsCard({ domain }: { domain: string }) {
       return;
     }
     setLoading(true);
-    setLoadError(null);
+    setLoadFailed(false);
     try {
       const query = new URLSearchParams({ kind: staticKind, lines: String(lines) });
       const response = await apiFetch<SiteLogsResponse>(
@@ -58,7 +57,11 @@ export function LogsCard({ domain }: { domain: string }) {
       );
       setData(response);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load logs");
+      setLoadFailed(true);
+      toast.error("Failed to load logs", {
+        id: `site-logs-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch site logs",
+      });
     } finally {
       setLoading(false);
     }
@@ -73,12 +76,10 @@ export function LogsCard({ domain }: { domain: string }) {
   useEffect(() => {
     if (!liveTail) {
       setLiveConnected(false);
-      setLiveError(null);
       return;
     }
 
     setLiveLines([]);
-    setLiveError(null);
     setLiveConnected(false);
 
     const url = `/api/sites/${encodeURIComponent(domain)}/logs/stream?source=${encodeURIComponent(source)}`;
@@ -86,7 +87,6 @@ export function LogsCard({ domain }: { domain: string }) {
 
     es.onopen = () => {
       setLiveConnected(true);
-      setLiveError(null);
     };
 
     es.onmessage = (event) => {
@@ -100,7 +100,10 @@ export function LogsCard({ domain }: { domain: string }) {
 
     es.onerror = () => {
       setLiveConnected(false);
-      setLiveError("Live stream disconnected. Reconnecting...");
+      toast.warning("Live log stream disconnected", {
+        id: `site-logs-live-${domain}`,
+        description: "Reconnecting…",
+      });
     };
 
     return () => {
@@ -241,21 +244,13 @@ export function LogsCard({ domain }: { domain: string }) {
           )}
         </div>
 
-        {liveError && liveTail && (
-          <Alert variant="info">
-            <span>{liveError}</span>
-          </Alert>
-        )}
-
-        {!liveTail && loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {!liveTail && loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load logs.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : !liveTail && (loading || data === null) ? (
           <Skeleton className="h-64" />
         ) : displayedLines.length === 0 ? (

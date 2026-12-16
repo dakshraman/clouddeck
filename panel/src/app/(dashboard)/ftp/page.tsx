@@ -9,7 +9,7 @@ import type {
   SiteListResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -71,8 +71,6 @@ export default function FtpPage() {
   const [createPassword, setCreatePassword] = useState("");
   const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [passwordTarget, setPasswordTarget] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -94,26 +92,38 @@ export default function FtpPage() {
     ]);
 
     if (statusResult.status === "rejected") {
-      setState("error");
-      setErrorMessage(
+      const msg =
         statusResult.reason instanceof Error
           ? statusResult.reason.message
-          : "Cannot reach the CloudDeck agent",
-      );
+          : "Cannot reach the CloudDeck agent";
+      setState("error");
+      setErrorMessage(msg);
+      toast.error("Cannot reach the CloudDeck agent", {
+        id: "ftp-agent-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
       return;
     }
 
+    toast.dismiss("ftp-agent-error");
     setStatus(statusResult.value);
 
     if (accountsResult.status === "fulfilled") {
       setAccounts(accountsResult.value.accounts);
       setAccountsError(null);
+      toast.dismiss("ftp-accounts-error");
     } else {
-      setAccountsError(
+      const msg =
         accountsResult.reason instanceof Error
           ? accountsResult.reason.message
-          : "Failed to load FTP accounts",
-      );
+          : "Failed to load FTP accounts";
+      setAccountsError(msg);
+      toast.error("Failed to load FTP accounts", {
+        id: "ftp-accounts-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load({ silent: true }) },
+      });
     }
 
     if (sitesResult.status === "fulfilled") {
@@ -153,13 +163,10 @@ export default function FtpPage() {
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setCreateName("");
     setCreatePassword("");
     setCreateSubdir("");
@@ -175,7 +182,6 @@ export default function FtpPage() {
     setPasswordTarget(account.name);
     setNewPassword("");
     setShowNewPassword(false);
-    setNotice(null);
     clearRowError(account.name);
   }
 
@@ -190,29 +196,30 @@ export default function FtpPage() {
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!createSite) {
-      setCreateError("Select a site for the FTP account.");
+      toast.error("Select a site for the FTP account");
       return;
     }
     const subdir = createSubdir.trim();
     if (!isValidSubdir(subdir)) {
-      setCreateError("Subdirectory must be a relative path without '.' or '..' segments.");
+      toast.error("Invalid subdirectory", {
+        description: "Subdirectory must be a relative path without '.' or '..' segments.",
+      });
       return;
     }
     const name = createName.trim();
     if (!FTP_NAME_PATTERN.test(name)) {
-      setCreateError(
-        "Enter a login name of 2-33 letters, numbers or . _ @ - (starting with a letter or number).",
-      );
+      toast.error("Invalid login name", {
+        description:
+          "Enter a login name of 2-33 letters, numbers or . _ @ - (starting with a letter or number).",
+      });
       return;
     }
     if (createPassword.length < PASSWORD_MIN_LENGTH) {
-      setCreateError(`Password must be at least ${PASSWORD_MIN_LENGTH} characters.`);
+      toast.error(`Password must be at least ${PASSWORD_MIN_LENGTH} characters`);
       return;
     }
 
     setCreating(true);
-    setCreateError(null);
-    setNotice(null);
     try {
       const data = await apiPost<FtpAccountsResponse>("/api/ftp/accounts", {
         site: createSite,
@@ -224,14 +231,16 @@ export default function FtpPage() {
       setAccounts(data.accounts);
       setAccountsError(null);
       setStatus((prev) => (prev ? { ...prev, accounts: data.accounts.length } : prev));
-      setNotice(`FTP account ${name} created.`);
+      toast.success(`FTP account ${name} created`);
       setCreateOpen(false);
       setCreateName("");
       setCreatePassword("");
       setCreateSubdir("");
       setShowCreatePassword(false);
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create the FTP account");
+      toast.error("Failed to create FTP account", {
+        description: err instanceof Error ? err.message : undefined,
+      });
     } finally {
       setCreating(false);
     }
@@ -253,7 +262,7 @@ export default function FtpPage() {
       await apiPost<unknown>(`/api/ftp/accounts/${encodeURIComponent(name)}/password`, {
         password: newPassword,
       });
-      setNotice(`Password updated for ${name}.`);
+      toast.success(`Password updated for ${name}`);
       closePasswordEditor();
     } catch (err) {
       setRowErrors((prev) => ({
@@ -267,7 +276,6 @@ export default function FtpPage() {
 
   async function onDelete(name: string) {
     setConfirmName(null);
-    setNotice(null);
     clearRowError(name);
     setDeletingName(name);
     try {
@@ -278,7 +286,9 @@ export default function FtpPage() {
       setAccounts(data.accounts);
       setAccountsError(null);
       setStatus((prev) => (prev ? { ...prev, accounts: data.accounts.length } : prev));
-      setNotice(`FTP account ${name} deleted. Its home directory was kept.`);
+      toast.success(`FTP account ${name} deleted`, {
+        description: "Its home directory was kept.",
+      });
     } catch (err) {
       setRowErrors((prev) => ({
         ...prev,
@@ -297,14 +307,16 @@ export default function FtpPage() {
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+        <EmptyState
+          icon={CloudUpload}
+          title="Cannot reach the CloudDeck agent"
+          description={errorMessage ?? "Unable to check FTP service status."}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {state === "loading" ? (
@@ -507,7 +519,6 @@ export default function FtpPage() {
                       No sites exist yet — create a site first.
                     </p>
                   ) : null}
-                  {createError ? <Alert variant="error">{createError}</Alert> : null}
                   <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" loading={creating}>
                       Create account
@@ -525,22 +536,18 @@ export default function FtpPage() {
                 </form>
               ) : null}
 
-              {notice ? (
-                <div className="px-5 pt-4">
-                  <Alert variant="success">{notice}</Alert>
-                </div>
-              ) : null}
-
               {accountsError && accounts === null ? (
                 <CardBody>
-                  <Alert variant="error">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span>{accountsError}</span>
+                  <EmptyState
+                    icon={CloudUpload}
+                    title="Unable to load FTP accounts"
+                    description={accountsError}
+                    action={
                       <Button variant="secondary" size="sm" onClick={refresh}>
                         Retry
                       </Button>
-                    </div>
-                  </Alert>
+                    }
+                  />
                 </CardBody>
               ) : accounts === null ? (
                 <CardBody className="grid gap-3">
@@ -558,18 +565,6 @@ export default function FtpPage() {
                 </CardBody>
               ) : (
                 <>
-                  {accountsError ? (
-                    <div className="px-5 pt-4">
-                      <Alert variant="error">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <span>{accountsError}</span>
-                          <Button variant="secondary" size="sm" onClick={refresh}>
-                            Retry
-                          </Button>
-                        </div>
-                      </Alert>
-                    </div>
-                  ) : null}
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>

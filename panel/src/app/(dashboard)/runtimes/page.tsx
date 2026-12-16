@@ -7,12 +7,13 @@ import type {
   Task,
 } from "@/lib/types";
 import { apiFetch, apiPost, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { PhpExtensionsCard } from "@/components/runtimes/php-extensions-card";
 import { CachingCard } from "@/components/runtimes/caching-card";
@@ -82,8 +83,6 @@ export default function RuntimesPage() {
   const [loadError, setLoadError] = useState("");
   const [selected, setSelected] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -91,8 +90,15 @@ export default function RuntimesPage() {
     try {
       const runtimes = await apiFetch<RuntimesResponse>("/api/runtimes");
       setData(runtimes);
+      toast.dismiss("runtimes-load-error");
     } catch (err) {
-      setLoadError(await readErrorFromException(err));
+      const msg = await readErrorFromException(err);
+      setLoadError(msg);
+      toast.error("Failed to load runtimes", {
+        id: "runtimes-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -104,19 +110,17 @@ export default function RuntimesPage() {
 
   async function runTask(key: string, request: Promise<{ task: Task }>, done: string) {
     setBusy(key);
-    setError("");
-    setNotice("");
     try {
       const { task } = await request;
       const finished = await waitForTask(task.id);
       if (finished.status === "succeeded") {
-        setNotice(done);
+        toast.success(done);
         await load();
       } else {
-        setError(finished.error || `${done} failed.`);
+        toast.error(finished.error || `${done} failed.`);
       }
     } catch (err) {
-      setError(await readErrorFromException(err));
+      toast.error(await readErrorFromException(err));
     } finally {
       setBusy(null);
     }
@@ -144,14 +148,16 @@ export default function RuntimesPage() {
     return (
       <>
         <PageHeader title="Runtimes" description="Installed language runtimes and versions." />
-        <Alert variant="error">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{loadError}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+        <EmptyState
+          icon={Boxes}
+          title="Unable to load runtimes"
+          description={loadError}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       </>
     );
   }
@@ -192,17 +198,6 @@ export default function RuntimesPage() {
           </Button>
         }
       />
-
-      {notice ? (
-        <Alert variant="success" className="mb-4">
-          {notice}
-        </Alert>
-      ) : null}
-      {error ? (
-        <Alert variant="error" className="mb-4">
-          {error}
-        </Alert>
-      ) : null}
 
       <div className="grid gap-4">
         {MANAGED_KINDS.map((kind) => {

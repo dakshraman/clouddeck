@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -22,21 +22,24 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState<string | null>(null);
   const [deletingName, setDeletingName] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (error) {
+      toast.error("Failed to load mail domains", {
+        id: "mail-domains-load-error",
+        description: error,
+      });
+    }
+  }, [error]);
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setName("");
   }
 
@@ -44,21 +47,21 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
     event.preventDefault();
     const candidate = name.trim().toLowerCase();
     if (!DOMAIN_PATTERN.test(candidate)) {
-      setCreateError(
+      toast.error(
+        "Invalid domain",
         "Enter a valid domain, like example.com (lowercase letters, numbers and hyphens, at least two labels).",
       );
       return;
     }
     setCreating(true);
-    setCreateError(null);
     try {
       await apiPost<{ domain: string }>("/api/mail/domains", { domain: candidate });
-      setNotice(`Mail domain ${candidate} added.`);
+      toast.success(`Mail domain ${candidate} added`);
       setCreateOpen(false);
       setName("");
       onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to add mail domain");
+      toast.error("Failed to add mail domain", err instanceof Error ? err.message : "Create failed");
     } finally {
       setCreating(false);
     }
@@ -66,25 +69,16 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
 
   async function onDelete(target: string) {
     setConfirmName(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[target];
-      return next;
-    });
     setDeletingName(target);
     try {
       await apiFetch<{ domain: string; deleted: boolean }>(
         `/api/mail/domains/${encodeURIComponent(target)}`,
         { method: "DELETE" },
       );
-      setNotice(`Mail domain ${target} deleted.`);
+      toast.success(`Mail domain ${target} deleted`);
       onRefresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [target]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(`Failed to delete ${target}`, err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingName(null);
     }
@@ -128,7 +122,6 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
               Lowercase letters, numbers and hyphens per label, separated by dots.
             </p>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Add domain
@@ -140,22 +133,12 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {error && domains === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={onRefresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="secondary" size="sm" onClick={onRefresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : domains === null ? (
         <CardBody className="grid gap-3">
@@ -165,19 +148,6 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={onRefresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {domains.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -199,7 +169,6 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
                   {domains.map((domain) => {
                     const isDeleting = deletingName === domain;
                     const isConfirming = confirmName === domain;
-                    const rowError = rowErrors[domain];
                     return (
                       <tr
                         key={domain}
@@ -239,14 +208,6 @@ export function DomainsCard({ domains, error, onRefresh }: DomainsCardProps) {
                           {isConfirming ? (
                             <p className="mt-1 text-right text-xs text-amber-800 dark:text-amber-400">
                               Also removes the domain&apos;s mailboxes, forwarders and autoresponders.
-                            </p>
-                          ) : null}
-                          {rowError ? (
-                            <p
-                              className="mt-1 max-w-64 truncate text-right text-xs text-red-700 dark:text-red-400"
-                              title={rowError}
-                            >
-                              {rowError}
                             </p>
                           ) : null}
                         </td>

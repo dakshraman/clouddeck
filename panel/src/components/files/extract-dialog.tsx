@@ -4,13 +4,12 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { FileEntry } from "@/lib/types";
 import { apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { formatBytes } from "@/components/format";
+import { toast } from "@/components/ui/toaster";
 import {
-  Check,
   FolderOpen,
   PackageOpen,
   X,
@@ -43,14 +42,10 @@ export function ExtractDialog({
 }: ExtractDialogProps) {
   const [destination, setDestination] = useState(currentPath);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setDestination(currentPath);
-      setError(null);
-      setSuccessNotice(null);
     }
   }, [open, currentPath]);
 
@@ -66,13 +61,11 @@ export function ExtractDialog({
     event.preventDefault();
     const dest = destination.trim();
     if (!isValidWebrootPath(dest)) {
-      setError("Please enter a valid destination path relative to the site root without '..' segments.");
+      toast.error("Please enter a valid destination path relative to the site root without '..' segments.");
       return;
     }
 
     setBusy(true);
-    setError(null);
-    setSuccessNotice(null);
 
     try {
       await apiPost<{ path: string }>(
@@ -84,13 +77,11 @@ export function ExtractDialog({
       );
 
       const destDisplay = dest === "" ? "the site root" : `"${dest}"`;
-      setSuccessNotice(`Extracted "${entry.name}" into ${destDisplay}.`);
-      setTimeout(() => {
-        onSuccess();
-        onOpenChange(false);
-      }, 700);
+      toast.success(`Extracted "${entry.name}" into ${destDisplay}`);
+      onSuccess();
+      onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to extract archive");
+      toast.error(err instanceof Error ? err.message : "Failed to extract archive");
     } finally {
       setBusy(false);
     }
@@ -111,7 +102,7 @@ export function ExtractDialog({
               </div>
               <div>
                 <Dialog.Title className="text-base font-medium text-foreground">
-                  Extract Archive
+                  Extract archive
                 </Dialog.Title>
                 <p id="extract-description" className="text-xs text-muted-foreground">
                   Unpack files from compressed archive into a destination folder.
@@ -130,16 +121,6 @@ export function ExtractDialog({
           </div>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {error ? <Alert variant="error">{error}</Alert> : null}
-            {successNotice ? (
-              <Alert variant="success">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Check size={14} />
-                  {successNotice}
-                </span>
-              </Alert>
-            ) : null}
-
             {/* Archive Info */}
             <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/20 px-3.5 py-2.5">
               <FileGlyph name={entry.name} size={20} />

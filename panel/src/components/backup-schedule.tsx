@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { BackupSchedule } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,8 +30,6 @@ export function BackupScheduleCard() {
 
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const applySchedule = useCallback((data: BackupSchedule) => {
     setSchedule(data);
@@ -50,8 +48,13 @@ export function BackupScheduleCard() {
       applySchedule(await apiFetch<BackupSchedule>("/api/backups/schedule"));
       setState("ready");
     } catch (error) {
+      const msg = error instanceof Error ? error.message : "Failed to load the schedule";
       setState("error");
-      setLoadError(error instanceof Error ? error.message : "Failed to load the schedule");
+      setLoadError(msg);
+      toast.error("Failed to load backup schedule", {
+        id: "backup-schedule-load-error",
+        description: msg,
+      });
     }
   }, [applySchedule]);
 
@@ -65,13 +68,11 @@ export function BackupScheduleCard() {
     event.preventDefault();
     const keepValue = Number.parseInt(keep, 10);
     if (!Number.isInteger(keepValue) || keepValue < 1 || keepValue > 365) {
-      setFormError("Keep must be a whole number between 1 and 365.");
+      toast.error("Invalid retention count", "Keep must be a whole number between 1 and 365.");
       return;
     }
 
     setSaving(true);
-    setFormError(null);
-    setNotice(null);
     try {
       const updated = await apiFetch<BackupSchedule>("/api/backups/schedule", {
         method: "PUT",
@@ -87,9 +88,12 @@ export function BackupScheduleCard() {
         }),
       });
       applySchedule(updated);
-      setNotice("Schedule saved.");
+      toast.success("Backup schedule saved");
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to save the schedule");
+      toast.error(
+        "Failed to save schedule",
+        error instanceof Error ? error.message : "Failed to save the schedule",
+      );
     } finally {
       setSaving(false);
     }
@@ -97,13 +101,14 @@ export function BackupScheduleCard() {
 
   async function onRunNow() {
     setRunning(true);
-    setFormError(null);
-    setNotice(null);
     try {
       const { started } = await apiFetch<{ started: number }>("/api/backups/schedule/run", {
         method: "POST",
       });
-      setNotice(`${started} backup${started === 1 ? "" : "s"} started.`);
+      toast.success(
+        "Scheduled backups started",
+        `${started} backup${started === 1 ? "" : "s"} queued.`,
+      );
       // Refresh the run timestamps without touching the form the user may be
       // editing.
       try {
@@ -112,7 +117,10 @@ export function BackupScheduleCard() {
         // The run itself succeeded; a stale status line is acceptable.
       }
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to start the run");
+      toast.error(
+        "Failed to start scheduled run",
+        error instanceof Error ? error.message : "Failed to start the run",
+      );
     } finally {
       setRunning(false);
     }
@@ -142,14 +150,12 @@ export function BackupScheduleCard() {
             <Skeleton className="h-8" />
           </div>
         ) : state === "error" ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError ?? "Failed to load the schedule"}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">{loadError ?? "Failed to load the schedule"}</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : (
           <form onSubmit={onSave} className="grid gap-5">
             <label className="flex items-start gap-2 text-sm text-foreground/80">
@@ -242,9 +248,6 @@ export function BackupScheduleCard() {
               />
               Include databases
             </label>
-
-            {formError ? <Alert variant="error">{formError}</Alert> : null}
-            {notice ? <Alert variant="success">{notice}</Alert> : null}
 
             <div className="flex flex-wrap items-center gap-3">
               <Button type="submit" loading={saving} disabled={busy}>

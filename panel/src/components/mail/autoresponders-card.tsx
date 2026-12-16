@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { MailAutoresponder } from "@/lib/types";
 import { HttpError, apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,13 +25,9 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
   const [body, setBody] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Default the domain select to the first listed domain.
   useEffect(() => {
@@ -53,22 +49,19 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
     event.preventDefault();
     const candidateLocal = localPart.trim().toLowerCase();
     if (!LOCAL_PART_PATTERN.test(candidateLocal)) {
-      setLoadError(
+      toast.error(
+        "Invalid mailbox",
         "Enter a mailbox local part like info (lowercase letters, numbers, dots, underscores and hyphens).",
       );
       return;
     }
     if (!domain) {
-      setLoadError("Select a domain.");
+      toast.error("Select a domain");
       return;
     }
 
     const email = buildEmail(candidateLocal, domain);
     setLoading(true);
-    setLoadError(null);
-    setSaveError(null);
-    setDeleteError(null);
-    setNotice(null);
     setConfirmDelete(false);
     try {
       const data = await apiFetch<MailAutoresponder>(
@@ -88,7 +81,10 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
         setLoadedEmail(email);
         setNotConfigured(true);
       } else {
-        setLoadError(err instanceof Error ? err.message : "Failed to load the autoresponder");
+        toast.error(
+          "Failed to load autoresponder",
+          err instanceof Error ? err.message : "Failed to load the autoresponder",
+        );
       }
     } finally {
       setLoading(false);
@@ -100,9 +96,6 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
     if (!loadedEmail) return;
 
     setSaving(true);
-    setSaveError(null);
-    setDeleteError(null);
-    setNotice(null);
     try {
       const data = await apiFetch<MailAutoresponder>(
         `/api/mail/autoresponders/${encodeURIComponent(loadedEmail)}`,
@@ -116,9 +109,12 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
       setBody(data.body);
       setEnabled(data.enabled);
       setNotConfigured(false);
-      setNotice(`Autoresponder saved for ${data.email}.`);
+      toast.success(`Autoresponder saved for ${data.email}`);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save the autoresponder");
+      toast.error(
+        "Failed to save autoresponder",
+        err instanceof Error ? err.message : "Failed to save the autoresponder",
+      );
     } finally {
       setSaving(false);
     }
@@ -128,21 +124,18 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
     if (!loadedEmail) return;
     setConfirmDelete(false);
     setDeleting(true);
-    setDeleteError(null);
-    setSaveError(null);
-    setNotice(null);
     try {
       await apiFetch<{ email: string; deleted: boolean }>(
         `/api/mail/autoresponders/${encodeURIComponent(loadedEmail)}`,
         { method: "DELETE" },
       );
-      setNotice(`Autoresponder deleted for ${loadedEmail}.`);
+      toast.success(`Autoresponder deleted for ${loadedEmail}`);
       setSubject("");
       setBody("");
       setEnabled(true);
       setNotConfigured(true);
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : "Delete failed");
+      toast.error("Failed to delete autoresponder", err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeleting(false);
     }
@@ -213,12 +206,6 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
         )}
       </div>
 
-      {loadError ? (
-        <div className="px-5 pt-4">
-          <Alert variant="error">{loadError}</Alert>
-        </div>
-      ) : null}
-
       {loadedEmail ? (
         <div className="px-5 pb-5 pt-5">
           <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -234,10 +221,10 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
           </div>
 
           {notConfigured ? (
-            <Alert variant="info" className="mb-4">
+            <p className="mb-4 text-xs text-muted-foreground">
               No autoresponder is configured for this mailbox yet. Fill in the fields and Save to
               create one.
-            </Alert>
+            </p>
           ) : null}
 
           <form onSubmit={onSave} className="grid gap-4">
@@ -280,10 +267,6 @@ export function AutorespondersCard({ domains }: AutorespondersCardProps) {
               />
               Enabled
             </label>
-
-            {saveError ? <Alert variant="error">{saveError}</Alert> : null}
-            {deleteError ? <Alert variant="error">{deleteError}</Alert> : null}
-            {notice ? <Alert variant="success">{notice}</Alert> : null}
 
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" size="sm" loading={saving} disabled={deleting}>

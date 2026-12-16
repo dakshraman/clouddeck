@@ -3,13 +3,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AlertsConfig, AlertTestResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   Bell,
   Cpu,
@@ -48,11 +48,8 @@ export function NotificationsCard() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingChannel, setTestingChannel] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadConfig = useCallback(async () => {
-    setError(null);
     try {
       const data = await apiFetch<AlertsConfig>("/api/alerts/config");
       setConfig({
@@ -77,13 +74,11 @@ export function NotificationsCard() {
   async function handleSave(e?: FormEvent) {
     if (e) e.preventDefault();
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/alerts/config", config);
-      setNotice("Alert and notification settings saved successfully.");
+      toast.success("Alert and notification settings saved");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save alert configuration.");
+      toast.error(err instanceof Error ? err.message : "Failed to save alert configuration.");
     } finally {
       setSaving(false);
     }
@@ -91,18 +86,16 @@ export function NotificationsCard() {
 
   async function handleTestAlert(channel = "all") {
     setTestingChannel(channel);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<AlertTestResponse>("/api/alerts/test", { channel });
-      setNotice(
+      toast.success(
         res.message ||
           (channel === "all"
-            ? "Test notification broadcasted to all active alert channels."
-            : `Test notification sent to ${channel}.`),
+            ? "Test notification broadcasted to all active alert channels"
+            : `Test notification sent to ${channel}`),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to dispatch test notification.");
+      toast.error(err instanceof Error ? err.message : "Failed to dispatch test notification.");
     } finally {
       setTestingChannel(null);
     }
@@ -131,7 +124,7 @@ export function NotificationsCard() {
         <div className="flex items-center gap-2">
           <Bell className="text-brand shrink-0" size={18} aria-hidden="true" />
           <div>
-            <CardTitle>Multi-Channel Alert Webhooks</CardTitle>
+            <CardTitle>Multi-channel alert webhooks</CardTitle>
             <CardDescription>
               Configure Discord, Slack, and Telegram notifications for high CPU/RAM/Disk loads and service outages.
             </CardDescription>
@@ -159,23 +152,6 @@ export function NotificationsCard() {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         <form onSubmit={handleSave} className="grid gap-6">
           {/* Notification Channels */}
           <div className="space-y-4">

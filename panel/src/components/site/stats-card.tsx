@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SiteStats } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/input";
@@ -17,18 +17,22 @@ export function StatsCard({ domain }: { domain: string }) {
   const [days, setDays] = useState<(typeof DAY_OPTIONS)[number]>(7);
   const [stats, setStats] = useState<SiteStats | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setLoadError(null);
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteStats>(
         `/api/sites/${encodeURIComponent(domain)}/stats?days=${days}`,
       );
       setStats(data);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load stats");
+      setLoadFailed(true);
+      toast.error("Failed to load traffic stats", {
+        id: `site-stats-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch traffic stats",
+      });
     } finally {
       setLoading(false);
     }
@@ -71,15 +75,13 @@ export function StatsCard({ domain }: { domain: string }) {
         </div>
       </CardHeader>
       <CardBody className="grid gap-5">
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load traffic stats.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : loading || stats === null ? (
           <div className="grid gap-3">
             <Skeleton className="h-14" />

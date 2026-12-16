@@ -13,7 +13,7 @@ import type {
   PostgresUsersResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -58,8 +58,6 @@ export function PostgresCard() {
 
   const [saving, setSaving] = useState(false);
   const [copiedUri, setCopiedUri] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   // New DB form
   const [newDbName, setNewDbName] = useState("");
@@ -74,26 +72,22 @@ export function PostgresCard() {
   const [importTarget, setImportTarget] = useState<string | null>(null);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
-  const [importError, setImportError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function openImport(target: string) {
     setImportTarget(target);
     setImportFile(null);
-    setImportError(null);
   }
 
   function closeImport() {
     if (importing) return;
     setImportTarget(null);
     setImportFile(null);
-    setImportError(null);
   }
 
   function onFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
     setImportFile(file);
-    setImportError(null);
   }
 
   async function onImportSubmit(event: FormEvent<HTMLFormElement>) {
@@ -101,7 +95,6 @@ export function PostgresCard() {
     if (!importTarget || !importFile) return;
 
     setImporting(true);
-    setImportError(null);
 
     const formData = new FormData();
     formData.append("file", importFile);
@@ -117,19 +110,24 @@ export function PostgresCard() {
         throw new Error(data?.error?.message || `Import failed with status ${res.status}`);
       }
 
-      setNotice(`Database "${importTarget}" restored successfully from "${importFile.name}".`);
+      toast.success(
+        `Database "${importTarget}" restored`,
+        `Imported from "${importFile.name}".`,
+      );
       setImportTarget(null);
       setImportFile(null);
       await loadData();
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "Failed to import database dump");
+      toast.error(
+        "Database import failed",
+        err instanceof Error ? err.message : "Failed to import database dump",
+      );
     } finally {
       setImporting(false);
     }
   }
 
   const loadData = useCallback(async () => {
-    setError(null);
     try {
       const [statusRes, dbsRes, usersRes, viewerRes] = await Promise.allSettled([
         apiFetch<PostgresStatus>("/api/postgres/status"),
@@ -175,20 +173,18 @@ export function PostgresCard() {
     e.preventDefault();
     if (!newDbName.trim()) return;
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/postgres/databases", {
         name: newDbName.trim().toLowerCase(),
         owner: newDbOwner.trim() || "postgres",
         encoding: "UTF8",
       });
-      setNotice(`PostgreSQL database "${newDbName}" created successfully.`);
+      toast.success(`PostgreSQL database "${newDbName}" created`);
       setShowCreateDb(false);
       setNewDbName("");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create database.");
+      toast.error("Failed to create database", err instanceof Error ? err.message : "Failed to create database.");
     } finally {
       setSaving(false);
     }
@@ -198,21 +194,19 @@ export function PostgresCard() {
     e.preventDefault();
     if (!newUserName.trim() || !newUserPass.trim()) return;
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/postgres/users", {
         username: newUserName.trim().toLowerCase(),
         password: newUserPass.trim(),
         superuser: isSuperuser,
       });
-      setNotice(`PostgreSQL user "${newUserName}" created.`);
+      toast.success(`PostgreSQL user "${newUserName}" created`);
       setShowCreateUser(false);
       setNewUserName("");
       setNewUserPass("");
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create user.");
+      toast.error("Failed to create user", err instanceof Error ? err.message : "Failed to create user.");
     } finally {
       setSaving(false);
     }
@@ -220,37 +214,33 @@ export function PostgresCard() {
 
   async function handleDeleteDb(name: string) {
     if (name === "postgres") {
-      setError("Cannot drop the default 'postgres' system database.");
+      toast.error("Protected database", "Cannot drop the default 'postgres' system database.");
       return;
     }
-    setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/postgres/databases/${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
-      setNotice(`Database "${name}" dropped.`);
+      toast.success(`Database "${name}" dropped`);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to drop database.");
+      toast.error("Failed to drop database", err instanceof Error ? err.message : "Failed to drop database.");
     }
   }
 
   async function handleDeleteUser(name: string) {
     if (name === "postgres") {
-      setError("Cannot drop the root 'postgres' superuser role.");
+      toast.error("Protected role", "Cannot drop the root 'postgres' superuser role.");
       return;
     }
-    setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/postgres/users/${encodeURIComponent(name)}`, {
         method: "DELETE",
       });
-      setNotice(`User "${name}" removed.`);
+      toast.success(`User "${name}" removed`);
       await loadData();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to drop user.");
+      toast.error("Failed to drop user", err instanceof Error ? err.message : "Failed to drop user.");
     }
   }
 
@@ -296,15 +286,16 @@ export function PostgresCard() {
               loading={installingPg}
               onClick={async () => {
                 setInstallingPg(true);
-                setError(null);
-                setNotice(null);
                 try {
                   const res = await apiPost<PostgresStatus>("/api/postgres/install", {});
                   setStatus(res);
-                  setNotice("PostgreSQL server installed and started.");
+                  toast.success("PostgreSQL server installed and started");
                   await loadData();
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : "Failed to install PostgreSQL");
+                  toast.error(
+                    "Failed to install PostgreSQL",
+                    err instanceof Error ? err.message : "Installation failed",
+                  );
                 } finally {
                   setInstallingPg(false);
                 }
@@ -339,16 +330,18 @@ export function PostgresCard() {
               loading={installingViewer}
               onClick={async () => {
                 setInstallingViewer(true);
-                setError(null);
                 try {
                   const res = await apiPost<{ installed: boolean; reachable: boolean; port: number; tool: string }>(
                     "/api/postgres/viewer/install",
                     {},
                   );
                   setViewer(res);
-                  setNotice("PostgreSQL web viewer (Adminer) installed and ready.");
+                  toast.success("Adminer installed", "PostgreSQL web viewer is ready.");
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : "Failed to install PostgreSQL viewer");
+                  toast.error(
+                    "Failed to install PostgreSQL viewer",
+                    err instanceof Error ? err.message : "Installation failed",
+                  );
                 } finally {
                   setInstallingViewer(false);
                 }
@@ -370,23 +363,6 @@ export function PostgresCard() {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {/* Sub-tab navigation */}
         <div className="flex items-center justify-between border-b border-border/60 pb-3">
           <div className="flex gap-2">
@@ -754,8 +730,6 @@ export function PostgresCard() {
                   )}
                 </div>
               </div>
-
-              {importError ? <Alert variant="error">{importError}</Alert> : null}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
                 <Button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import type {
   MySQLCreateUserRequest,
   MySQLCreateUserResponse,
@@ -8,7 +8,7 @@ import type {
   MySQLUser,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -68,7 +68,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
   const [password, setPassword] = useState("");
   const [host, setHost] = useState(DEFAULT_HOST);
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const [created, setCreated] = useState<MySQLCreateUserResponse | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
@@ -76,24 +75,27 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
   const [grantTarget, setGrantTarget] = useState<MySQLUser | null>(null);
   const [grantDatabase, setGrantDatabase] = useState("");
   const [granting, setGranting] = useState(false);
-  const [grantError, setGrantError] = useState<string | null>(null);
 
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmUser, setConfirmUser] = useState<string | null>(null);
   const [deletingUser, setDeletingUser] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const databasesLoaded = databases !== null && databases.length > 0;
 
+  useEffect(() => {
+    if (error && !disabled) {
+      toast.error("Failed to load MySQL users", {
+        id: "mysql-users-load-error",
+        description: error,
+      });
+    }
+  }, [error, disabled]);
+
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setUser("");
     setPassword("");
     setHost(DEFAULT_HOST);
@@ -102,8 +104,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
   function openGrant(target: MySQLUser) {
     setGrantTarget(target);
     setGrantDatabase("");
-    setGrantError(null);
-    setNotice(null);
   }
 
   async function onCreate(event: FormEvent<HTMLFormElement>) {
@@ -112,19 +112,18 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
     const candidateHost = host.trim() || DEFAULT_HOST;
 
     if (!USER_PATTERN.test(candidateUser)) {
-      setCreateError("Username must be 1-32 characters: letters, numbers and underscores only.");
+      toast.error("Invalid username", "Username must be 1-32 characters: letters, numbers and underscores only.");
       return;
     }
     if (!HOST_PATTERN.test(candidateHost)) {
-      setCreateError(
+      toast.error(
+        "Invalid host",
         "Host must be 1-255 characters and may only contain letters, numbers, dots, hyphens, underscores, colons and percent signs.",
       );
       return;
     }
     if (password !== "" && !PASSWORD_PATTERN.test(password)) {
-      setCreateError(
-        "Password must be 8-128 printable characters.",
-      );
+      toast.error("Invalid password", "Password must be 8-128 printable characters.");
       return;
     }
 
@@ -132,7 +131,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
     if (password !== "") payload.password = password;
 
     setCreating(true);
-    setCreateError(null);
     try {
       const data = await apiPost<MySQLCreateUserResponse>("/api/mysql/users", payload);
       setCreated(data);
@@ -141,9 +139,10 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
       setUser("");
       setPassword("");
       setHost(DEFAULT_HOST);
+      toast.success(`User ${data.user}@${data.host} created`);
       onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create user");
+      toast.error("Failed to create user", err instanceof Error ? err.message : "Create failed");
     } finally {
       setCreating(false);
     }
@@ -153,11 +152,10 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
     event.preventDefault();
     if (!grantTarget) return;
     if (!grantDatabase) {
-      setGrantError("Select a database first.");
+      toast.error("Select a database first");
       return;
     }
     setGranting(true);
-    setGrantError(null);
     try {
       await apiPost<{ granted: boolean }>("/api/mysql/grants", {
         user: grantTarget.user,
@@ -165,13 +163,14 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
         database: grantDatabase,
         privileges: "all",
       });
-      setNotice(
+      toast.success(
+        "Privileges granted",
         `Granted all privileges on ${grantDatabase} to ${grantTarget.user}@${grantTarget.host}.`,
       );
       setGrantTarget(null);
       onRefresh();
     } catch (err) {
-      setGrantError(err instanceof Error ? err.message : "Failed to grant privileges");
+      toast.error("Failed to grant privileges", err instanceof Error ? err.message : "Grant failed");
     } finally {
       setGranting(false);
     }
@@ -180,24 +179,16 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
   async function onDelete(target: MySQLUser) {
     const key = userKey(target);
     setConfirmUser(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
     setDeletingUser(key);
     try {
       await apiFetch<{ user: string; host: string; deleted: boolean }>(
         `/api/mysql/users/${encodeURIComponent(target.user)}?host=${encodeURIComponent(target.host)}`,
         { method: "DELETE" },
       );
+      toast.success(`User ${key} deleted`);
       onRefresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [key]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(`Failed to delete ${key}`, err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingUser(null);
     }
@@ -300,7 +291,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
                   value={grantDatabase}
                   onChange={(event) => {
                     setGrantDatabase(event.target.value);
-                    setGrantError(null);
                   }}
                   disabled={granting}
                 >
@@ -317,7 +307,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
                   Grants ALL privileges on the selected database.
                 </p>
               </div>
-              {grantError ? <Alert variant="error">{grantError}</Alert> : null}
               <div className="flex items-center gap-2">
                 <Button type="submit" size="sm" loading={granting} disabled={!grantDatabase}>
                   Grant all privileges
@@ -403,7 +392,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
               <p className="text-xs text-muted-foreground">Defaults to {DEFAULT_HOST}.</p>
             </div>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Create user
@@ -415,12 +403,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {disabled ? (
         <CardBody>
           <p className="text-sm text-muted-foreground">
@@ -428,15 +410,11 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
           </p>
         </CardBody>
       ) : error && users === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={onRefresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">{error}</p>
+          <Button variant="secondary" size="sm" onClick={onRefresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : users === null ? (
         <CardBody className="grid gap-3">
@@ -446,19 +424,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={onRefresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {users.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -481,7 +446,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
                     const key = userKey(entry);
                     const isDeleting = deletingUser === key;
                     const isConfirming = confirmUser === key;
-                    const rowError = rowErrors[key];
                     return (
                       <tr key={key} className="border-t border-border hover:bg-muted/40">
                         <td className="px-5 py-3 font-mono text-sm">
@@ -530,14 +494,6 @@ export function UsersCard({ users, databases, error, disabled, onRefresh }: User
                               </>
                             )}
                           </div>
-                          {rowError ? (
-                            <p
-                              className="mt-1 max-w-64 truncate text-right text-xs text-red-400"
-                              title={rowError}
-                            >
-                              {rowError}
-                            </p>
-                          ) : null}
                         </td>
                       </tr>
                     );

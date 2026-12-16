@@ -4,15 +4,14 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { FileEntry } from "@/lib/types";
 import { apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { formatBytes } from "@/components/format";
+import { toast } from "@/components/ui/toaster";
 import {
   Archive,
-  Check,
   FileArchive,
   Folder,
   X,
@@ -49,8 +48,6 @@ export function CompressDialog({
   const [filename, setFilename] = useState("");
   const [filenameEdited, setFilenameEdited] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   // Initialize default filename based on selected items
   useEffect(() => {
@@ -65,8 +62,6 @@ export function CompressDialog({
       }
       setFilename(`${baseName}${ext}`);
       setFilenameEdited(false);
-      setError(null);
-      setSuccessNotice(null);
     }
   }, [open, items, format]);
 
@@ -94,14 +89,14 @@ export function CompressDialog({
 
     const trimmed = filename.trim();
     if (!trimmed) {
-      setError("Please enter a name for the archive file.");
+      toast.error("Please enter a name for the archive file.");
       return;
     }
 
     // Target path relative to site root
     const targetRelative = currentPath === "" ? trimmed : `${currentPath}/${trimmed}`;
     if (!isValidWebrootPath(targetRelative)) {
-      setError("Enter a valid archive name without invalid path segments.");
+      toast.error("Enter a valid archive name without invalid path segments.");
       return;
     }
 
@@ -110,8 +105,6 @@ export function CompressDialog({
     );
 
     setBusy(true);
-    setError(null);
-    setSuccessNotice(null);
 
     try {
       await apiPost<{ path: string }>(
@@ -123,13 +116,11 @@ export function CompressDialog({
         },
       );
 
-      setSuccessNotice(`Archive "${trimmed}" created successfully.`);
-      setTimeout(() => {
-        onSuccess();
-        onOpenChange(false);
-      }, 700);
+      toast.success(`Archive "${trimmed}" created`);
+      onSuccess();
+      onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create archive");
+      toast.error(err instanceof Error ? err.message : "Failed to create archive");
     } finally {
       setBusy(false);
     }
@@ -154,7 +145,7 @@ export function CompressDialog({
               </div>
               <div>
                 <Dialog.Title className="text-base font-medium text-foreground">
-                  Compress to Archive
+                  Compress to archive
                 </Dialog.Title>
                 <p id="compress-description" className="text-xs text-muted-foreground">
                   Package selected files and folders into a compressed archive.
@@ -173,16 +164,6 @@ export function CompressDialog({
           </div>
 
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
-            {error ? <Alert variant="error">{error}</Alert> : null}
-            {successNotice ? (
-              <Alert variant="success">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Check size={14} />
-                  {successNotice}
-                </span>
-              </Alert>
-            ) : null}
-
             {/* Selected Items Summary */}
             <div>
               <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">

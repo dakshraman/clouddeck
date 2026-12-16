@@ -29,7 +29,7 @@ import { formatBytes, relativeTime, shortDateTime } from "@/components/format";
 import { PageHeader } from "@/components/page-header";
 import { usePreferences } from "@/components/preferences";
 import { ThemePicker } from "@/components/theme-picker";
-import { Alert, type AlertVariant } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,23 +80,18 @@ interface UpdatesResponse {
   error: string | null;
 }
 
-interface Notice {
-  variant: AlertVariant;
-  text: string;
-}
-
 const INSTALL_COMMAND =
   "curl -fsSL https://github.com/dakshraman/clouddeck/releases/latest/download/install.sh | sudo bash";
 
 const sections = [
   { id: "account", label: "Account", icon: UserRound },
-  { id: "rbac", label: "Users & Sub-Accounts", icon: Users },
-  { id: "fleet", label: "Fleet Nodes", icon: Network },
+  { id: "rbac", label: "Users & sub-accounts", icon: Users },
+  { id: "fleet", label: "Fleet nodes", icon: Network },
   { id: "security", label: "Security", icon: ShieldCheck },
-  { id: "panel-ssl", label: "Panel SSL & Domain", icon: Globe },
-  { id: "two-factor", label: "Two-Factor Auth", icon: KeyRound },
-  { id: "alerts", label: "Alerts & Notifications", icon: BellRing },
-  { id: "tunnel", label: "Cloudflare Tunnel", icon: Cloud },
+  { id: "panel-ssl", label: "Panel SSL & domain", icon: Globe },
+  { id: "two-factor", label: "Two-factor auth", icon: KeyRound },
+  { id: "alerts", label: "Alerts & notifications", icon: BellRing },
+  { id: "tunnel", label: "Cloudflare tunnel", icon: Cloud },
   { id: "appearance", label: "Appearance", icon: Palette },
   { id: "server", label: "Server", icon: Server },
   { id: "updates", label: "Updates", icon: ArrowUpCircle },
@@ -205,22 +200,17 @@ export default function SettingsPage() {
   const [systemRefreshing, setSystemRefreshing] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [systemError, setSystemError] = useState<string | null>(null);
-  const [panelError, setPanelError] = useState<string | null>(null);
   const [updatesFetchError, setUpdatesFetchError] = useState<string | null>(null);
   const [updatesLoading, setUpdatesLoading] = useState(false);
   const [startingUpdate, setStartingUpdate] = useState(false);
-  const [updateNotice, setUpdateNotice] = useState<string | null>(null);
-  const [updateActionError, setUpdateActionError] = useState<string | null>(null);
 
   const [email, setEmail] = useState("");
   const [emailSaving, setEmailSaving] = useState(false);
-  const [emailNotice, setEmailNotice] = useState<Notice | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordSaving, setPasswordSaving] = useState(false);
-  const [passwordNotice, setPasswordNotice] = useState<Notice | null>(null);
 
   const [signingOut, setSigningOut] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -231,8 +221,36 @@ export default function SettingsPage() {
     try {
       const result = await apiFetch<UpdatesResponse>(`/api/updates${refresh ? "?refresh=1" : ""}`);
       setUpdates(result);
+      if (result.error) {
+        toast.warning("Could not check for updates", {
+          id: "settings-updates-error",
+          description: result.error,
+        });
+      } else {
+        toast.dismiss("settings-updates-error");
+        if (refresh) {
+          if (result.latest && result.panelVersion && isNewer(result.latest.version, result.panelVersion)) {
+            toast.info(`CloudDeck v${result.latest.version} is available`, {
+              id: "settings-updates-status",
+            });
+          } else if (result.latest) {
+            toast.success("You are running the latest CloudDeck release", {
+              id: "settings-updates-status",
+            });
+          } else {
+            toast.info("No published release was found", {
+              id: "settings-updates-status",
+            });
+          }
+        }
+      }
     } catch (err) {
-      setUpdatesFetchError(errorMessage(err, "Could not check for updates."));
+      const msg = errorMessage(err, "Could not check for updates.");
+      setUpdatesFetchError(msg);
+      toast.warning("Could not check for updates", {
+        id: "settings-updates-error",
+        description: msg,
+      });
     } finally {
       setUpdatesLoading(false);
     }
@@ -246,9 +264,17 @@ export default function SettingsPage() {
         if (cancelled) return;
         setMe(result);
         setEmail(result.user.email ?? "");
+        toast.dismiss("settings-account-error");
       })
       .catch((err) => {
-        if (!cancelled) setAccountError(errorMessage(err, "Failed to load your account."));
+        if (!cancelled) {
+          const msg = errorMessage(err, "Failed to load your account.");
+          setAccountError(msg);
+          toast.error("Failed to load account", {
+            id: "settings-account-error",
+            description: msg,
+          });
+        }
       })
       .finally(() => {
         if (!cancelled) setAccountLoading(false);
@@ -256,10 +282,18 @@ export default function SettingsPage() {
 
     apiFetch<PanelInfo>("/api/panel")
       .then((result) => {
-        if (!cancelled) setPanel(result);
+        if (!cancelled) {
+          setPanel(result);
+          toast.dismiss("settings-panel-error");
+        }
       })
       .catch((err) => {
-        if (!cancelled) setPanelError(errorMessage(err, "Failed to load panel details."));
+        if (!cancelled) {
+          toast.warning("Failed to load panel details", {
+            id: "settings-panel-error",
+            description: errorMessage(err, "Failed to load panel details."),
+          });
+        }
       });
 
     apiFetch<PanelSSLStatus>("/api/panel/ssl")
@@ -285,9 +319,17 @@ export default function SettingsPage() {
         if (cancelled) return;
         setSystem(result);
         setSystemError(null);
+        toast.dismiss("settings-system-error");
       })
       .catch((err) => {
-        if (!cancelled) setSystemError(errorMessage(err, "Cannot reach the CloudDeck agent."));
+        if (!cancelled) {
+          const msg = errorMessage(err, "Cannot reach the CloudDeck agent.");
+          setSystemError(msg);
+          toast.error("Cannot reach the CloudDeck agent", {
+            id: "settings-system-error",
+            description: msg,
+          });
+        }
       })
       .finally(() => {
         if (!cancelled) setSystemLoading(false);
@@ -306,8 +348,14 @@ export default function SettingsPage() {
     try {
       setSystem(await apiFetch<SystemInfo>("/api/system"));
       setSystemError(null);
+      toast.dismiss("settings-system-error");
     } catch (err) {
-      setSystemError(errorMessage(err, "Cannot reach the CloudDeck agent."));
+      const msg = errorMessage(err, "Cannot reach the CloudDeck agent.");
+      setSystemError(msg);
+      toast.error("Cannot reach the CloudDeck agent", {
+        id: "settings-system-error",
+        description: msg,
+      });
     } finally {
       setSystemRefreshing(false);
     }
@@ -326,8 +374,6 @@ export default function SettingsPage() {
       return;
     }
     setStartingUpdate(true);
-    setUpdateNotice(null);
-    setUpdateActionError(null);
     const before = updates.panelVersion;
     try {
       await apiFetch<{ started: boolean }>("/api/update", {
@@ -335,11 +381,15 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ version: target }),
       });
-      setUpdateNotice(
-        `Updating to v${target}. The panel restarts; this page reloads when it is back.`,
-      );
+      toast.info(`Updating to v${target}…`, {
+        id: "settings-update-status",
+        description: "The panel restarts; this page reloads when it is back.",
+      });
     } catch (err) {
-      setUpdateActionError(errorMessage(err, "The update could not be started."));
+      toast.error("The update could not be started", {
+        id: "settings-update-status",
+        description: errorMessage(err, "The update could not be started."),
+      });
       setStartingUpdate(false);
       return;
     }
@@ -359,9 +409,11 @@ export default function SettingsPage() {
       if (tries >= 60) {
         clearInterval(timer);
         setStartingUpdate(false);
-        setUpdateActionError(
-          "The panel has not reported the new version yet. Check the server, then reload this page.",
-        );
+        toast.error("Update timed out", {
+          id: "settings-update-status",
+          description:
+            "The panel has not reported the new version yet. Check the server, then reload this page.",
+        });
       }
     }, 5000);
   }
@@ -370,7 +422,6 @@ export default function SettingsPage() {
     event.preventDefault();
     if (!me || emailSaving) return;
     setEmailSaving(true);
-    setEmailNotice(null);
     try {
       const result = await apiFetch<MeResponse>("/api/auth/me", {
         method: "PATCH",
@@ -379,14 +430,10 @@ export default function SettingsPage() {
       });
       setMe(result);
       setEmail(result.user.email ?? "");
-      setEmailNotice({
-        variant: "success",
-        text: result.user.email ? "Contact email saved." : "Contact email cleared.",
-      });
+      toast.success(result.user.email ? "Contact email saved" : "Contact email cleared");
     } catch (err) {
-      setEmailNotice({
-        variant: "error",
-        text: errorMessage(err, "Could not save the contact email."),
+      toast.error("Could not save contact email", {
+        description: errorMessage(err, "Could not save the contact email."),
       });
     } finally {
       setEmailSaving(false);
@@ -396,14 +443,13 @@ export default function SettingsPage() {
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (passwordSaving) return;
-    setPasswordNotice(null);
 
     if (newPassword.length < 8) {
-      setPasswordNotice({ variant: "error", text: "The new password must be at least 8 characters." });
+      toast.error("The new password must be at least 8 characters");
       return;
     }
     if (newPassword !== confirmPassword) {
-      setPasswordNotice({ variant: "error", text: "The new passwords do not match." });
+      toast.error("The new passwords do not match");
       return;
     }
 
@@ -423,14 +469,12 @@ export default function SettingsPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordNotice({
-        variant: "success",
-        text: "Password changed. Use the new password the next time you sign in.",
+      toast.success("Password changed", {
+        description: "Use the new password the next time you sign in.",
       });
     } catch (err) {
-      setPasswordNotice({
-        variant: "error",
-        text: errorMessage(err, "Could not change the password."),
+      toast.error("Could not change password", {
+        description: errorMessage(err, "Could not change the password."),
       });
     } finally {
       setPasswordSaving(false);
@@ -507,7 +551,7 @@ export default function SettingsPage() {
                 <Skeleton className="h-9 w-full max-w-md" />
               </div>
             ) : accountError ? (
-              <Alert variant="error">{accountError}</Alert>
+              <p className="text-sm text-muted-foreground">{accountError}</p>
             ) : me ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center gap-3">
@@ -543,7 +587,6 @@ export default function SettingsPage() {
                       value={email}
                       onChange={(event) => {
                         setEmail(event.target.value);
-                        setEmailNotice(null);
                       }}
                       placeholder="you@example.com"
                       autoComplete="email"
@@ -553,9 +596,6 @@ export default function SettingsPage() {
                       Save email
                     </Button>
                   </div>
-                  {emailNotice ? (
-                    <Alert variant={emailNotice.variant}>{emailNotice.text}</Alert>
-                  ) : null}
                 </form>
               </div>
             ) : null}
@@ -585,7 +625,6 @@ export default function SettingsPage() {
                     value={currentPassword}
                     onChange={(event) => {
                       setCurrentPassword(event.target.value);
-                      setPasswordNotice(null);
                     }}
                     autoComplete="current-password"
                     required
@@ -599,7 +638,6 @@ export default function SettingsPage() {
                     value={newPassword}
                     onChange={(event) => {
                       setNewPassword(event.target.value);
-                      setPasswordNotice(null);
                     }}
                     autoComplete="new-password"
                     minLength={8}
@@ -614,7 +652,6 @@ export default function SettingsPage() {
                     value={confirmPassword}
                     onChange={(event) => {
                       setConfirmPassword(event.target.value);
-                      setPasswordNotice(null);
                     }}
                     autoComplete="new-password"
                     minLength={8}
@@ -635,9 +672,6 @@ export default function SettingsPage() {
                   At least 8 characters. Your current session stays signed in.
                 </p>
               </div>
-              {passwordNotice ? (
-                <Alert variant={passwordNotice.variant}>{passwordNotice.text}</Alert>
-              ) : null}
             </form>
 
             <div className="my-5 h-px bg-border" />
@@ -968,7 +1002,12 @@ export default function SettingsPage() {
                 ))}
               </div>
             ) : systemError ? (
-              <Alert variant="error">{systemError}</Alert>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-sm text-muted-foreground">{systemError}</span>
+                <Button variant="secondary" size="sm" onClick={() => void refreshSystem()}>
+                  Retry
+                </Button>
+              </div>
             ) : system ? (
               <>
                 <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -1008,12 +1047,6 @@ export default function SettingsPage() {
                     {panel ? `CloudDeck v${panel.version} · Node ${panel.nodeVersion}` : "—"}
                   </Fact>
                 </div>
-
-                {panelError ? (
-                  <Alert variant="warning" className="mt-4">
-                    {panelError}
-                  </Alert>
-                ) : null}
               </>
             ) : null}
           </SectionCard>
@@ -1051,53 +1084,52 @@ export default function SettingsPage() {
 
             <div className="mt-4">
               {updateError ? (
-                <Alert variant="warning">
-                  Could not check GitHub for the latest release ({updateError}). The server may be
-                  offline or GitHub unreachable.
-                </Alert>
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+                  <span>
+                    Could not check GitHub for the latest release ({updateError}). The server may be
+                    offline or GitHub unreachable.
+                  </span>
+                </div>
               ) : !updates ? (
                 <Skeleton className="h-10 w-full" />
               ) : updateAvailable && updates.latest ? (
-                <Alert variant="info">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+                    <Badge variant="indigo">Update available</Badge>
                     <span>
-                      CloudDeck v{updates.latest.version} is available. You are running v
-                      {panelVersion}.
+                      CloudDeck v{updates.latest.version} is available (running v{panelVersion}).
                     </span>
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      loading={startingUpdate}
-                      disabled={startingUpdate}
-                      onClick={() => void onInstallUpdate()}
-                    >
-                      <ArrowUpCircle size={13} aria-hidden="true" />
-                      Update now
-                    </Button>
                   </div>
-                </Alert>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    loading={startingUpdate}
+                    disabled={startingUpdate}
+                    onClick={() => void onInstallUpdate()}
+                  >
+                    <ArrowUpCircle size={13} aria-hidden="true" />
+                    Update now
+                  </Button>
+                </div>
               ) : runningAhead && updates.latest ? (
-                <Alert variant="success">
-                  You are running a newer build (v{panelVersion}) than the latest published
-                  release (v{updates.latest.version}).
-                </Alert>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-foreground">
+                  <Badge variant="green">Ahead</Badge>
+                  <span>
+                    Running a newer build (v{panelVersion}) than the latest published release (v
+                    {updates.latest.version}).
+                  </span>
+                </div>
               ) : updates.latest ? (
-                <Alert variant="success">You are running the latest CloudDeck release.</Alert>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-foreground">
+                  <Badge variant="green">Up to date</Badge>
+                  <span>You are running the latest CloudDeck release.</span>
+                </div>
               ) : (
-                <Alert variant="info">No published release was found.</Alert>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+                  <span>No published release was found.</span>
+                </div>
               )}
             </div>
-
-            {updateNotice ? (
-              <Alert variant="success" className="mt-3">
-                {updateNotice}
-              </Alert>
-            ) : null}
-            {updateActionError ? (
-              <Alert variant="error" className="mt-3">
-                {updateActionError}
-              </Alert>
-            ) : null}
 
             <div className="mt-5 rounded-lg border border-border bg-background/50">
               <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">

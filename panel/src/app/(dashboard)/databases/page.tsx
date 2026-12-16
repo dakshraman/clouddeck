@@ -11,11 +11,12 @@ import type {
   PmaStatusResponse,
 } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { DatabasesCard } from "@/components/databases/databases-card";
 import { UsersCard } from "@/components/databases/users-card";
@@ -47,13 +48,19 @@ export default function DatabasesPage() {
     try {
       statusVal = await apiFetch<MySQLStatus>("/api/mysql/status");
       setStatus(statusVal);
+      toast.dismiss("mysql-agent-error");
     } catch (err) {
-      setState("error");
-      setErrorMessage(
+      const msg =
         err instanceof Error
           ? err.message
-          : "Cannot reach the CloudDeck agent",
-      );
+          : "Cannot reach the CloudDeck agent";
+      setState("error");
+      setErrorMessage(msg);
+      toast.error("Cannot reach the CloudDeck agent", {
+        id: "mysql-agent-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
       return;
     }
 
@@ -62,6 +69,11 @@ export default function DatabasesPage() {
       setUsers([]);
       setDatabasesError(null);
       setUsersError(null);
+      toast.info("MariaDB/MySQL is unavailable", {
+        id: "mysql-unavailable",
+        description:
+          "Database and user management is disabled. Check that the database server is running and agent credentials are configured.",
+      });
       try {
         const pma = await apiFetch<PmaStatusResponse>("/api/phpmyadmin/status");
         setPmaStatus(pma);
@@ -69,6 +81,7 @@ export default function DatabasesPage() {
       setState("ready");
       return;
     }
+    toast.dismiss("mysql-unavailable");
 
     const [databasesResult, usersResult, pmaResult] = await Promise.allSettled([
       apiFetch<MySQLListDatabasesResponse>("/api/mysql/databases"),
@@ -171,7 +184,7 @@ export default function DatabasesPage() {
           }`}
         >
           <Zap size={15} />
-          Redis (Server-Wide)
+          Redis (server-wide)
         </button>
       </div>
 
@@ -181,39 +194,18 @@ export default function DatabasesPage() {
         <RedisCard />
       ) : (
         <>
-
-      {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
-      ) : null}
-
-      {state === "ready" && status && !status.available ? (
-        <Alert variant="info" className="mb-6">
-          <p>The agent cannot reach MariaDB/MySQL.</p>
-          <p className="mt-1">
-            Database and user management is disabled. Make sure the database server is running, and
-            check the agent configuration: the client binary path (
-            <code className="rounded bg-background/60 px-1 py-0.5 font-mono text-xs text-foreground">
-              AGENT_MYSQL_BIN
-            </code>
-            ) and the root credentials (
-            <code className="rounded bg-background/60 px-1 py-0.5 font-mono text-xs text-foreground">
-              AGENT_MYSQL_ROOT_USER
-            </code>{" "}
-            /{" "}
-            <code className="rounded bg-background/60 px-1 py-0.5 font-mono text-xs text-foreground">
-              AGENT_MYSQL_ROOT_PASSWORD
-            </code>
-            ) may need to be configured.
-          </p>
-        </Alert>
-      ) : null}
+          {state === "error" ? (
+            <EmptyState
+              icon={Database}
+              title="Cannot reach the CloudDeck agent"
+              description={errorMessage ?? "Unable to check MariaDB/MySQL status."}
+              action={
+                <Button variant="secondary" size="md" onClick={() => void load()}>
+                  Retry
+                </Button>
+              }
+            />
+          ) : null}
 
       {state === "loading" ? (
         <div className="space-y-6">

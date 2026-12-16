@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 import type { MaskedVaultKey, VaultKeysResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import { CheckCircle2, Eye, EyeOff, KeyRound, Lock, RefreshCw, Save } from "lucide-react";
 
 interface KeyMeta {
@@ -55,17 +55,16 @@ export function ApiKeyVaultCard() {
   const [showSecret, setShowSecret] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await apiFetch<VaultKeysResponse>("/api/agents/keys");
       setKeys(res.keys || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load keys from vault.");
+      toast.error(err instanceof Error ? err.message : "Failed to load keys from vault.", {
+        id: "vault-load-error",
+      });
     } finally {
       setLoading(false);
     }
@@ -78,8 +77,6 @@ export function ApiKeyVaultCard() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError(null);
-    setNotice(null);
 
     // Filter out empty or whitespace only strings
     const payload: Record<string, string> = {};
@@ -91,11 +88,11 @@ export function ApiKeyVaultCard() {
 
     try {
       await apiPost("/api/agents/keys", payload);
-      setNotice("API credentials safely updated in server vault!");
+      toast.success("API credentials updated in server vault");
       setDraftValues({});
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save API keys.");
+      toast.error(err instanceof Error ? err.message : "Failed to save API keys.");
     } finally {
       setSaving(false);
     }
@@ -120,7 +117,7 @@ export function ApiKeyVaultCard() {
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <CardTitle className="text-base font-medium">AI Provider Key Vault</CardTitle>
+              <CardTitle className="text-base font-medium">AI provider key vault</CardTitle>
               <Badge variant="neutral" className="text-[11px]">
                 {configuredCount} configured
               </Badge>
@@ -143,17 +140,6 @@ export function ApiKeyVaultCard() {
       </CardHeader>
 
       <CardBody>
-        {notice ? (
-          <Alert variant="success" className="mb-4">
-            {notice}
-          </Alert>
-        ) : null}
-        {error ? (
-          <Alert variant="error" className="mb-4">
-            {error}
-          </Alert>
-        ) : null}
-
         <form onSubmit={handleSave} className="grid gap-4">
           <div className="grid gap-4 md:grid-cols-2">
             {keys.map((k) => {
@@ -225,7 +211,7 @@ export function ApiKeyVaultCard() {
               disabled={loading || Object.keys(draftValues).length === 0}
             >
               <Save size={14} aria-hidden="true" />
-              Save Vault Credentials
+              Save vault credentials
             </Button>
           </div>
         </form>

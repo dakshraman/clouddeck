@@ -7,7 +7,6 @@ import type {
   SecurityStatus,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/page-header";
 import { AiSecurityPostureCard } from "@/components/security/ai-security-posture-card";
 import { cn } from "@/components/ui/cn";
+import { toast } from "@/components/ui/toaster";
 import {
   Ban,
   CircleCheck,
@@ -56,8 +56,6 @@ function checkVariant(status: string): BadgeVariant {
 export function SecurityView() {
   const [security, setSecurity] = useState<SecurityStatus | null>(null);
   const [firewall, setFirewall] = useState<FirewallStatus | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -68,9 +66,12 @@ export function SecurityView() {
       ]);
       setSecurity(secData);
       setFirewall(fwData);
-      setError(null);
+      toast.dismiss("security-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load security status");
+      toast.error(err instanceof Error ? err.message : "Failed to load security status", {
+        id: "security-load-error",
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -80,7 +81,6 @@ export function SecurityView() {
 
   async function toggleFirewall(enabled: boolean) {
     setBusy("firewall");
-    setActionError(null);
     try {
       const data = await apiFetch<FirewallStatus>("/api/firewall", {
         method: "PUT",
@@ -88,8 +88,9 @@ export function SecurityView() {
         body: JSON.stringify({ enabled }),
       });
       setFirewall(data);
+      toast.success(enabled ? "Firewall enabled" : "Firewall disabled");
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to update the firewall");
+      toast.error(err instanceof Error ? err.message : "Failed to update the firewall");
     } finally {
       setBusy(null);
     }
@@ -97,12 +98,12 @@ export function SecurityView() {
 
   async function addRule(body: { port: number; protocol: string; action: string; from?: string; comment?: string }) {
     setBusy("rule");
-    setActionError(null);
     try {
       await apiPost<FirewallRule>("/api/firewall/rules", body);
       setFirewall(await apiFetch<FirewallStatus>("/api/firewall"));
+      toast.success(`Firewall rule added (${body.port}/${body.protocol})`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to add the rule");
+      toast.error(err instanceof Error ? err.message : "Failed to add the rule");
     } finally {
       setBusy(null);
     }
@@ -111,12 +112,12 @@ export function SecurityView() {
   async function deleteRule(rule: FirewallRule) {
     if (!window.confirm(`Delete the ${rule.action} rule for ${rule.port}/${rule.protocol}?`)) return;
     setBusy(rule.id);
-    setActionError(null);
     try {
       await apiFetch(`/api/firewall/rules/${encodeURIComponent(rule.id)}`, { method: "DELETE" });
       setFirewall(await apiFetch<FirewallStatus>("/api/firewall"));
+      toast.success(`Firewall rule deleted (${rule.port}/${rule.protocol})`);
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to delete the rule");
+      toast.error(err instanceof Error ? err.message : "Failed to delete the rule");
     } finally {
       setBusy(null);
     }
@@ -124,31 +125,15 @@ export function SecurityView() {
 
   async function unban(jail: string, ip: string) {
     setBusy(`${jail}/${ip}`);
-    setActionError(null);
     try {
       await apiPost("/api/security", { jail, ip });
+      toast.success(`Unbanned ${ip} from ${jail}`);
       await load();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to unban the address");
+      toast.error(err instanceof Error ? err.message : "Failed to unban the address");
     } finally {
       setBusy(null);
     }
-  }
-
-  if (error) {
-    return (
-      <>
-        <PageHeader title="Security" description="Firewall, brute-force protection and WAF status." />
-        <Alert variant="error">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
-      </>
-    );
   }
 
   if (security === null || firewall === null) {
@@ -174,12 +159,6 @@ export function SecurityView() {
           </Button>
         }
       />
-
-      {actionError ? (
-        <Alert variant="error" className="mb-5">
-          {actionError}
-        </Alert>
-      ) : null}
 
       <div className="grid gap-6">
         <AiSecurityPostureCard />

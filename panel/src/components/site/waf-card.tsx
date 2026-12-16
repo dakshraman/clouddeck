@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WafInfo } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,19 +25,22 @@ export function WafCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/waf`;
 
   const [info, setInfo] = useState<WafInfo | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [toggling, setToggling] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<WafInfo>(base);
       setInfo(data);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load the WAF status");
+      setLoadFailed(true);
+      toast.error("Failed to load WAF status", {
+        id: `site-waf-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch WAF status",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -45,7 +48,6 @@ export function WafCard({ domain }: { domain: string }) {
 
   async function onToggle(enabled: boolean) {
     setToggling(true);
-    setSaveError(null);
     try {
       const data = await apiFetch<WafInfo>(base, {
         method: "PUT",
@@ -53,8 +55,11 @@ export function WafCard({ domain }: { domain: string }) {
         body: JSON.stringify({ enabled }),
       });
       setInfo(data);
+      toast.success(data.enabled ? "WAF enabled" : "WAF disabled", { description: domain });
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "Failed to update the WAF setting");
+      toast.error("Failed to update WAF setting", {
+        description: error instanceof Error ? error.message : "Could not update WAF",
+      });
     } finally {
       setToggling(false);
     }
@@ -73,15 +78,13 @@ export function WafCard({ domain }: { domain: string }) {
         <Shield size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </CardHeader>
       <CardBody className="grid gap-4">
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load WAF status.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : info === null ? (
           <div className="grid gap-2">
             <Skeleton className="h-5 w-48" />
@@ -111,8 +114,6 @@ export function WafCard({ domain }: { domain: string }) {
             {info.note ? <p className="text-xs text-muted-foreground">{info.note}</p> : null}
           </>
         )}
-
-        {saveError ? <Alert variant="error">{saveError}</Alert> : null}
       </CardBody>
     </Card>
   );

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { WebmailSsoResponse, WebmailStatus } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,11 +16,8 @@ export function WebmailCard() {
   const [loading, setLoading] = useState(true);
   const [installing, setInstalling] = useState(false);
   const [launching, setLaunching] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<WebmailStatus>("/api/mail/webmail/status");
       setData(res);
@@ -42,14 +39,15 @@ export function WebmailCard() {
 
   async function handleInstall() {
     setInstalling(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/mail/webmail/install", { client: "roundcube" });
-      setNotice("Roundcube Webmail installed and configured successfully.");
+      toast.success("Roundcube Webmail installed", "Configured and ready for mailbox logins.");
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to install webmail client.");
+      toast.error(
+        "Failed to install webmail",
+        err instanceof Error ? err.message : "Failed to install webmail client.",
+      );
     } finally {
       setInstalling(false);
     }
@@ -57,7 +55,6 @@ export function WebmailCard() {
 
   async function handleLaunch() {
     setLaunching(true);
-    setError(null);
     try {
       const res = await apiPost<WebmailSsoResponse>("/api/mail/webmail/sso", {});
       const targetUrl = res.url || data?.url || "/webmail";
@@ -117,23 +114,6 @@ export function WebmailCard() {
       </CardHeader>
 
       <CardBody className="grid gap-4">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <Skeleton className="h-14 w-full" />
         ) : (

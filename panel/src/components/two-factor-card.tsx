@@ -4,12 +4,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Check, CheckCircle2, Copy, KeyRound, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { apiFetch, readError } from "@/components/api";
-import { Alert, type AlertVariant } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toaster";
 
 interface SetupData {
   secret: string;
@@ -25,23 +25,19 @@ interface TwoFactorCardProps {
 
 export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFactorCardProps) {
   const [enabled, setEnabled] = useState(initialEnabled);
-  const [notice, setNotice] = useState<{ variant: AlertVariant; text: string } | null>(null);
 
   // Enable modal state
   const [enableOpen, setEnableOpen] = useState(false);
   const [setupLoading, setSetupLoading] = useState(false);
   const [setupData, setSetupData] = useState<SetupData | null>(null);
-  const [setupError, setSetupError] = useState<string | null>(null);
   const [confirmCode, setConfirmCode] = useState("");
   const [enableSubmitting, setEnableSubmitting] = useState(false);
-  const [enableError, setEnableError] = useState<string | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
 
   // Disable modal state
   const [disableOpen, setDisableOpen] = useState(false);
   const [disablePassword, setDisablePassword] = useState("");
   const [disableSubmitting, setDisableSubmitting] = useState(false);
-  const [disableError, setDisableError] = useState<string | null>(null);
 
   useEffect(() => {
     setEnabled(initialEnabled);
@@ -50,8 +46,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
   async function openEnableModal() {
     setEnableOpen(true);
     setSetupLoading(true);
-    setSetupError(null);
-    setEnableError(null);
     setConfirmCode("");
     setCopiedSecret(false);
 
@@ -59,9 +53,10 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
       const data = await apiFetch<SetupData>("/api/auth/2fa");
       setSetupData(data);
     } catch (err) {
-      setSetupError(
+      toast.error(
         err instanceof Error ? err.message : "Failed to generate two-factor configuration.",
       );
+      setEnableOpen(false);
     } finally {
       setSetupLoading(false);
     }
@@ -83,7 +78,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
     if (!setupData?.secret || enableSubmitting) return;
 
     setEnableSubmitting(true);
-    setEnableError(null);
 
     try {
       const res = await fetch("/api/auth/2fa", {
@@ -96,19 +90,19 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
       });
 
       if (!res.ok) {
-        setEnableError(await readError(res));
+        toast.error(await readError(res));
         return;
       }
 
       setEnabled(true);
       onStatusChange?.(true);
       setEnableOpen(false);
-      setNotice({
-        variant: "success",
-        text: "Two-factor authentication has been enabled. You will need your authenticator app next time you sign in.",
-      });
+      toast.success(
+        "Two-factor authentication enabled",
+        "You will need your authenticator app next time you sign in.",
+      );
     } catch {
-      setEnableError("Cannot reach the panel. Check your connection and try again.");
+      toast.error("Cannot reach the panel. Check your connection and try again.");
     } finally {
       setEnableSubmitting(false);
     }
@@ -117,7 +111,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
   function openDisableModal() {
     setDisableOpen(true);
     setDisablePassword("");
-    setDisableError(null);
   }
 
   async function handleConfirmDisable(event: FormEvent<HTMLFormElement>) {
@@ -125,7 +118,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
     if (disableSubmitting) return;
 
     setDisableSubmitting(true);
-    setDisableError(null);
 
     try {
       const res = await fetch("/api/auth/2fa", {
@@ -135,19 +127,16 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
       });
 
       if (!res.ok) {
-        setDisableError(await readError(res));
+        toast.error(await readError(res));
         return;
       }
 
       setEnabled(false);
       onStatusChange?.(false);
       setDisableOpen(false);
-      setNotice({
-        variant: "info",
-        text: "Two-factor authentication has been disabled.",
-      });
+      toast.info("Two-factor authentication disabled");
     } catch {
-      setDisableError("Cannot reach the panel. Check your connection and try again.");
+      toast.error("Cannot reach the panel. Check your connection and try again.");
     } finally {
       setDisableSubmitting(false);
     }
@@ -163,7 +152,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 <ShieldCheck size={16} aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <CardTitle>Two-Factor Authentication (2FA)</CardTitle>
+                <CardTitle>Two-factor authentication (2FA)</CardTitle>
                 <CardDescription>
                   Protect your panel account with a time-based one-time password (TOTP RFC 6238).
                 </CardDescription>
@@ -177,7 +166,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
               )}
             </div>
           </CardHeader>
-          <CardBody className="space-y-4">
+          <CardBody>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-foreground">
@@ -204,8 +193,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 )}
               </div>
             </div>
-
-            {notice ? <Alert variant={notice.variant}>{notice.text}</Alert> : null}
           </CardBody>
         </Card>
       </section>
@@ -222,7 +209,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 </div>
                 <div>
                   <Dialog.Title className="text-base font-medium text-foreground">
-                    Enable Two-Factor Authentication
+                    Enable two-factor authentication
                   </Dialog.Title>
                   <Dialog.Description className="text-xs text-muted-foreground">
                     Scan the QR code with your authenticator app.
@@ -244,15 +231,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
               <div className="mt-6 flex flex-col items-center gap-4">
                 <Skeleton className="h-48 w-48 rounded-lg" />
                 <Skeleton className="h-10 w-full rounded-lg" />
-              </div>
-            ) : setupError ? (
-              <div className="mt-4 space-y-4">
-                <Alert variant="error">{setupError}</Alert>
-                <div className="flex justify-end">
-                  <Button variant="ghost" onClick={() => setEnableOpen(false)}>
-                    Close
-                  </Button>
-                </div>
               </div>
             ) : setupData ? (
               <form onSubmit={handleConfirmEnable} className="mt-5 space-y-5">
@@ -315,8 +293,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                   </p>
                 </div>
 
-                {enableError ? <Alert variant="error">{enableError}</Alert> : null}
-
                 <div className="flex justify-end gap-2 border-t border-border pt-4">
                   <Button
                     type="button"
@@ -333,7 +309,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                     disabled={confirmCode.trim().length !== 6 || enableSubmitting}
                   >
                     <CheckCircle2 size={14} aria-hidden="true" />
-                    Confirm & Enable
+                    Confirm &amp; enable
                   </Button>
                 </div>
               </form>
@@ -354,7 +330,7 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                 </div>
                 <div>
                   <Dialog.Title className="text-base font-medium text-foreground">
-                    Disable Two-Factor Authentication
+                    Disable two-factor authentication
                   </Dialog.Title>
                   <Dialog.Description className="text-xs text-muted-foreground">
                     Enter your current password to confirm removal.
@@ -391,8 +367,6 @@ export function TwoFactorCard({ initialEnabled = false, onStatusChange }: TwoFac
                   disabled={disableSubmitting}
                 />
               </div>
-
-              {disableError ? <Alert variant="error">{disableError}</Alert> : null}
 
               <div className="flex justify-end gap-2 border-t border-border pt-4">
                 <Button

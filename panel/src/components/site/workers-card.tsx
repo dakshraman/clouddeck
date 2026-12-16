@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiDelete, apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -67,7 +67,7 @@ export function WorkersCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/workers`;
 
   const [workers, setWorkers] = useState<SiteWorker[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const [name, setName] = useState("");
   const [command, setCommand] = useState("");
@@ -76,24 +76,26 @@ export function WorkersCard({ domain }: { domain: string }) {
   const [user, setUser] = useState("");
   const [autoRestart, setAutoRestart] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
   const [pendingKey, setPendingKey] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const [logsWorker, setLogsWorker] = useState<string | null>(null);
   const [logLines, setLogLines] = useState<string[]>([]);
   const [logsLoading, setLogsLoading] = useState(false);
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteWorkersResponse>(base);
       setWorkers(data.workers ?? []);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load workers");
+      setLoadFailed(true);
+      toast.error("Failed to load workers", {
+        id: `site-workers-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch workers",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -102,12 +104,13 @@ export function WorkersCard({ domain }: { domain: string }) {
   async function onCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!name.trim() || !command.trim()) {
-      setFormError("Worker name and command are required.");
+      toast.error("Missing required fields", {
+        description: "Worker name and command are required.",
+      });
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       const procs = Math.max(1, parseInt(numProcs, 10) || 1);
       await apiPost<SiteWorkerResponse>(base, {
@@ -118,6 +121,7 @@ export function WorkersCard({ domain }: { domain: string }) {
         user: user.trim(),
         autoRestart,
       });
+      toast.success("Worker created", { description: name.trim() });
       setName("");
       setCommand("");
       setNumProcs("1");
@@ -125,7 +129,9 @@ export function WorkersCard({ domain }: { domain: string }) {
       setUser("");
       await load();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to create worker");
+      toast.error("Failed to create worker", {
+        description: error instanceof Error ? error.message : "Could not create worker",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -133,22 +139,17 @@ export function WorkersCard({ domain }: { domain: string }) {
 
   async function onAction(workerName: string, action: "start" | "stop" | "restart") {
     setPendingKey(`${workerName}:${action}`);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[workerName];
-      return next;
-    });
     try {
       await apiPost<SiteWorkerResponse>(
         `${base}/${encodeURIComponent(workerName)}/${action}`,
         {},
       );
+      toast.success(`Worker ${action}ed`, { description: workerName });
       await load();
     } catch (error) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [workerName]: error instanceof Error ? error.message : `Failed to ${action} worker`,
-      }));
+      toast.error(`Failed to ${action} ${workerName}`, {
+        description: error instanceof Error ? error.message : `Could not ${action} worker`,
+      });
     } finally {
       setPendingKey(null);
     }
@@ -156,23 +157,18 @@ export function WorkersCard({ domain }: { domain: string }) {
 
   async function onDelete(workerName: string) {
     setPendingKey(`${workerName}:delete`);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[workerName];
-      return next;
-    });
     try {
       await apiDelete(`${base}/${encodeURIComponent(workerName)}`);
       if (logsWorker === workerName) {
         setLogsWorker(null);
         setLogLines([]);
       }
+      toast.success("Worker deleted", { description: workerName });
       await load();
     } catch (error) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [workerName]: error instanceof Error ? error.message : "Failed to delete worker",
-      }));
+      toast.error(`Failed to delete ${workerName}`, {
+        description: error instanceof Error ? error.message : "Could not delete worker",
+      });
     } finally {
       setPendingKey(null);
     }
@@ -221,9 +217,14 @@ export function WorkersCard({ domain }: { domain: string }) {
       </CardHeader>
 
       <CardBody className="space-y-5">
-        {loadError && <Alert variant="error">{loadError}</Alert>}
-
-        {workers === null ? (
+        {loadFailed && workers === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load workers.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
+        ) : workers === null ? (
           <div className="space-y-2">
             <Skeleton className="h-14 w-full" />
             <Skeleton className="h-14 w-full" />
@@ -236,7 +237,6 @@ export function WorkersCard({ domain }: { domain: string }) {
           <div className="divide-y divide-border rounded-lg border border-border">
             {workers.map((w) => {
               const isBusy = pendingKey?.startsWith(`${w.name}:`) ?? false;
-              const rowErr = rowErrors[w.name];
               return (
                 <div key={w.name} className="space-y-2 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -318,8 +318,6 @@ export function WorkersCard({ domain }: { domain: string }) {
                     <span>Auto-restart: {w.autoRestart ? "yes" : "no"}</span>
                   </div>
 
-                  {rowErr && <Alert variant="error">{rowErr}</Alert>}
-
                   {logsWorker === w.name && (
                     <div className="mt-2 rounded-md border border-border bg-muted/40 p-3">
                       <div className="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
@@ -349,8 +347,7 @@ export function WorkersCard({ domain }: { domain: string }) {
         )}
 
         <form onSubmit={(e) => void onCreate(e)} className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-          <div className="text-sm font-medium">Add Background Worker</div>
-          {formError && <Alert variant="error">{formError}</Alert>}
+          <div className="text-sm font-medium">Add background worker</div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">

@@ -9,7 +9,7 @@ import type {
   CloudStorageProvider,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,9 +86,6 @@ export function CloudDestinationsCard() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
 
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // Form State
   const [provider, setProvider] = useState<CloudStorageProvider>("cloudflare-r2");
   const [name, setName] = useState("Cloudflare R2 Daily");
@@ -100,7 +97,6 @@ export function CloudDestinationsCard() {
   const [prefix, setPrefix] = useState("clouddeck-backups/");
 
   const loadDestinations = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<BackupDestinationListResponse>("/api/backups/destinations");
       setDestinations(res.destinations || []);
@@ -124,12 +120,13 @@ export function CloudDestinationsCard() {
 
   async function handleTest() {
     if (!bucket.trim() || !accessKey.trim() || !secretKey.trim()) {
-      setError("Bucket name, access key, and secret key are required to test the connection.");
+      toast.error(
+        "Missing required fields",
+        "Bucket name, access key, and secret key are required to test the connection.",
+      );
       return;
     }
     setTesting(true);
-    setError(null);
-    setNotice(null);
     try {
       const payload: BackupDestinationTestRequest = {
         provider,
@@ -144,9 +141,15 @@ export function CloudDestinationsCard() {
         "/api/backups/destinations/test",
         payload,
       );
-      setNotice(res.message || "Connection verified! S3 credentials and bucket write access confirmed.");
+      toast.success(
+        "Connection verified",
+        res.message || "S3 credentials and bucket write access confirmed.",
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to connect to cloud storage destination.");
+      toast.error(
+        "Connection test failed",
+        err instanceof Error ? err.message : "Failed to connect to cloud storage destination.",
+      );
     } finally {
       setTesting(false);
     }
@@ -155,12 +158,10 @@ export function CloudDestinationsCard() {
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || !bucket.trim() || !accessKey.trim() || !secretKey.trim()) {
-      setError("Please fill out all required destination fields.");
+      toast.error("Missing required fields", "Please fill out all required destination fields.");
       return;
     }
     setSaving(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/backups/destinations", {
         name: name.trim(),
@@ -172,13 +173,16 @@ export function CloudDestinationsCard() {
         secretKey: secretKey.trim(),
         prefix: prefix.trim() || undefined,
       });
-      setNotice(`Destination "${name}" configured successfully!`);
+      toast.success(`Destination "${name}" saved`);
       setShowAddForm(false);
       // Reset sensitive fields
       setSecretKey("");
       await loadDestinations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save cloud storage destination.");
+      toast.error(
+        "Failed to save destination",
+        err instanceof Error ? err.message : "Failed to save cloud storage destination.",
+      );
     } finally {
       setSaving(false);
     }
@@ -186,16 +190,17 @@ export function CloudDestinationsCard() {
 
   async function handleDelete(id: string) {
     setDeletingId(id);
-    setError(null);
-    setNotice(null);
     try {
       await fetch(`/api/backups/destinations/${encodeURIComponent(id)}`, {
         method: "DELETE",
       });
-      setNotice("Storage destination deleted.");
+      toast.success("Storage destination deleted");
       await loadDestinations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove destination.");
+      toast.error(
+        "Failed to remove destination",
+        err instanceof Error ? err.message : "Failed to remove destination.",
+      );
     } finally {
       setDeletingId(null);
     }
@@ -230,23 +235,6 @@ export function CloudDestinationsCard() {
       </CardHeader>
 
       <CardBody className="grid gap-6">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {/* Add Destination Form with 1-Click Presets */}
         {showAddForm && (
           <div className="rounded-lg border border-border/80 bg-muted/20 p-5 space-y-4">

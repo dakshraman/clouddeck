@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { GlobalTunnelStatus } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toaster";
 import {
   Cloud,
   Eye,
@@ -28,20 +28,23 @@ export function CloudflareTunnelCard() {
   const [showToken, setShowToken] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
-    setError(null);
     try {
       const data = await apiFetch<GlobalTunnelStatus>("/api/tunnel/status");
       setStatus(data);
       if (data.token) {
         setToken(data.token);
       }
+      toast.dismiss("tunnel-load-error");
+      if (data.error) {
+        toast.error(`Daemon error: ${data.error}`, { id: "tunnel-daemon-error" });
+      } else {
+        toast.dismiss("tunnel-daemon-error");
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load Cloudflare Tunnel status";
-      setError(msg);
+      toast.error(msg, { id: "tunnel-load-error" });
     } finally {
       setLoading(false);
     }
@@ -54,13 +57,11 @@ export function CloudflareTunnelCard() {
   async function handleSaveToken(e?: FormEvent) {
     if (e) e.preventDefault();
     if (!token.trim()) {
-      setError("Cloudflare Tunnel token cannot be empty");
+      toast.error("Cloudflare Tunnel token cannot be empty");
       return;
     }
 
     setSaving(true);
-    setError(null);
-    setNotice(null);
 
     try {
       const updated = await apiPost<GlobalTunnelStatus>("/api/tunnel/config", {
@@ -68,11 +69,10 @@ export function CloudflareTunnelCard() {
         autoStart: true,
       });
       setStatus(updated);
-      setNotice("Cloudflare Tunnel token saved successfully.");
-      setTimeout(() => setNotice(null), 4000);
+      toast.success("Cloudflare Tunnel token saved");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to save Cloudflare Tunnel token";
-      setError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -80,19 +80,17 @@ export function CloudflareTunnelCard() {
 
   async function handleToggleDaemon() {
     if (!status?.configured && !token.trim()) {
-      setError("Please save a Cloudflare Tunnel token before starting the tunnel.");
+      toast.error("Please save a Cloudflare Tunnel token before starting the tunnel.");
       return;
     }
 
     setToggling(true);
-    setError(null);
-    setNotice(null);
 
     try {
       if (status?.running) {
         const updated = await apiPost<GlobalTunnelStatus>("/api/tunnel/stop", {});
         setStatus(updated);
-        setNotice("Cloudflare Tunnel daemon stopped.");
+        toast.success("Cloudflare Tunnel daemon stopped");
       } else {
         // If token in input hasn't been saved yet, save it first
         if (token.trim() && token.trim() !== status?.token) {
@@ -100,12 +98,11 @@ export function CloudflareTunnelCard() {
         }
         const updated = await apiPost<GlobalTunnelStatus>("/api/tunnel/start", {});
         setStatus(updated);
-        setNotice("Cloudflare Tunnel daemon started successfully.");
+        toast.success("Cloudflare Tunnel daemon started");
       }
-      setTimeout(() => setNotice(null), 4000);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to change tunnel daemon state";
-      setError(msg);
+      toast.error(msg);
     } finally {
       setToggling(false);
     }
@@ -158,24 +155,6 @@ export function CloudflareTunnelCard() {
       </CardHeader>
 
       <CardBody className="space-y-6">
-        {error ? (
-          <Alert variant="error">
-            <p>{error}</p>
-          </Alert>
-        ) : null}
-
-        {notice ? (
-          <Alert variant="success">
-            <p>{notice}</p>
-          </Alert>
-        ) : null}
-
-        {status?.error && (
-          <Alert variant="error">
-            <p><strong>Daemon Error:</strong> {status.error}</p>
-          </Alert>
-        )}
-
         {/* Status Details Box */}
         <div className="rounded-lg border border-border bg-card/60 p-4 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

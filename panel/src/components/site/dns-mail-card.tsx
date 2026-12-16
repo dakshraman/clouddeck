@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DNSNameserversInfo, SiteSyncResult } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,8 +23,6 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const [syncBanner, setSyncBanner] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -59,8 +57,6 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
 
   async function handleSync() {
     setSyncing(true);
-    setSyncError(null);
-    setSyncBanner(null);
 
     try {
       const res = await apiPost<SiteSyncResult>(
@@ -73,14 +69,17 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
       if (res.dnsZoneCreated) parts.push("Authoritative DNS Zone verified & created");
       if (res.mailDomainCreated) parts.push("Mail domain provisioned");
       if (res.dkimApplied) parts.push("DKIM key applied & verified");
-      setSyncBanner(
-        parts.length > 0
-          ? `Successfully synchronized: ${parts.join(", ")}`
-          : "DNS zone and Mail Stack & DKIM keys are fully synchronized and active.",
-      );
+      toast.success("DNS & Mail synchronized", {
+        description:
+          parts.length > 0
+            ? parts.join(", ")
+            : "DNS zone and Mail Stack & DKIM keys are active.",
+      });
       void loadStatus();
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : "Failed to sync DNS & Mail stack");
+      toast.error("Failed to sync DNS & Mail stack", {
+        description: err instanceof Error ? err.message : "Could not synchronize DNS & Mail",
+      });
     } finally {
       setSyncing(false);
     }
@@ -108,7 +107,7 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
         <div>
-          <CardTitle>Domain, DNS &amp; Mail Integration</CardTitle>
+          <CardTitle>Domain, DNS &amp; mail integration</CardTitle>
           <CardDescription>
             Authoritative DNS routing, nameservers, mail server domain, and DKIM signature keys.
           </CardDescription>
@@ -126,9 +125,6 @@ export function DnsMailCard({ domain }: DnsMailCardProps) {
       </CardHeader>
 
       <CardBody className="grid gap-4">
-        {syncBanner ? <Alert variant="success">{syncBanner}</Alert> : null}
-        {syncError ? <Alert variant="error">{syncError}</Alert> : null}
-
         {/* Integration Status Highlights */}
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex items-center justify-between rounded-lg border border-border bg-muted/20 p-3">

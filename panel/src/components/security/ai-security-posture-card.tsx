@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import type { HardenResponse, SecurityFinding, SecurityPosture } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   AlertCircle,
   AlertTriangle,
@@ -28,12 +28,9 @@ export function AiSecurityPostureCard() {
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [hardening, setHardening] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadPosture = useCallback(async (isScan = false) => {
     if (isScan) setScanning(true);
-    setError(null);
     try {
       if (isScan) {
         const res = await apiPost<SecurityPosture>("/api/security/scan", {});
@@ -99,14 +96,12 @@ export function AiSecurityPostureCard() {
 
   async function handleAutoHarden() {
     setHardening(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<HardenResponse>("/api/security/harden", {});
-      setNotice(res.message || "Host automated security hardening completed successfully.");
+      toast.success(res.message || "Host automated security hardening completed");
       await loadPosture(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to apply security hardening.");
+      toast.error(err instanceof Error ? err.message : "Failed to apply security hardening.");
     } finally {
       setHardening(false);
     }
@@ -123,7 +118,7 @@ export function AiSecurityPostureCard() {
           </div>
           <div>
             <CardTitle className="flex items-center gap-2">
-              AI Security Posture &amp; Hardening
+              AI security posture &amp; hardening
               <Badge
                 variant={score >= 85 ? "green" : score >= 60 ? "amber" : "red"}
                 className="text-xs font-mono font-medium"
@@ -162,23 +157,6 @@ export function AiSecurityPostureCard() {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-3">
             <Skeleton className="h-16 w-full" />

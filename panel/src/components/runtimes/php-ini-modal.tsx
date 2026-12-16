@@ -4,15 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { PhpConfigResponse, SetPhpConfigResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import {
   AlertCircle,
-  Check,
   Clock,
   Database,
   FileCode,
@@ -80,8 +79,6 @@ export function PhpIniModal({
   const [filePath, setFilePath] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   // Directives
   const [uploadMaxFilesize, setUploadMaxFilesize] = useState("64M");
@@ -94,8 +91,6 @@ export function PhpIniModal({
 
   const loadConfig = useCallback(async (v: string) => {
     setLoading(true);
-    setError(null);
-    setSuccess(null);
     try {
       const res = await apiFetch<PhpConfigResponse>(
         `/api/runtimes/php/config?version=${encodeURIComponent(v)}`,
@@ -109,8 +104,11 @@ export function PhpIniModal({
       setMaxInputVars(d["max_input_vars"] || "1000");
       setDisplayErrors(d["display_errors"] || "Off");
       setTimezone(d["date.timezone"] || d["date_timezone"] || "UTC");
+      toast.dismiss("php-ini-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load php.ini configuration");
+      toast.error(err instanceof Error ? err.message : "Failed to load php.ini configuration", {
+        id: "php-ini-load-error",
+      });
     } finally {
       setLoading(false);
     }
@@ -137,14 +135,12 @@ export function PhpIniModal({
     setMaxInputVars(DEFAULT_RECOMMENDED["max_input_vars"]);
     setDisplayErrors(DEFAULT_RECOMMENDED["display_errors"]);
     setTimezone(DEFAULT_RECOMMENDED["date.timezone"]);
-    setSuccess("Reset to recommended production defaults (click Save & Reload FPM to apply).");
+    toast.info("Reset to recommended production defaults", "Click Save & Reload FPM to apply.");
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
-    setError(null);
-    setSuccess(null);
 
     const directives: Record<string, string> = {
       upload_max_filesize: uploadMaxFilesize.trim(),
@@ -162,13 +158,13 @@ export function PhpIniModal({
         directives,
       });
       if (res.success) {
-        setSuccess(`PHP ${version} configuration saved and php-fpm service reloaded successfully.`);
+        toast.success(`PHP ${version} configuration saved`, "php-fpm service reloaded.");
         if (onSaved) onSaved();
       } else {
-        setError("Failed to save php.ini settings.");
+        toast.error("Failed to save php.ini settings.");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update PHP configuration.");
+      toast.error(err instanceof Error ? err.message : "Failed to update PHP configuration.");
     } finally {
       setSaving(false);
     }
@@ -190,7 +186,7 @@ export function PhpIniModal({
               </div>
               <div>
                 <Dialog.Title className="text-base font-medium text-foreground">
-                  Visual php.ini Editor
+                  Visual php.ini editor
                 </Dialog.Title>
                 <p id="php-ini-modal-desc" className="text-xs text-muted-foreground">
                   Tune core runtime directives, memory limits, and file size quotas with automated FPM reload.
@@ -232,20 +228,6 @@ export function PhpIniModal({
               </div>
             ) : null}
           </div>
-
-          {/* Notifications */}
-          {error ? (
-            <Alert variant="error" className="mt-4 text-xs">
-              <AlertCircle size={14} className="shrink-0" />
-              <span>{error}</span>
-            </Alert>
-          ) : null}
-          {success ? (
-            <Alert variant="success" className="mt-4 text-xs">
-              <Check size={14} className="shrink-0" />
-              <span>{success}</span>
-            </Alert>
-          ) : null}
 
           {/* Form */}
           {loading ? (

@@ -29,7 +29,7 @@ import {
 } from "lucide-react";
 import type { MySQLListDatabasesResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
@@ -243,7 +243,6 @@ export function DatabaseStudioView() {
 
   const [tables, setTables] = useState<TableInfo[]>([]);
   const [tablesLoading, setTablesLoading] = useState(false);
-  const [tablesError, setTablesError] = useState<string | null>(null);
   const [tableFilter, setTableFilter] = useState("");
 
   const [selectedTable, setSelectedTable] = useState<TableInfo | null>(null);
@@ -252,7 +251,6 @@ export function DatabaseStudioView() {
   // Browse state
   const [browseResult, setBrowseResult] = useState<QueryResult | null>(null);
   const [browseLoading, setBrowseLoading] = useState(false);
-  const [browseError, setBrowseError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(50);
   const [sortCol, setSortCol] = useState("");
@@ -263,13 +261,11 @@ export function DatabaseStudioView() {
   // Structure state
   const [schemaData, setSchemaData] = useState<TableSchema | null>(null);
   const [schemaLoading, setSchemaLoading] = useState(false);
-  const [schemaError, setSchemaError] = useState<string | null>(null);
 
   // SQL console state
   const [sql, setSql] = useState("SELECT 1 AS ok;");
   const [sqlResult, setSqlResult] = useState<QueryResult | null>(null);
   const [sqlLoading, setSqlLoading] = useState(false);
-  const [sqlError, setSqlError] = useState<string | null>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([]);
   const [saveQueryOpen, setSaveQueryOpen] = useState(false);
@@ -284,13 +280,11 @@ export function DatabaseStudioView() {
     { name: "name", type: "VARCHAR(255)", nullable: false, defaultValue: "", primaryKey: false, autoIncrement: false },
   ]);
   const [createTableSaving, setCreateTableSaving] = useState(false);
-  const [createTableError, setCreateTableError] = useState<string | null>(null);
 
   // Clone DB modal state
   const [cloneDbOpen, setCloneDbOpen] = useState(false);
   const [cloneTargetName, setCloneTargetName] = useState("");
   const [cloneSaving, setCloneSaving] = useState(false);
-  const [cloneError, setCloneError] = useState<string | null>(null);
 
   const [addColOpen, setAddColOpen] = useState(false);
   const [addCol, setAddCol] = useState<ColumnDefInput>({
@@ -302,7 +296,6 @@ export function DatabaseStudioView() {
     autoIncrement: false,
   });
   const [ddlSaving, setDdlSaving] = useState(false);
-  const [ddlError, setDdlError] = useState<string | null>(null);
   const [confirmDropCol, setConfirmDropCol] = useState<string | null>(null);
 
   const [addIdxOpen, setAddIdxOpen] = useState(false);
@@ -323,28 +316,23 @@ export function DatabaseStudioView() {
   const [insertOpen, setInsertOpen] = useState(false);
   const [insertFields, setInsertFields] = useState<Record<string, RowFieldState>>({});
   const [insertSaving, setInsertSaving] = useState(false);
-  const [insertError, setInsertError] = useState<string | null>(null);
 
   const [editRowIndex, setEditRowIndex] = useState<number | null>(null);
   const [editFields, setEditFields] = useState<Record<string, RowFieldState>>({});
   const [editSaving, setEditSaving] = useState(false);
-  const [editError, setEditError] = useState<string | null>(null);
 
   const [deleteRowIndex, setDeleteRowIndex] = useState<number | null>(null);
   const [deleteSaving, setDeleteSaving] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Redis Studio state
   const [redisPattern, setRedisPattern] = useState("*");
   const [appliedRedisPattern, setAppliedRedisPattern] = useState("*");
   const [redisKeys, setRedisKeys] = useState<RedisKeyInfo[]>([]);
   const [redisKeysLoading, setRedisKeysLoading] = useState(false);
-  const [redisKeysError, setRedisKeysError] = useState<string | null>(null);
   const [selectedRedisKey, setSelectedRedisKey] = useState<RedisKeyInfo | null>(null);
   const [redisCommand, setRedisCommand] = useState("INFO server");
   const [redisResult, setRedisResult] = useState<RedisExecResult | null>(null);
   const [redisExecLoading, setRedisExecLoading] = useState(false);
-  const [redisExecError, setRedisExecError] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -392,12 +380,10 @@ export function DatabaseStudioView() {
         setDatabases([]);
         setSelectedDb("");
         setDbLoading(false);
-        setTablesError(null);
         syncUrl("redis", "");
         return;
       }
       setDbLoading(true);
-      setTablesError(null);
       try {
         let names: string[] = [];
         if (targetEngine === "mysql") {
@@ -417,7 +403,10 @@ export function DatabaseStudioView() {
       } catch (err) {
         setDatabases([]);
         setSelectedDb("");
-        setTablesError(err instanceof Error ? err.message : "Failed to load databases");
+        toast.error("Failed to load databases", {
+          id: "studio-databases-load-error",
+          description: err instanceof Error ? err.message : "Unable to load databases.",
+        });
       } finally {
         setDbLoading(false);
       }
@@ -427,7 +416,6 @@ export function DatabaseStudioView() {
 
   const loadRedisKeys = useCallback(async (patternOverride?: string) => {
     setRedisKeysLoading(true);
-    setRedisKeysError(null);
     try {
       const pattern = (patternOverride ?? appliedRedisPattern).trim() || "*";
       const qs = new URLSearchParams({ pattern, limit: "200" }).toString();
@@ -439,7 +427,10 @@ export function DatabaseStudioView() {
       );
     } catch (err) {
       setRedisKeys([]);
-      setRedisKeysError(err instanceof Error ? err.message : "Failed to load Redis keys");
+      toast.error("Failed to load Redis keys", {
+        id: "studio-redis-keys-load-error",
+        description: err instanceof Error ? err.message : "Unable to load Redis keys.",
+      });
     } finally {
       setRedisKeysLoading(false);
     }
@@ -463,7 +454,6 @@ export function DatabaseStudioView() {
       return;
     }
     setTablesLoading(true);
-    setTablesError(null);
     try {
       const qs = new URLSearchParams({ engine: targetEngine, db }).toString();
       const res = await apiFetch<{ tables: TableInfo[] }>(`/api/databases/studio/tables?${qs}`);
@@ -477,7 +467,10 @@ export function DatabaseStudioView() {
     } catch (err) {
       setTables([]);
       setSelectedTable(null);
-      setTablesError(err instanceof Error ? err.message : "Failed to load tables");
+      toast.error("Failed to load tables", {
+        id: "studio-tables-load-error",
+        description: err instanceof Error ? err.message : "Unable to load tables.",
+      });
     } finally {
       setTablesLoading(false);
     }
@@ -493,7 +486,6 @@ export function DatabaseStudioView() {
       return;
     }
     setBrowseLoading(true);
-    setBrowseError(null);
     try {
       const params = new URLSearchParams({
         engine,
@@ -511,7 +503,10 @@ export function DatabaseStudioView() {
       const data = await apiFetch<QueryResult>(`/api/databases/studio/rows?${params.toString()}`);
       setBrowseResult(data);
     } catch (err) {
-      setBrowseError(err instanceof Error ? err.message : "Failed to load rows");
+      toast.error("Failed to load rows", {
+        id: "studio-rows-load-error",
+        description: err instanceof Error ? err.message : "Unable to load rows.",
+      });
     } finally {
       setBrowseLoading(false);
     }
@@ -523,7 +518,6 @@ export function DatabaseStudioView() {
       return;
     }
     setSchemaLoading(true);
-    setSchemaError(null);
     try {
       const params = new URLSearchParams({
         engine,
@@ -534,7 +528,10 @@ export function DatabaseStudioView() {
       const data = await apiFetch<TableSchema>(`/api/databases/studio/schema?${params.toString()}`);
       setSchemaData(data);
     } catch (err) {
-      setSchemaError(err instanceof Error ? err.message : "Failed to load schema");
+      toast.error("Failed to load schema", {
+        id: "studio-schema-load-error",
+        description: err instanceof Error ? err.message : "Unable to load table schema.",
+      });
     } finally {
       setSchemaLoading(false);
     }
@@ -599,7 +596,6 @@ export function DatabaseStudioView() {
     const queryText = (statement ?? sql).trim();
     if (!queryText || !selectedDb) return;
     setSqlLoading(true);
-    setSqlError(null);
     try {
       const res = await apiPost<QueryResult>("/api/databases/studio/query", {
         engine,
@@ -617,7 +613,7 @@ export function DatabaseStudioView() {
         return next;
       });
     } catch (err) {
-      setSqlError(err instanceof Error ? err.message : "Query execution failed");
+      toast.error("Query execution failed", err instanceof Error ? err.message : "Query execution failed");
     } finally {
       setSqlLoading(false);
     }
@@ -647,7 +643,6 @@ export function DatabaseStudioView() {
       };
     }
     setInsertFields(initial);
-    setInsertError(null);
     setInsertOpen(true);
   }
 
@@ -655,7 +650,6 @@ export function DatabaseStudioView() {
     e.preventDefault();
     if (!selectedDb || !selectedTable) return;
     setInsertSaving(true);
-    setInsertError(null);
     try {
       const values: Record<string, string | null> = {};
       for (const [col, state] of Object.entries(insertFields)) {
@@ -674,7 +668,7 @@ export function DatabaseStudioView() {
       void loadRows();
       void loadTables(engine, selectedDb);
     } catch (err) {
-      setInsertError(err instanceof Error ? err.message : "Failed to insert row");
+      toast.error("Failed to insert row", err instanceof Error ? err.message : "Insert failed");
     } finally {
       setInsertSaving(false);
     }
@@ -694,7 +688,6 @@ export function DatabaseStudioView() {
       };
     });
     setEditFields(initial);
-    setEditError(null);
     setEditRowIndex(rIdx);
   }
 
@@ -704,7 +697,6 @@ export function DatabaseStudioView() {
     const row = browseResult.rows[editRowIndex];
     if (!row) return;
     setEditSaving(true);
-    setEditError(null);
     try {
       const where = buildRowWhere(row, browseResult.columns, schemaData);
       const updates: Record<string, string | null> = {};
@@ -737,7 +729,7 @@ export function DatabaseStudioView() {
       notifyCopy("Row updated");
       void loadRows();
     } catch (err) {
-      setEditError(err instanceof Error ? err.message : "Failed to update row");
+      toast.error("Failed to update row", err instanceof Error ? err.message : "Update failed");
     } finally {
       setEditSaving(false);
     }
@@ -748,7 +740,6 @@ export function DatabaseStudioView() {
     const row = browseResult.rows[deleteRowIndex];
     if (!row) return;
     setDeleteSaving(true);
-    setDeleteError(null);
     try {
       const where = buildRowWhere(row, browseResult.columns, schemaData);
       await apiFetch("/api/databases/studio/row", {
@@ -767,7 +758,7 @@ export function DatabaseStudioView() {
       void loadRows();
       void loadTables(engine, selectedDb);
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : "Failed to delete row");
+      toast.error("Failed to delete row", err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeleteSaving(false);
     }
@@ -807,7 +798,6 @@ export function DatabaseStudioView() {
   function openCloneDbModal() {
     if (!selectedDb || (engine !== "mysql" && engine !== "postgres")) return;
     setCloneTargetName(`${selectedDb}_clone`);
-    setCloneError(null);
     setCloneDbOpen(true);
   }
 
@@ -816,15 +806,14 @@ export function DatabaseStudioView() {
     if (!selectedDb || (engine !== "mysql" && engine !== "postgres")) return;
     const target = cloneTargetName.trim();
     if (!target) {
-      setCloneError("Target database name is required.");
+      toast.error("Target database name is required");
       return;
     }
     if (target === selectedDb) {
-      setCloneError("Target database name must be different from the source database.");
+      toast.error("Invalid target name", "Target database name must be different from the source database.");
       return;
     }
     setCloneSaving(true);
-    setCloneError(null);
     try {
       await apiPost("/api/databases/studio/clone", {
         engine,
@@ -842,7 +831,7 @@ export function DatabaseStudioView() {
       notifyCopy(`Database ${selectedDb} cloned to ${target}`);
       await loadDatabases(engine, target);
     } catch (err) {
-      setCloneError(err instanceof Error ? err.message : "Failed to clone database");
+      toast.error("Failed to clone database", err instanceof Error ? err.message : "Clone failed");
     } finally {
       setCloneSaving(false);
     }
@@ -855,7 +844,6 @@ export function DatabaseStudioView() {
       { name: "id", type: "BIGINT", nullable: false, defaultValue: "", primaryKey: true, autoIncrement: true },
       { name: "name", type: "VARCHAR(255)", nullable: false, defaultValue: "", primaryKey: false, autoIncrement: false },
     ]);
-    setCreateTableError(null);
     setCreateTableOpen(true);
   }
 
@@ -864,16 +852,15 @@ export function DatabaseStudioView() {
     if (!selectedDb || engine === "redis") return;
     const tbl = newTableName.trim();
     if (!tbl) {
-      setCreateTableError("Table name is required.");
+      toast.error("Table name is required");
       return;
     }
     const validCols = newTableColumns.filter((c) => c.name.trim() !== "" && c.type.trim() !== "");
     if (validCols.length === 0) {
-      setCreateTableError("At least one column with name and type is required.");
+      toast.error("Columns required", "At least one column with name and type is required.");
       return;
     }
     setCreateTableSaving(true);
-    setCreateTableError(null);
     try {
       await apiPost("/api/databases/studio/table", {
         engine,
@@ -902,7 +889,7 @@ export function DatabaseStudioView() {
       setSelectedTable(nextTable);
       setTab("structure");
     } catch (err) {
-      setCreateTableError(err instanceof Error ? err.message : "Failed to create table");
+      toast.error("Failed to create table", err instanceof Error ? err.message : "Create table failed");
     } finally {
       setCreateTableSaving(false);
     }
@@ -912,11 +899,10 @@ export function DatabaseStudioView() {
     e.preventDefault();
     if (!selectedDb || !selectedTable || engine === "redis") return;
     if (!addCol.name.trim() || !addCol.type.trim()) {
-      setDdlError("Column name and type are required.");
+      toast.error("Column name and type are required");
       return;
     }
     setDdlSaving(true);
-    setDdlError(null);
     try {
       await apiPost("/api/databases/studio/column", {
         engine,
@@ -944,7 +930,7 @@ export function DatabaseStudioView() {
       notifyCopy("Column added");
       void loadSchema();
     } catch (err) {
-      setDdlError(err instanceof Error ? err.message : "Failed to add column");
+      toast.error("Failed to add column", err instanceof Error ? err.message : "Add column failed");
     } finally {
       setDdlSaving(false);
     }
@@ -953,7 +939,6 @@ export function DatabaseStudioView() {
   async function handleDropColumn(colName: string) {
     if (!selectedDb || !selectedTable || engine === "redis") return;
     setDdlSaving(true);
-    setDdlError(null);
     try {
       await apiFetch("/api/databases/studio/column", {
         method: "DELETE",
@@ -971,7 +956,7 @@ export function DatabaseStudioView() {
       void loadSchema();
       void loadTables(engine, selectedDb);
     } catch (err) {
-      setDdlError(err instanceof Error ? err.message : "Failed to drop column");
+      toast.error("Failed to drop column", err instanceof Error ? err.message : "Drop column failed");
     } finally {
       setDdlSaving(false);
     }
@@ -982,11 +967,10 @@ export function DatabaseStudioView() {
     if (!selectedDb || !selectedTable || engine === "redis") return;
     const idxName = newIdxName.trim();
     if (!idxName || newIdxCols.length === 0) {
-      setDdlError("Index name and at least one column are required.");
+      toast.error("Index name and at least one column are required");
       return;
     }
     setDdlSaving(true);
-    setDdlError(null);
     try {
       await apiPost("/api/databases/studio/index", {
         engine,
@@ -1004,7 +988,7 @@ export function DatabaseStudioView() {
       notifyCopy(`Index ${idxName} created`);
       void loadSchema();
     } catch (err) {
-      setDdlError(err instanceof Error ? err.message : "Failed to create index");
+      toast.error("Failed to create index", err instanceof Error ? err.message : "Create index failed");
     } finally {
       setDdlSaving(false);
     }
@@ -1013,7 +997,6 @@ export function DatabaseStudioView() {
   async function handleDropIndex(idxName: string) {
     if (!selectedDb || !selectedTable || engine === "redis") return;
     setDdlSaving(true);
-    setDdlError(null);
     try {
       await apiFetch("/api/databases/studio/index", {
         method: "DELETE",
@@ -1030,7 +1013,7 @@ export function DatabaseStudioView() {
       notifyCopy(`Dropped index ${idxName}`);
       void loadSchema();
     } catch (err) {
-      setDdlError(err instanceof Error ? err.message : "Failed to drop index");
+      toast.error("Failed to drop index", err instanceof Error ? err.message : "Drop index failed");
     } finally {
       setDdlSaving(false);
     }
@@ -1041,7 +1024,6 @@ export function DatabaseStudioView() {
     if (!cmd) return;
     if (cmdOverride) setRedisCommand(cmdOverride);
     setRedisExecLoading(true);
-    setRedisExecError(null);
     try {
       const res = await apiPost<RedisExecResult>("/api/databases/studio/redis/exec", {
         command: cmd,
@@ -1052,7 +1034,7 @@ export function DatabaseStudioView() {
         void loadRedisKeys();
       }
     } catch (err) {
-      setRedisExecError(err instanceof Error ? err.message : "Redis command failed");
+      toast.error("Redis command failed", err instanceof Error ? err.message : "Redis command failed");
     } finally {
       setRedisExecLoading(false);
     }
@@ -1195,8 +1177,6 @@ export function DatabaseStudioView() {
         </div>
       </div>
 
-      {tablesError && engine !== "redis" ? <Alert variant="error">{tablesError}</Alert> : null}
-
       {engine === "redis" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-[300px_minmax(0,1fr)] items-start">
           {/* Left Redis Key Explorer */}
@@ -1232,8 +1212,6 @@ export function DatabaseStudioView() {
                   Filter
                 </Button>
               </form>
-
-              {redisKeysError ? <Alert variant="error">{redisKeysError}</Alert> : null}
 
               {redisKeysLoading ? (
                 <div className="grid gap-1.5 py-1">
@@ -1399,8 +1377,6 @@ export function DatabaseStudioView() {
                   </span>
                 ) : null}
               </div>
-
-              {redisExecError ? <Alert variant="error">{redisExecError}</Alert> : null}
 
               {redisResult ? (
                 <pre className="max-h-96 overflow-auto rounded-lg border border-border bg-background/70 p-3 font-mono text-xs text-foreground whitespace-pre-wrap break-all">
@@ -1643,12 +1619,6 @@ export function DatabaseStudioView() {
                 </div>
               </div>
 
-              {browseError ? (
-                <div className="p-4">
-                  <Alert variant="error">{browseError}</Alert>
-                </div>
-              ) : null}
-
               {browseLoading ? (
                 <div className="p-4 grid gap-2">
                   <Skeleton className="h-8" />
@@ -1736,7 +1706,6 @@ export function DatabaseStudioView() {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      setDeleteError(null);
                                       setDeleteRowIndex(rIdx);
                                     }}
                                     className="cursor-pointer rounded p-1 text-muted-foreground hover:bg-red-500/10 hover:text-red-400"
@@ -1789,8 +1758,6 @@ export function DatabaseStudioView() {
           {/* TAB 2: STRUCTURE */}
           {tab === "structure" ? (
             <div className="p-4 grid gap-6">
-              {schemaError ? <Alert variant="error">{schemaError}</Alert> : null}
-              {ddlError ? <Alert variant="error">{ddlError}</Alert> : null}
               {schemaLoading ? (
                 <div className="grid gap-2">
                   <Skeleton className="h-8" />
@@ -1819,7 +1786,6 @@ export function DatabaseStudioView() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          setDdlError(null);
                           setAddColOpen((v) => !v);
                         }}
                       >
@@ -1978,7 +1944,6 @@ export function DatabaseStudioView() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          setDdlError(null);
                           setNewIdxName(`idx_${selectedTable.name}_`);
                           setNewIdxCols(schemaData.columns[0] ? [schemaData.columns[0].name] : []);
                           setAddIdxOpen((v) => !v);
@@ -2319,8 +2284,6 @@ export function DatabaseStudioView() {
                 </div>
               ) : null}
 
-              {sqlError ? <Alert variant="error">{sqlError}</Alert> : null}
-
               {sqlResult ? (
                 <div className="grid gap-2">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -2532,8 +2495,6 @@ export function DatabaseStudioView() {
                 })}
               </div>
 
-              {insertError ? <Alert variant="error">{insertError}</Alert> : null}
-
               <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button
                   type="button"
@@ -2622,8 +2583,6 @@ export function DatabaseStudioView() {
                 })}
               </div>
 
-              {editError ? <Alert variant="error">{editError}</Alert> : null}
-
               <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button
                   type="button"
@@ -2674,7 +2633,6 @@ export function DatabaseStudioView() {
                 2,
               )}
             </pre>
-            {deleteError ? <Alert variant="error">{deleteError}</Alert> : null}
             <div className="flex justify-end gap-2">
               <Button
                 type="button"
@@ -2883,8 +2841,6 @@ export function DatabaseStudioView() {
                 </div>
               </div>
 
-              {createTableError ? <Alert variant="error">{createTableError}</Alert> : null}
-
               <div className="flex justify-end gap-2">
                 <Button
                   type="button"
@@ -2951,8 +2907,6 @@ export function DatabaseStudioView() {
                   required
                 />
               </div>
-
-              {cloneError ? <Alert variant="error">{cloneError}</Alert> : null}
 
               <div className="flex justify-end gap-2">
                 <Button

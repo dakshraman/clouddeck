@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { INDUSTRIAL_APPS, type IndustrialAppTemplate } from "@/lib/templates";
 import { apiDelete, apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -46,11 +46,6 @@ export function InstallAppCard({
   const [selectedTemplate, setSelectedTemplate] = useState<IndustrialAppTemplate | null>(null);
   const [installing, setInstalling] = useState(false);
   const [installStep, setInstallStep] = useState<string | null>(null);
-  const [installError, setInstallError] = useState<string | null>(null);
-  const [installSuccess, setInstallSuccess] = useState<{
-    templateName: string;
-    details: string[];
-  } | null>(null);
 
   // Interactive Form State
   const cleanDomain = domain.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 16);
@@ -73,8 +68,6 @@ export function InstallAppCard({
 
   function openInstallModal(tmpl: IndustrialAppTemplate) {
     setSelectedTemplate(tmpl);
-    setInstallError(null);
-    setInstallSuccess(null);
     setAppTitle(`${domain} ${tmpl.name}`);
     setAdminUser("admin");
     setAdminEmail(`admin@${domain}`);
@@ -93,8 +86,6 @@ export function InstallAppCard({
   async function handleInteractiveInstall() {
     if (!selectedTemplate) return;
     setInstalling(true);
-    setInstallError(null);
-    setInstallSuccess(null);
     const details: string[] = [];
 
     try {
@@ -224,14 +215,15 @@ export function InstallAppCard({
         }
       }
 
-      setInstallSuccess({
-        templateName: selectedTemplate.name,
-        details,
+      toast.success(`Installed ${selectedTemplate.name}`, {
+        description: details[0] || `Configured on ${domain}.`,
       });
       setSelectedTemplate(null);
       onAppInstalled?.();
     } catch (err) {
-      setInstallError(err instanceof Error ? err.message : "Failed to install application");
+      toast.error("Failed to install application", {
+        description: err instanceof Error ? err.message : "Could not install application",
+      });
     } finally {
       setInstalling(false);
       setInstallStep(null);
@@ -251,26 +243,6 @@ export function InstallAppCard({
           <Sparkles size={16} className="shrink-0 text-brand" aria-hidden="true" />
         </CardHeader>
         <CardBody className="grid gap-4 pt-4">
-          {installError ? <Alert variant="error">{installError}</Alert> : null}
-
-          {installSuccess ? (
-            <Alert variant="success">
-              <div className="grid gap-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 size={16} className="text-green-500" />
-                  <span className="font-medium text-foreground">
-                    Successfully installed {installSuccess.templateName}!
-                  </span>
-                </div>
-                <ul className="list-inside list-disc text-xs space-y-1 text-foreground/90 pl-1">
-                  {installSuccess.details.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </Alert>
-          ) : null}
-
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {INDUSTRIAL_APPS.map((tmpl) => (
               <div
@@ -339,12 +311,6 @@ export function InstallAppCard({
                 <X size={18} />
               </button>
             </div>
-
-            {installError ? (
-              <Alert variant="error" className="mt-4">
-                {installError}
-              </Alert>
-            ) : null}
 
             {installStep ? (
               <div className="mt-4 rounded-xl border border-brand/40 bg-brand/5 p-4 text-center">

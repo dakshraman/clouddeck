@@ -12,13 +12,13 @@ import type {
   SiteListResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toaster";
 import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 import { cn } from "@/components/ui/cn";
@@ -74,8 +74,6 @@ export function AppsView() {
   const [apps, setApps] = useState<AppInfo[] | null>(null);
   const [runtimes, setRuntimes] = useState<RuntimesResponse | null>(null);
   const [sites, setSites] = useState<Site[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -92,9 +90,12 @@ export function AppsView() {
       setApps(appData.apps);
       setRuntimes(runtimeData);
       setSites(siteData.sites);
-      setError(null);
+      toast.dismiss("apps-load-error");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load applications");
+      toast.error(err instanceof Error ? err.message : "Failed to load applications", {
+        id: "apps-load-error",
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -120,15 +121,15 @@ export function AppsView() {
   async function runAction(app: AppInfo, action: "start" | "stop") {
     const key = `${app.site}/${app.name}/${action}`;
     setBusy(key);
-    setActionError(null);
     try {
       await apiFetch(
         `/api/sites/${encodeURIComponent(app.site)}/apps/${encodeURIComponent(app.name)}/${action}`,
         { method: "POST" },
       );
+      toast.success(`App "${app.name}" ${action === "start" ? "started" : "stopped"}`);
       await load();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to ${action} the app`);
+      toast.error(err instanceof Error ? err.message : `Failed to ${action} the app`);
     } finally {
       setBusy(null);
     }
@@ -140,15 +141,15 @@ export function AppsView() {
     }
     const key = `${app.site}/${app.name}/delete`;
     setBusy(key);
-    setActionError(null);
     try {
       await apiFetch(
         `/api/sites/${encodeURIComponent(app.site)}/apps/${encodeURIComponent(app.name)}`,
         { method: "DELETE" },
       );
+      toast.success(`App "${app.name}" deleted`);
       await load();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Failed to delete the app");
+      toast.error(err instanceof Error ? err.message : "Failed to delete the app");
     } finally {
       setBusy(null);
     }
@@ -185,23 +186,6 @@ export function AppsView() {
         }
       />
 
-      {error ? (
-        <Alert variant="error" className="mb-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{error}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
-      ) : null}
-
-      {actionError ? (
-        <Alert variant="error" className="mb-5">
-          {actionError}
-        </Alert>
-      ) : null}
-
       {showForm && sites.length > 0 ? (
         <NewAppForm
           sites={sites}
@@ -215,7 +199,7 @@ export function AppsView() {
         />
       ) : null}
 
-      {apps === null && !error ? (
+      {apps === null ? (
         <div className="grid gap-3">
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-20 w-full" />
@@ -359,7 +343,6 @@ function NewAppForm({
   const [port, setPort] = useState("");
   const [envText, setEnvText] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
 
   const selected = kinds.find((info) => info.kind === kind);
 
@@ -390,7 +373,6 @@ function NewAppForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitting(true);
-    setFormError(null);
     const body: CreateAppRequest = {
       site,
       name: name.trim().toLowerCase(),
@@ -403,9 +385,10 @@ function NewAppForm({
     };
     try {
       await apiPost("/api/apps", body);
+      toast.success(`Application "${body.name}" created`);
       await onCreated();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to create the app");
+      toast.error(err instanceof Error ? err.message : "Failed to create the app");
     } finally {
       setSubmitting(false);
     }
@@ -526,8 +509,6 @@ function NewAppForm({
               )}
             />
           </div>
-
-          {formError ? <Alert variant="error">{formError}</Alert> : null}
 
           <div className="flex flex-wrap gap-2">
             <Button type="submit" loading={submitting}>

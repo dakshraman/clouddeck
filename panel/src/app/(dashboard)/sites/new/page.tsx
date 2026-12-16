@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link";
 import type { DNSNameserversInfo, PhpVersionsResponse, RuntimesResponse, SiteSyncResult, Task } from "@/lib/types";
 import { apiDelete, apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -67,11 +67,9 @@ export default function NewSitePage() {
   const [versionsError, setVersionsError] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<RuntimesResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [createdDomain, setCreatedDomain] = useState("");
   const [result, setResult] = useState<"succeeded" | "failed" | null>(null);
-  const [taskError, setTaskError] = useState<string | null>(null);
   const [scaffoldSummary, setScaffoldSummary] = useState<string[]>([]);
   const [appLogs, setAppLogs] = useState<string[]>([]);
   const [appProvisioningStep, setAppProvisioningStep] = useState<string | null>(null);
@@ -166,15 +164,19 @@ export default function NewSitePage() {
     event.preventDefault();
     const normalized = domain.trim().toLowerCase();
     if (!DOMAIN_PATTERN.test(normalized)) {
-      setFormError("Enter a valid domain, like example.com (letters, numbers and hyphens, at least two labels).");
+      toast.error("Invalid domain", {
+        description:
+          "Enter a valid domain, like example.com (letters, numbers and hyphens, at least two labels).",
+      });
       return;
     }
     if (isAppRuntime && startCommand.trim() === "") {
-      setFormError("Enter the command that starts your application.");
+      toast.error("Start command required", {
+        description: "Enter the command that starts your application.",
+      });
       return;
     }
     setSubmitting(true);
-    setFormError(null);
     try {
       const defaultPhp = versions && versions.length > 0 ? versions[versions.length - 1] : "8.4";
       const chosenPhp = runtime === "php" ? (phpVersion !== "none" ? phpVersion : defaultPhp) : "none";
@@ -200,12 +202,13 @@ export default function NewSitePage() {
       setCreatedDomain(normalized);
       setTaskId(data.taskId);
       setResult(null);
-      setTaskError(null);
       setScaffoldSummary([]);
       setAppLogs([]);
       setAppProvisioningStep(null);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to create site");
+      toast.error("Failed to create site", {
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -214,13 +217,16 @@ export default function NewSitePage() {
   async function onTaskDone(task: Task) {
     if (task.status !== "succeeded") {
       setResult("failed");
-      setTaskError(task.error ?? "The site creation task failed. Check the log for details.");
+      toast.error("Site creation failed", {
+        description: task.error ?? "The site creation task failed. Check the log for details.",
+      });
       return;
     }
 
     const appConfig = pendingApp.current;
     if (!appConfig || (!appConfig.template && !APP_KINDS.includes(appConfig.kind as RuntimeChoice) && !appConfig.setupDns && !appConfig.setupMail)) {
       setResult("succeeded");
+      toast.success(`Site ${createdDomain} created`);
       return;
     }
 
@@ -346,9 +352,11 @@ export default function NewSitePage() {
       setAppProvisioningStep(null);
       setScaffoldSummary(summaryNotes);
       setResult("succeeded");
+      toast.success(`Site ${appConfig.site} created`);
     } catch {
       setAppProvisioningStep(null);
       setResult("succeeded");
+      toast.success(`Site ${appConfig.site} created`);
     } finally {
       pendingApp.current = null;
     }
@@ -357,8 +365,6 @@ export default function NewSitePage() {
   function backToForm() {
     setTaskId(null);
     setResult(null);
-    setTaskError(null);
-    setFormError(null);
   }
 
   function createAnother() {
@@ -375,25 +381,17 @@ export default function NewSitePage() {
           description="Setting up webroot, permissions, Nginx routing, and industrial application templates."
         />
 
-        {result === "succeeded" ? (
-          <Alert variant="success" className="mb-5">
-            <div className="grid gap-2">
-              <span className="font-medium">Site created.</span>
-              {scaffoldSummary.length > 0 ? (
-                <ul className="list-inside list-disc text-xs space-y-1 mt-1 text-foreground/90">
-                  {scaffoldSummary.map((item, idx) => (
-                    <li key={idx}>{item}</li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          </Alert>
-        ) : null}
-
-        {result === "failed" ? (
-          <Alert variant="error" className="mb-5">
-            {taskError}
-          </Alert>
+        {result === "succeeded" && scaffoldSummary.length > 0 ? (
+          <Card className="mb-5">
+            <CardBody className="grid gap-2">
+              <span className="text-sm font-medium text-foreground">Provisioning summary</span>
+              <ul className="list-inside list-disc space-y-1 text-xs text-muted-foreground">
+                {scaffoldSummary.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </CardBody>
+          </Card>
         ) : null}
 
         <TaskLog taskId={taskId} onComplete={onTaskDone} />
@@ -889,8 +887,6 @@ export default function NewSitePage() {
                 </div>
               </label>
             </div>
-
-            {formError ? <Alert variant="error">{formError}</Alert> : null}
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button type="submit" loading={submitting} size="md">

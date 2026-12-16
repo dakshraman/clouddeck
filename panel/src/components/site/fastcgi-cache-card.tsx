@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { FastCgiCacheConfig, FastCgiCachePurgeResponse } from "@/lib/types";
-import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { apiFetch, apiPost } from "@/components/api";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,11 +27,8 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [purging, setPurging] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const loadConfig = useCallback(async () => {
-    setError(null);
     try {
       const data = await apiFetch<FastCgiCacheConfig>(
         `/api/sites/${encodeURIComponent(domain)}/cache`,
@@ -55,17 +52,17 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
     const updated = { ...config, enabled, status: (enabled ? "active" : "disabled") as "active" | "disabled" };
     setConfig(updated);
     setSaving(true);
-    setNotice(null);
-    setError(null);
     try {
       await apiPost(`/api/sites/${encodeURIComponent(domain)}/cache`, updated);
-      setNotice(
-        enabled
-          ? "FastCGI microcaching enabled. Dynamic PHP responses will be cached at nginx edge."
-          : "FastCGI microcaching disabled.",
-      );
+      toast.success(enabled ? "FastCGI microcaching enabled" : "FastCGI microcaching disabled", {
+        description: enabled
+          ? "Dynamic PHP responses will be cached at the nginx edge."
+          : domain,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update cache settings");
+      toast.error("Failed to update cache settings", {
+        description: err instanceof Error ? err.message : "Could not update cache settings",
+      });
       // Revert on error
       setConfig(config);
     } finally {
@@ -75,16 +72,18 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
 
   async function handlePurge() {
     setPurging(true);
-    setNotice(null);
-    setError(null);
     try {
       const res = await apiPost<FastCgiCachePurgeResponse>(
         `/api/sites/${encodeURIComponent(domain)}/cache/purge`,
         {},
       );
-      setNotice(res.message || "FastCGI cache cleared successfully.");
+      toast.success("FastCGI cache cleared", {
+        description: res.message || "Edge cache purged successfully.",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to purge FastCGI cache");
+      toast.error("Failed to purge FastCGI cache", {
+        description: err instanceof Error ? err.message : "Could not purge cache",
+      });
     } finally {
       setPurging(false);
     }
@@ -96,9 +95,13 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
     setSaving(true);
     try {
       await apiPost(`/api/sites/${encodeURIComponent(domain)}/cache`, updated);
-      setNotice(`Cache TTL updated to ${durationMinutes} minutes.`);
+      toast.success("Cache TTL updated", {
+        description: `TTL set to ${durationMinutes} minutes.`,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update cache TTL");
+      toast.error("Failed to update cache TTL", {
+        description: err instanceof Error ? err.message : "Could not update cache TTL",
+      });
     } finally {
       setSaving(false);
     }
@@ -146,23 +149,6 @@ export function FastCgiCacheCard({ domain }: FastCgiCacheCardProps) {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Skeleton className="h-16 w-full" />

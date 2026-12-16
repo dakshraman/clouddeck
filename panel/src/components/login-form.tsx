@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { CloudDeckLogo } from "@/components/brand/clouddeck-logo";
 import { readError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
 
 export function LoginForm() {
   const router = useRouter();
@@ -15,7 +15,6 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [requires2FA, setRequires2FA] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -28,12 +27,11 @@ export function LoginForm() {
     const resolvedCode = (formData.get("code") as string)?.trim() || code.trim();
 
     if (!resolvedUsername || !resolvedPassword) {
-      setError("Please enter your username and password.");
+      toast.error("Please enter your username and password.");
       return;
     }
 
     setPending(true);
-    setError(null);
 
     try {
       const payload: { username: string; password: string; code?: string } = {
@@ -56,7 +54,6 @@ export function LoginForm() {
         if (data?.requires2FA) {
           setRequires2FA(true);
           setCode("");
-          setError(null);
           return;
         }
         router.push("/");
@@ -66,15 +63,15 @@ export function LoginForm() {
 
       if (res.status === 401) {
         if (requires2FA) {
-          setError(data?.message || "Invalid two-factor authentication code");
+          toast.error(data?.message || "Invalid two-factor authentication code");
         } else {
-          setError(data?.message || "Invalid username or password");
+          toast.error(data?.message || "Invalid username or password");
         }
       } else {
-        setError(await readError(res));
+        toast.error(await readError(res));
       }
     } catch {
-      setError("Cannot reach the panel. Check the connection and try again.");
+      toast.error("Cannot reach the panel. Check the connection and try again.");
     } finally {
       setPending(false);
     }
@@ -83,7 +80,6 @@ export function LoginForm() {
   function handleBack() {
     setRequires2FA(false);
     setCode("");
-    setError(null);
   }
 
   return (
@@ -129,7 +125,6 @@ export function LoginForm() {
                     disabled={pending}
                   />
                 </div>
-                {error ? <Alert variant="error">{error}</Alert> : null}
                 <Button
                   type="submit"
                   loading={pending}
@@ -150,7 +145,7 @@ export function LoginForm() {
                 <span className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background text-brand">
                   <ShieldCheck size={15} aria-hidden="true" />
                 </span>
-                <h1 className="text-base font-medium text-foreground">Two-Factor Authentication</h1>
+                <h1 className="text-base font-medium text-foreground">Two-factor authentication</h1>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 Enter the 6-digit code from your authenticator app for{" "}
@@ -179,7 +174,6 @@ export function LoginForm() {
                     className="text-center font-mono text-xl tracking-[0.3em]"
                   />
                 </div>
-                {error ? <Alert variant="error">{error}</Alert> : null}
                 <Button
                   type="submit"
                   loading={pending}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DBCheckResult, DoctorIssue, FixSiteIssueResponse, SiteDiagnosis } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -89,9 +89,7 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
   const [diagnosis, setDiagnosis] = useState<SiteDiagnosis | null>(null);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [fixingIssueId, setFixingIssueId] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [investigateOpen, setInvestigateOpen] = useState(false);
   const [dbResult, setDbResult] = useState<DBCheckResult | null>(null);
   const [dbChecking, setDbChecking] = useState(false);
@@ -100,7 +98,6 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
   const fetchDiagnosis = useCallback(
     async (isManual = false) => {
       if (isManual) setScanning(true);
-      setError(null);
       try {
         const res = await apiPost<SiteDiagnosis>(`/api/sites/${encodeURIComponent(domain)}/doctor`, {});
         setDiagnosis(res);
@@ -116,7 +113,10 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
               : err instanceof Error
               ? err.message
               : "Failed to run site diagnosis";
-          setError(msg);
+          toast.error("Site diagnosis failed", {
+            id: `site-doctor-${domain}`,
+            description: msg,
+          });
         }
       } finally {
         setLoading(false);
@@ -133,22 +133,19 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
   async function handleAutoFix(issue: DoctorIssue) {
     if (!issue.fixType) return;
     setFixingIssueId(issue.id);
-    setToastMessage(null);
     try {
       const res = await apiPost<FixSiteIssueResponse>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/fix`,
         { fixType: issue.fixType },
       );
-      setToastMessage({
-        type: "success",
-        text: res.message || `Successfully resolved "${issue.title}".`,
+      toast.success("Issue resolved", {
+        description: res.message || `Resolved "${issue.title}".`,
       });
       // Re-scan site after fix
       await fetchDiagnosis(false);
     } catch (err) {
-      setToastMessage({
-        type: "error",
-        text: err instanceof Error ? err.message : "Failed to apply auto-fix",
+      toast.error("Failed to apply auto-fix", {
+        description: err instanceof Error ? err.message : "Could not apply fix",
       });
     } finally {
       setFixingIssueId(null);
@@ -157,7 +154,6 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
 
   async function handleCheckDB() {
     setDbChecking(true);
-    setToastMessage(null);
     try {
       const res = await apiPost<DBCheckResult>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/db-check`,
@@ -165,9 +161,8 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
       );
       setDbResult(res);
     } catch (err) {
-      setToastMessage({
-        type: "error",
-        text: err instanceof Error ? err.message : "Failed to test database connection",
+      toast.error("Database check failed", {
+        description: err instanceof Error ? err.message : "Failed to test database connection",
       });
     } finally {
       setDbChecking(false);
@@ -176,7 +171,6 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
 
   async function handleRepairDB() {
     setDbRepairing(true);
-    setToastMessage(null);
     try {
       const res = await apiPost<DBCheckResult>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/db-check`,
@@ -184,20 +178,15 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
       );
       setDbResult(res);
       if (res.connected) {
-        setToastMessage({
-          type: "success",
-          text: `Repaired ${res.engine} grants and verified connection for ${res.database}.`,
+        toast.success("Database grants repaired", {
+          description: `Verified ${res.engine} connection for ${res.database}.`,
         });
       } else if (res.error) {
-        setToastMessage({
-          type: "error",
-          text: `Database repair failed: ${res.error}`,
-        });
+        toast.error("Database repair failed", { description: res.error });
       }
     } catch (err) {
-      setToastMessage({
-        type: "error",
-        text: err instanceof Error ? err.message : "Failed to repair database grants",
+      toast.error("Failed to repair database grants", {
+        description: err instanceof Error ? err.message : "Could not repair database grants",
       });
     } finally {
       setDbRepairing(false);
@@ -277,23 +266,6 @@ export function SiteDoctorCard({ domain }: SiteDoctorCardProps) {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {toastMessage && (
-          <Alert variant={toastMessage.type === "success" ? "success" : "error"}>
-            <div className="flex items-center justify-between w-full">
-              <span>{toastMessage.text}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setToastMessage(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {dbResult && (
           <div
             className={cn(

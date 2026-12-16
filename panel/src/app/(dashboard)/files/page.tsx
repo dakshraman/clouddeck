@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Site, SiteListResponse } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/input";
@@ -30,9 +30,16 @@ export default function FilesPage() {
       const data = await apiFetch<SiteListResponse>("/api/sites");
       setSites(data.sites);
       setState("ready");
+      toast.dismiss("files-sites-load-error");
     } catch (error) {
+      const msg = error instanceof Error ? error.message : "Failed to load sites";
       setState("error");
-      setErrorMessage(error instanceof Error ? error.message : "Failed to load sites");
+      setErrorMessage(msg);
+      toast.error("Failed to load sites", {
+        id: "files-sites-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -55,14 +62,16 @@ export default function FilesPage() {
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Failed to load sites"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+        <EmptyState
+          icon={FolderOpen}
+          title="Unable to load sites"
+          description={errorMessage ?? "Failed to load sites"}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {state === "loading" ? (

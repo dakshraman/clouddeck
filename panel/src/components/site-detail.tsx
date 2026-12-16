@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { AppInfo, AppsResponse, InstalledAppInfo, Site, Task } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,17 +120,14 @@ export function SiteDetail({
   const router = useRouter();
   const [site, setSite] = useState<Site | null>(null);
   const [state, setState] = useState<LoadState>("loading");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [sslEmail, setSslEmail] = useState("");
-  const [sslError, setSslError] = useState<string | null>(null);
   const [sslSubmitting, setSslSubmitting] = useState(false);
   const [sslTaskId, setSslTaskId] = useState<string | null>(null);
   const [showWildcardModal, setShowWildcardModal] = useState(autoOpenWildcardSsl);
 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteTaskId, setDeleteTaskId] = useState<string | null>(null);
   const [tab, setTab] = useState<SiteTabId>(initialTab);
   const [appsRefreshTrigger, setAppsRefreshTrigger] = useState(0);
@@ -157,7 +154,6 @@ export function SiteDetail({
       if (siteData.status === "fulfilled") {
         setSite(siteData.value);
         setState("ready");
-        setErrorMessage(null);
       } else {
         const error = siteData.reason;
         if (error instanceof HttpError && error.status === 404) {
@@ -165,7 +161,10 @@ export function SiteDetail({
           return;
         }
         setState("error");
-        setErrorMessage(error instanceof Error ? error.message : "Failed to load site");
+        toast.error("Failed to load site", {
+          id: `site-load-${domain}`,
+          description: error instanceof Error ? error.message : "Could not fetch site details",
+        });
         return;
       }
 
@@ -182,7 +181,10 @@ export function SiteDetail({
       }
     } catch (error) {
       setState("error");
-      setErrorMessage(error instanceof Error ? error.message : "Failed to load site");
+      toast.error("Failed to load site", {
+        id: `site-load-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch site details",
+      });
     }
   }, [domain]);
 
@@ -194,11 +196,12 @@ export function SiteDetail({
     event.preventDefault();
     const email = sslEmail.trim();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setSslError("Enter a valid email address for the certificate authority.");
+      toast.error("Invalid email address", {
+        description: "Enter a valid email address for the certificate authority.",
+      });
       return;
     }
     setSslSubmitting(true);
-    setSslError(null);
     try {
       const data = await apiPost<{ taskId: string }>(
         `/api/sites/${encodeURIComponent(domain)}/ssl`,
@@ -206,19 +209,27 @@ export function SiteDetail({
       );
       setSslTaskId(data.taskId);
     } catch (error) {
-      setSslError(error instanceof Error ? error.message : "Failed to request the certificate");
+      toast.error("Failed to request certificate", {
+        description: error instanceof Error ? error.message : "Could not start SSL issuance",
+      });
     } finally {
       setSslSubmitting(false);
     }
   }
 
   function onSslTaskDone(task: Task) {
-    if (task.status === "succeeded") void load();
+    if (task.status === "succeeded") {
+      toast.success("SSL certificate issued", { description: domain });
+      void load();
+    } else {
+      toast.error("SSL issuance failed", {
+        description: task.error ?? "Certificate request failed.",
+      });
+    }
   }
 
   async function onDelete() {
     setDeleting(true);
-    setDeleteError(null);
     try {
       const data = await apiFetch<{ taskId: string }>(
         `/api/sites/${encodeURIComponent(domain)}`,
@@ -227,7 +238,9 @@ export function SiteDetail({
       setConfirmDelete(false);
       setDeleteTaskId(data.taskId);
     } catch (error) {
-      setDeleteError(error instanceof Error ? error.message : "Failed to delete the site");
+      toast.error("Failed to delete site", {
+        description: error instanceof Error ? error.message : "Could not start site deletion",
+      });
     } finally {
       setDeleting(false);
     }
@@ -235,10 +248,13 @@ export function SiteDetail({
 
   function onDeleteTaskDone(task: Task) {
     if (task.status === "succeeded") {
+      toast.success("Site deleted", { description: domain });
       router.push("/sites");
       router.refresh();
     } else {
-      setDeleteError(task.error ?? "The delete task failed.");
+      toast.error("Failed to delete site", {
+        description: task.error ?? "The delete task failed.",
+      });
     }
   }
 
@@ -351,20 +367,22 @@ export function SiteDetail({
 
   if (state === "error" || !site) {
     return (
-      <>
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Failed to load site"}</span>
+      <EmptyState
+        icon={Globe}
+        title="Could not load site"
+        description={`Unable to fetch configuration for ${domain}.`}
+        action={
+          <div className="flex items-center gap-2">
             <Button variant="secondary" size="sm" onClick={() => void load()}>
               Retry
             </Button>
+            <Link href="/sites" className={buttonClass("ghost", "sm")}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              All sites
+            </Link>
           </div>
-        </Alert>
-        <Link href="/sites" className={buttonClass("ghost", "sm")}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          All sites
-        </Link>
-      </>
+        }
+      />
     );
   }
 
@@ -568,7 +586,6 @@ export function SiteDetail({
                     Used for expiry notices from the certificate authority.
                   </p>
                 </div>
-                {sslError ? <Alert variant="error">{sslError}</Alert> : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="submit" loading={sslSubmitting} disabled={sslTaskId !== null}>
                     Issue Standard SSL (HTTP-01)
@@ -596,8 +613,6 @@ export function SiteDetail({
             <Trash2 size={16} className="mt-0.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
           </CardHeader>
           <CardBody className="grid gap-4">
-            {deleteError ? <Alert variant="error">{deleteError}</Alert> : null}
-
             {deleteTaskId ? (
               <TaskLog taskId={deleteTaskId} onComplete={onDeleteTaskDone} />
             ) : confirmDelete ? (

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SiteUsage } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,15 +12,19 @@ import { HardDrive } from "lucide-react";
 
 export function UsageCard({ domain }: { domain: string }) {
   const [usage, setUsage] = useState<SiteUsage | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async () => {
-    setLoadError(null);
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteUsage>(`/api/sites/${encodeURIComponent(domain)}/usage`);
       setUsage(data);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load disk usage");
+      setLoadFailed(true);
+      toast.error("Failed to load disk usage", {
+        id: `site-usage-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch disk usage",
+      });
     }
   }, [domain]);
 
@@ -40,15 +44,13 @@ export function UsageCard({ domain }: { domain: string }) {
         <HardDrive size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </CardHeader>
       <CardBody>
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load disk usage.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : usage === null ? (
           <div className="grid gap-4 sm:grid-cols-3">
             <Skeleton className="h-14" />

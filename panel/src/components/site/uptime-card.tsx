@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, CheckCircle2, Lock, Play, XCircle } from "lucide-react";
 import { apiFetch, apiPost } from "@/components/api";
 import { shortDateTime } from "@/components/format";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,22 +37,23 @@ export function UptimeCard({ domain }: UptimeCardProps) {
   const [report, setReport] = useState<SiteUptimeReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const endpoint = `/api/sites/${encodeURIComponent(domain)}/uptime`;
 
   const loadUptime = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const data = await apiFetch<SiteUptimeReport>(endpoint);
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load uptime report");
+      toast.error("Failed to load uptime report", {
+        id: `site-uptime-${domain}`,
+        description: err instanceof Error ? err.message : "Could not fetch uptime report",
+      });
     } finally {
       setLoading(false);
     }
-  }, [endpoint]);
+  }, [endpoint, domain]);
 
   useEffect(() => {
     void loadUptime();
@@ -60,12 +61,23 @@ export function UptimeCard({ domain }: UptimeCardProps) {
 
   async function handleCheckNow() {
     setChecking(true);
-    setError(null);
     try {
       const data = await apiPost<SiteUptimeReport>(endpoint, {});
       setReport(data);
+      const latestCheck = data.checks.length > 0 ? data.checks[data.checks.length - 1] : null;
+      if (data.up) {
+        toast.success("Endpoint is operational", {
+          description: latestCheck ? `${domain} responded in ${latestCheck.latencyMs}ms` : domain,
+        });
+      } else {
+        toast.error("Endpoint probe failed", {
+          description: latestCheck?.error ?? `HTTP ${latestCheck?.statusCode || "ERR"}`,
+        });
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Health probe failed");
+      toast.error("Health probe failed", {
+        description: err instanceof Error ? err.message : "Could not run health probe",
+      });
     } finally {
       setChecking(false);
     }
@@ -84,7 +96,7 @@ export function UptimeCard({ domain }: UptimeCardProps) {
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <CardTitle>Uptime &amp; Endpoint Health</CardTitle>
+              <CardTitle>Uptime &amp; endpoint health</CardTitle>
               {report?.status === "up" && (
                 <Badge variant="green">
                   <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
@@ -120,12 +132,6 @@ export function UptimeCard({ domain }: UptimeCardProps) {
       </CardHeader>
 
       <CardBody className="space-y-4">
-        {error && (
-          <Alert variant="error">
-            Uptime monitor error: {error}
-          </Alert>
-        )}
-
         {loading && !report ? (
           <div className="space-y-3">
             <Skeleton className="h-16 w-full" />
@@ -226,12 +232,6 @@ export function UptimeCard({ domain }: UptimeCardProps) {
                 </div>
               )}
             </div>
-
-            {latest && !latest.up && latest.error && (
-              <Alert variant="error">
-                Latest probe failed: {latest.error}
-              </Alert>
-            )}
           </>
         )}
       </CardBody>

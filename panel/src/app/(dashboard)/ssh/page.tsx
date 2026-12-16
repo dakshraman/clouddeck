@@ -10,7 +10,7 @@ import type {
   SshStatusResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,8 +60,6 @@ export default function SshPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [keyLine, setKeyLine] = useState("");
   const [adding, setAdding] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   // Authorized keys table.
   const [confirmFingerprint, setConfirmFingerprint] = useState<string | null>(null);
@@ -74,34 +72,30 @@ export default function SshPage() {
   const [genType, setGenType] = useState<"ed25519" | "rsa">("ed25519");
   const [genComment, setGenComment] = useState("");
   const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState<string | null>(null);
   const [freshKey, setFreshKey] = useState<SshGeneratedKey | null>(null);
-  const [generatedNotice, setGeneratedNotice] = useState<string | null>(null);
 
   // Change password form.
   const [pwUser, setPwUser] = useState("");
   const [pwPassword, setPwPassword] = useState("");
   const [pwConfirm, setPwConfirm] = useState("");
   const [pwBusy, setPwBusy] = useState(false);
-  const [pwError, setPwError] = useState<string | null>(null);
-  const [pwNotice, setPwNotice] = useState<string | null>(null);
 
   async function onChangePassword() {
     const user = pwUser.trim() || status?.user || "root";
     if (pwPassword !== pwConfirm) {
-      setPwError("The two passwords do not match.");
+      toast.error("Passwords do not match");
       return;
     }
     setPwBusy(true);
-    setPwError(null);
-    setPwNotice(null);
     try {
       await apiPost<SshPasswordResponse>("/api/ssh/password", { user, password: pwPassword });
-      setPwNotice(`Password for ${user} changed.`);
+      toast.success(`Password for ${user} changed`);
       setPwPassword("");
       setPwConfirm("");
     } catch (err) {
-      setPwError(errorText(err, "Failed to change the password"));
+      toast.error("Failed to change password", {
+        description: errorText(err, "Failed to change the password"),
+      });
     } finally {
       setPwBusy(false);
     }
@@ -123,25 +117,44 @@ export default function SshPage() {
     ]);
 
     if (statusResult.status === "rejected") {
+      const msg = errorText(statusResult.reason, "Cannot reach the CloudDeck agent");
       setState("error");
-      setErrorMessage(errorText(statusResult.reason, "Cannot reach the CloudDeck agent"));
+      setErrorMessage(msg);
+      toast.error("Cannot reach the CloudDeck agent", {
+        id: "ssh-agent-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
       return;
     }
 
+    toast.dismiss("ssh-agent-error");
     setStatus(statusResult.value);
 
     if (keysResult.status === "fulfilled") {
       setKeys(keysResult.value.keys);
       setKeysError(null);
+      toast.dismiss("ssh-keys-error");
     } else {
-      setKeysError(errorText(keysResult.reason, "Failed to load authorized keys"));
+      const msg = errorText(keysResult.reason, "Failed to load authorized keys");
+      setKeysError(msg);
+      toast.error("Failed to load authorized keys", {
+        id: "ssh-keys-error",
+        description: msg,
+      });
     }
 
     if (generatedResult.status === "fulfilled") {
       setGenerated(generatedResult.value.keys);
       setGeneratedError(null);
+      toast.dismiss("ssh-generated-error");
     } else {
-      setGeneratedError(errorText(generatedResult.reason, "Failed to load generated keys"));
+      const msg = errorText(generatedResult.reason, "Failed to load generated keys");
+      setGeneratedError(msg);
+      toast.error("Failed to load generated keys", {
+        id: "ssh-generated-error",
+        description: msg,
+      });
     }
 
     setState("ready");
@@ -155,8 +168,15 @@ export default function SshPage() {
     try {
       setKeys((await apiFetch<SshKeysResponse>("/api/ssh/keys")).keys);
       setKeysError(null);
+      toast.dismiss("ssh-keys-error");
     } catch (err) {
-      setKeysError(errorText(err, "Failed to load authorized keys"));
+      const msg = errorText(err, "Failed to load authorized keys");
+      setKeysError(msg);
+      toast.error("Failed to load authorized keys", {
+        id: "ssh-keys-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void refreshKeys() },
+      });
     }
   }, []);
 
@@ -164,8 +184,15 @@ export default function SshPage() {
     try {
       setGenerated((await apiFetch<SshGeneratedKeysResponse>("/api/ssh/keys/generated")).keys);
       setGeneratedError(null);
+      toast.dismiss("ssh-generated-error");
     } catch (err) {
-      setGeneratedError(errorText(err, "Failed to load generated keys"));
+      const msg = errorText(err, "Failed to load generated keys");
+      setGeneratedError(msg);
+      toast.error("Failed to load generated keys", {
+        id: "ssh-generated-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void refreshGenerated() },
+      });
     }
   }, []);
 
@@ -173,24 +200,24 @@ export default function SshPage() {
     event.preventDefault();
     const candidate = keyLine.trim();
     if (candidate === "") {
-      setAddError("Paste one OpenSSH public key line.");
+      toast.error("Paste one OpenSSH public key line");
       return;
     }
     if (/[\r\n]/.test(candidate)) {
-      setAddError("Paste exactly one key line, without line breaks.");
+      toast.error("Paste exactly one key line, without line breaks");
       return;
     }
     setAdding(true);
-    setAddError(null);
-    setNotice(null);
     try {
       const created = await apiPost<{ key: SshKey }>("/api/ssh/keys", { key: candidate });
-      setNotice(`Key added${created.key.comment ? ` (${created.key.comment})` : ""}.`);
+      toast.success(`Key added${created.key.comment ? ` (${created.key.comment})` : ""}`);
       setAddOpen(false);
       setKeyLine("");
       await refreshKeys();
     } catch (err) {
-      setAddError(errorText(err, "Failed to add the key"));
+      toast.error("Failed to add key", {
+        description: errorText(err, "Failed to add the key"),
+      });
     } finally {
       setAdding(false);
     }
@@ -198,7 +225,6 @@ export default function SshPage() {
 
   async function onDeleteKey(fingerprint: string) {
     setConfirmFingerprint(null);
-    setNotice(null);
     setKeyRowErrors((prev) => {
       const next = { ...prev };
       delete next[fingerprint];
@@ -211,7 +237,7 @@ export default function SshPage() {
         { method: "DELETE" },
       );
       setKeys(remaining.keys);
-      setNotice("Key removed.");
+      toast.success("Key removed");
     } catch (err) {
       setKeyRowErrors((prev) => ({
         ...prev,
@@ -226,12 +252,13 @@ export default function SshPage() {
     event.preventDefault();
     const name = genName.trim().toLowerCase();
     if (!KEY_NAME_REGEX.test(name)) {
-      setGenError("Use 1-32 characters: start with a letter or number, then lowercase letters, numbers and dashes.");
+      toast.error("Invalid keypair name", {
+        description:
+          "Use 1-32 characters: start with a letter or number, then lowercase letters, numbers and dashes.",
+      });
       return;
     }
     setGenerating(true);
-    setGenError(null);
-    setGeneratedNotice(null);
     try {
       const created = await apiPost<{ key: SshGeneratedKey }>("/api/ssh/keys/generated", {
         name,
@@ -243,9 +270,15 @@ export default function SshPage() {
       setGenName("");
       setGenComment("");
       setGenType("ed25519");
+      toast.success(`Keypair ${name} generated`);
+      if (!created.key.privateKey) {
+        toast.warning("The agent did not return private key material");
+      }
       await refreshGenerated();
     } catch (err) {
-      setGenError(errorText(err, "Failed to generate the keypair"));
+      toast.error("Failed to generate keypair", {
+        description: errorText(err, "Failed to generate the keypair"),
+      });
     } finally {
       setGenerating(false);
     }
@@ -253,7 +286,7 @@ export default function SshPage() {
 
   function onDownloadFresh() {
     if (!freshKey?.privateKey) {
-      setGenError("The agent did not return private key material.");
+      toast.error("The agent did not return private key material");
       return;
     }
     downloadText(freshKey.name, freshKey.privateKey.endsWith("\n") ? freshKey.privateKey : `${freshKey.privateKey}\n`);
@@ -303,7 +336,7 @@ export default function SshPage() {
       );
       setGenerated(remaining.keys);
       if (freshKey?.name === name) setFreshKey(null);
-      setGeneratedNotice(`Keypair ${name} deleted.`);
+      toast.success(`Keypair ${name} deleted`);
     } catch (err) {
       setGeneratedRowErrors((prev) => ({
         ...prev,
@@ -326,14 +359,16 @@ export default function SshPage() {
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+        <EmptyState
+          icon={KeyRound}
+          title="Cannot reach the CloudDeck agent"
+          description={errorMessage ?? "Unable to load SSH status."}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {state === "loading" ? (
@@ -463,8 +498,6 @@ export default function SshPage() {
                       />
                     </div>
                   </div>
-                  {pwError ? <Alert variant="error">{pwError}</Alert> : null}
-                  {pwNotice ? <Alert variant="success">{pwNotice}</Alert> : null}
                   <div>
                     <Button type="submit" disabled={pwBusy}>
                       {pwBusy ? <Spinner className="h-4 w-4" /> : null}
@@ -492,8 +525,6 @@ export default function SshPage() {
                   size="sm"
                   onClick={() => {
                     setAddOpen(true);
-                    setAddError(null);
-                    setNotice(null);
                   }}
                   disabled={addOpen}
                 >
@@ -526,7 +557,6 @@ export default function SshPage() {
                       comment.
                     </p>
                   </div>
-                  {addError ? <Alert variant="error">{addError}</Alert> : null}
                   <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" loading={adding}>
                       Add key
@@ -537,7 +567,6 @@ export default function SshPage() {
                       size="sm"
                       onClick={() => {
                         setAddOpen(false);
-                        setAddError(null);
                         setKeyLine("");
                       }}
                       disabled={adding}
@@ -548,22 +577,18 @@ export default function SshPage() {
                 </form>
               ) : null}
 
-              {notice ? (
-                <div className="px-5 pt-4">
-                  <Alert variant="success">{notice}</Alert>
-                </div>
-              ) : null}
-
               {keysError && keys === null ? (
                 <CardBody>
-                  <Alert variant="error">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span>{keysError}</span>
+                  <EmptyState
+                    icon={KeyRound}
+                    title="Unable to load authorized keys"
+                    description={keysError}
+                    action={
                       <Button variant="secondary" size="sm" onClick={() => void refreshKeys()}>
                         Retry
                       </Button>
-                    </div>
-                  </Alert>
+                    }
+                  />
                 </CardBody>
               ) : keys === null ? (
                 <CardBody className="grid gap-3">
@@ -684,7 +709,6 @@ export default function SshPage() {
                   size="sm"
                   onClick={() => {
                     setGenOpen(true);
-                    setGenError(null);
                   }}
                   disabled={genOpen}
                 >
@@ -742,7 +766,6 @@ export default function SshPage() {
                       disabled={generating}
                     />
                   </div>
-                  {genError ? <Alert variant="error">{genError}</Alert> : null}
                   <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" loading={generating}>
                       Generate
@@ -753,7 +776,6 @@ export default function SshPage() {
                       size="sm"
                       onClick={() => {
                         setGenOpen(false);
-                        setGenError(null);
                       }}
                       disabled={generating}
                     >
@@ -786,7 +808,9 @@ export default function SshPage() {
                       {freshKey.privateKey}
                     </pre>
                   ) : (
-                    <Alert variant="warning">The agent did not return private key material.</Alert>
+                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                      The agent did not return private key material.
+                    </p>
                   )}
                   <div className="flex flex-wrap items-center gap-2">
                     <Button size="sm" onClick={onDownloadFresh} disabled={!freshKey.privateKey}>
@@ -817,22 +841,18 @@ export default function SshPage() {
                 </div>
               ) : null}
 
-              {generatedNotice ? (
-                <div className="px-5 pt-4">
-                  <Alert variant="success">{generatedNotice}</Alert>
-                </div>
-              ) : null}
-
               {generatedError && generated === null ? (
                 <CardBody>
-                  <Alert variant="error">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <span>{generatedError}</span>
+                  <EmptyState
+                    icon={KeyRound}
+                    title="Unable to load generated keys"
+                    description={generatedError}
+                    action={
                       <Button variant="secondary" size="sm" onClick={() => void refreshGenerated()}>
                         Retry
                       </Button>
-                    </div>
-                  </Alert>
+                    }
+                  />
                 </CardBody>
               ) : generated === null ? (
                 <CardBody className="grid gap-3">

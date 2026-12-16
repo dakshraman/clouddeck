@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { apiFetch, apiPost } from "@/components/api";
 import { shortDateTime } from "@/components/format";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,23 +30,25 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/previews`;
 
   const [previews, setPreviews] = useState<BranchPreview[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [branch, setBranch] = useState("");
   const [previewDomain, setPreviewDomain] = useState("");
   const [creating, setCreating] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<BranchPreviewsResponse>(base);
       setPreviews(data.previews);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load branch previews");
+      setLoadFailed(true);
+      toast.error("Failed to load branch previews", {
+        id: `site-previews-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch branch previews",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -58,22 +60,28 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
     event.preventDefault();
     const targetBranch = branch.trim();
     if (!targetBranch) {
-      setFormError("Enter a Git branch name (for example feat/new-ui).");
+      toast.error("Branch name required", {
+        description: "Enter a Git branch name (for example feat/new-ui).",
+      });
       return;
     }
 
     setCreating(true);
-    setFormError(null);
     try {
-      await apiPost<BranchPreview>(base, {
+      const created = await apiPost<BranchPreview>(base, {
         branch: targetBranch,
         previewDomain: previewDomain.trim().toLowerCase(),
       });
       setBranch("");
       setPreviewDomain("");
+      toast.success("Branch preview created", {
+        description: created.previewDomain || targetBranch,
+      });
       await load();
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to create branch preview");
+      toast.error("Failed to create branch preview", {
+        description: error instanceof Error ? error.message : "Could not create preview",
+      });
     } finally {
       setCreating(false);
     }
@@ -81,20 +89,14 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
 
   async function onDelete(slug: string) {
     setPendingDelete(slug);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[slug];
-      return next;
-    });
-
     try {
       await apiFetch(`${base}/${encodeURIComponent(slug)}`, { method: "DELETE" });
+      toast.success("Branch preview removed", { description: slug });
       await load();
     } catch (error) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [slug]: error instanceof Error ? error.message : `Failed to tear down preview ${slug}`,
-      }));
+      toast.error(`Failed to tear down preview ${slug}`, {
+        description: error instanceof Error ? error.message : "Could not remove preview",
+      });
     } finally {
       setPendingDelete(null);
     }
@@ -104,7 +106,7 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Branch Previews</CardTitle>
+          <CardTitle>Branch previews</CardTitle>
           <CardDescription>
             Spin up isolated Nginx preview environments from Git branches for{" "}
             <span className="font-mono">{domain}</span>.
@@ -120,10 +122,7 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
               id="preview-branch"
               placeholder="feat/new-ui"
               value={branch}
-              onChange={(event) => {
-                setBranch(event.target.value);
-                setFormError(null);
-              }}
+              onChange={(event) => setBranch(event.target.value)}
               disabled={busy}
             />
           </div>
@@ -133,10 +132,7 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
               id="preview-domain"
               placeholder={`feat-new-ui.${domain}`}
               value={previewDomain}
-              onChange={(event) => {
-                setPreviewDomain(event.target.value);
-                setFormError(null);
-              }}
+              onChange={(event) => setPreviewDomain(event.target.value)}
               disabled={busy}
             />
           </div>
@@ -151,17 +147,13 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
           </Button>
         </form>
 
-        {formError && <Alert variant="error">{formError}</Alert>}
-
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load branch previews.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : previews === null ? (
           <div className="grid gap-2">
             <Skeleton className="h-12 w-full" />
@@ -219,9 +211,6 @@ export function BranchPreviewsCard({ domain }: { domain: string }) {
                       )}
                     </Button>
                   </div>
-                  {rowErrors[item.slug] && (
-                    <Alert variant="error">{rowErrors[item.slug]}</Alert>
-                  )}
                 </div>
               );
             })}

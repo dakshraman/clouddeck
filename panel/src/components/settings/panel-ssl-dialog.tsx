@@ -15,11 +15,11 @@ import {
 } from "lucide-react";
 import type { PanelSSLInstallRequest, PanelSSLStatus } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { Input, Label } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
 
 export interface PanelSSLDialogProps {
   open: boolean;
@@ -63,19 +63,15 @@ export function PanelSSLDialog({
 
   // Operation states
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [successStatus, setSuccessStatus] = useState<PanelSSLStatus | null>(null);
   const [confirmingDisable, setConfirmingDisable] = useState(false);
-  const [disabledNotice, setDisabledNotice] = useState(false);
 
   // Reset transient feedback when opened
   useEffect(() => {
     if (open) {
       setActiveTab(defaultTab);
-      setError(null);
       setSuccessStatus(null);
       setConfirmingDisable(false);
-      setDisabledNotice(false);
 
       if (currentStatus?.domain) {
         setLeDomain(currentStatus.domain);
@@ -86,8 +82,6 @@ export function PanelSSLDialog({
 
   async function handleInstall(req: PanelSSLInstallRequest) {
     setBusy(true);
-    setError(null);
-    setDisabledNotice(false);
 
     try {
       const res = await apiFetch<PanelSSLStatus>("/api/panel/ssl", {
@@ -97,8 +91,9 @@ export function PanelSSLDialog({
       });
       setSuccessStatus(res);
       onStatusUpdated(res);
+      toast.success("Panel SSL installed");
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof Error && err.message
           ? err.message
           : "Failed to install SSL certificate for the panel.",
@@ -110,7 +105,6 @@ export function PanelSSLDialog({
 
   async function handleDisable() {
     setBusy(true);
-    setError(null);
     setSuccessStatus(null);
 
     try {
@@ -118,10 +112,10 @@ export function PanelSSLDialog({
         method: "DELETE",
       });
       setConfirmingDisable(false);
-      setDisabledNotice(true);
       onStatusUpdated(res);
+      toast.info("Panel SSL disabled", "The panel is now served over plain HTTP.");
     } catch (err) {
-      setError(
+      toast.error(
         err instanceof Error && err.message
           ? err.message
           : "Failed to disable Panel SSL.",
@@ -142,7 +136,7 @@ export function PanelSSLDialog({
   function onLetsEncryptSubmit(e: FormEvent) {
     e.preventDefault();
     if (!leDomain.trim() || !leEmail.trim()) {
-      setError("Domain name and contact email are required for Let's Encrypt.");
+      toast.error("Domain name and contact email are required for Let's Encrypt.");
       return;
     }
     void handleInstall({
@@ -155,7 +149,7 @@ export function PanelSSLDialog({
   function onCustomSubmit(e: FormEvent) {
     e.preventDefault();
     if (!customCert.trim() || !customKey.trim()) {
-      setError("Both certificate PEM and private key PEM are required.");
+      toast.error("Both certificate PEM and private key PEM are required.");
       return;
     }
     void handleInstall({
@@ -203,14 +197,6 @@ export function PanelSSLDialog({
           </div>
 
           <div className="mt-5 space-y-5">
-            {error ? <Alert variant="error">{error}</Alert> : null}
-
-            {disabledNotice ? (
-              <Alert variant="info">
-                Panel SSL has been disabled. The panel is now served over plain HTTP.
-              </Alert>
-            ) : null}
-
             {successStatus ? (
               <div className="space-y-4 rounded-lg border border-success/30 bg-success/5 p-4">
                 <div className="flex items-start gap-3">
@@ -363,7 +349,6 @@ export function PanelSSLDialog({
                 type="button"
                 onClick={() => {
                   setActiveTab("self-signed");
-                  setError(null);
                 }}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -380,7 +365,6 @@ export function PanelSSLDialog({
                 type="button"
                 onClick={() => {
                   setActiveTab("letsencrypt");
-                  setError(null);
                 }}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
@@ -397,7 +381,6 @@ export function PanelSSLDialog({
                 type="button"
                 onClick={() => {
                   setActiveTab("custom");
-                  setError(null);
                 }}
                 className={cn(
                   "flex items-center justify-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",

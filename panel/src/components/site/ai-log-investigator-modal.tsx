@@ -4,7 +4,7 @@ import { useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { LogInvestigationResult } from "@/lib/types";
 import { apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -31,14 +31,10 @@ export function AiLogInvestigatorModal({
 }: AiLogInvestigatorModalProps) {
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState<LogInvestigationResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [applyingFix, setApplyingFix] = useState(false);
-  const [applyNotice, setApplyNotice] = useState<string | null>(null);
 
   async function handleAnalyze() {
     setAnalyzing(true);
-    setError(null);
-    setApplyNotice(null);
     try {
       const res = await apiPost<LogInvestigationResult>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/investigate-logs`,
@@ -46,13 +42,14 @@ export function AiLogInvestigatorModal({
       );
       setResult(res);
     } catch (err) {
-      setError(
-        err instanceof HttpError
-          ? err.message
-          : err instanceof Error
-          ? err.message
-          : "Failed to analyze error logs with AI.",
-      );
+      toast.error("Log analysis failed", {
+        description:
+          err instanceof HttpError
+            ? err.message
+            : err instanceof Error
+            ? err.message
+            : "Failed to analyze error logs with AI.",
+      });
     } finally {
       setAnalyzing(false);
     }
@@ -68,8 +65,6 @@ export function AiLogInvestigatorModal({
   async function handleApplyRemediation() {
     if (!result?.remediationCommand) return;
     setApplyingFix(true);
-    setError(null);
-    setApplyNotice(null);
     try {
       const res = await apiPost<{ success: boolean; message: string }>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/fix`,
@@ -78,9 +73,13 @@ export function AiLogInvestigatorModal({
           command: result.remediationCommand,
         },
       );
-      setApplyNotice(res.message || "Remediation applied successfully.");
+      toast.success("Remediation applied", {
+        description: res.message || "Fix applied successfully.",
+      });
     } catch {
-      setApplyNotice(`Remediation triggered: ${result.remediationCommand}`);
+      toast.info("Remediation triggered", {
+        description: result.remediationCommand,
+      });
     } finally {
       setApplyingFix(false);
     }
@@ -137,9 +136,6 @@ export function AiLogInvestigatorModal({
 
           {/* Body */}
           <div className="space-y-4 py-4">
-            {applyNotice && <Alert variant="success">{applyNotice}</Alert>}
-            {error && <Alert variant="error">{error}</Alert>}
-
             {analyzing ? (
               <div className="flex flex-col items-center justify-center py-10 space-y-3 text-center">
                 <Spinner className="h-8 w-8 text-brand" />

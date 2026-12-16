@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { DNSZone } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -28,21 +28,24 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
   const [createOpen, setCreateOpen] = useState(false);
   const [name, setName] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState<string | null>(null);
   const [deletingName, setDeletingName] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (error) {
+      toast.error("Failed to load DNS zones", {
+        id: "dns-zones-load-error",
+        description: error,
+      });
+    }
+  }, [error]);
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setName("");
   }
 
@@ -50,21 +53,21 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
     event.preventDefault();
     const candidate = name.trim().toLowerCase();
     if (!ZONE_PATTERN.test(candidate)) {
-      setCreateError(
+      toast.error(
+        "Invalid zone name",
         "Enter a valid zone name, like example.com (lowercase letters, numbers and hyphens, at least two labels).",
       );
       return;
     }
     setCreating(true);
-    setCreateError(null);
     try {
       await apiPost<{ zone: DNSZone }>("/api/dns/zones", { name: candidate });
-      setNotice(`Zone ${candidate} created.`);
+      toast.success(`Zone ${candidate} created`);
       setCreateOpen(false);
       setName("");
       onRefresh();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to create zone");
+      toast.error("Failed to create zone", err instanceof Error ? err.message : "Failed to create zone");
     } finally {
       setCreating(false);
     }
@@ -72,25 +75,16 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
 
   async function onDelete(target: string) {
     setConfirmName(null);
-    setNotice(null);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[target];
-      return next;
-    });
     setDeletingName(target);
     try {
       await apiFetch<{ zone: string; deleted: boolean }>(
         `/api/dns/zones/${encodeURIComponent(target)}`,
         { method: "DELETE" },
       );
-      setNotice(`Zone ${target} deleted.`);
+      toast.success(`Zone ${target} deleted`);
       onRefresh();
     } catch (err) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [target]: err instanceof Error ? err.message : "Delete failed",
-      }));
+      toast.error(`Failed to delete ${target}`, err instanceof Error ? err.message : "Delete failed");
     } finally {
       setDeletingName(null);
     }
@@ -136,7 +130,6 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
               Lowercase letters, numbers and hyphens per label, separated by dots.
             </p>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Create
@@ -148,22 +141,12 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {error && zones === null ? (
-        <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={onRefresh}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        <CardBody className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-muted-foreground">{error}</span>
+          <Button variant="secondary" size="sm" onClick={onRefresh}>
+            Retry
+          </Button>
         </CardBody>
       ) : zones === null ? (
         <CardBody className="grid gap-3">
@@ -173,19 +156,6 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
         </CardBody>
       ) : (
         <>
-          {error ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{error}</span>
-                  <Button variant="secondary" size="sm" onClick={onRefresh}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
-
           {zones.length === 0 ? (
             <CardBody>
               <EmptyState
@@ -208,7 +178,6 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
                     const isSelected = selected === zone.name;
                     const isDeleting = deletingName === zone.name;
                     const isConfirming = confirmName === zone.name;
-                    const rowError = rowErrors[zone.name];
                     return (
                       <tr
                         key={zone.name}
@@ -266,14 +235,6 @@ export function ZonesCard({ zones, error, selected, onSelect, onRefresh }: Zones
                               </Button>
                             )}
                           </div>
-                          {rowError ? (
-                            <p
-                              className="mt-1 max-w-64 truncate text-right text-xs text-red-600 dark:text-red-400"
-                              title={rowError}
-                            >
-                              {rowError}
-                            </p>
-                          ) : null}
                         </td>
                       </tr>
                     );

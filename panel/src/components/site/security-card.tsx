@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { SiteBlockedIP, SiteBlockedIPsResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -16,23 +16,25 @@ export function SecurityCard({ domain }: { domain: string }) {
   const base = `/api/sites/${encodeURIComponent(domain)}/security`;
 
   const [blockedIps, setBlockedIps] = useState<SiteBlockedIP[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [ip, setIp] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<SiteBlockedIPsResponse>(base);
       setBlockedIps(data.blockedIps);
-      setLoadError(null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load blocked IPs");
+      setLoadFailed(true);
+      toast.error("Failed to load blocked IPs", {
+        id: `site-security-${domain}`,
+        description: error instanceof Error ? error.message : "Could not fetch blocked IPs",
+      });
     }
-  }, [base]);
+  }, [base, domain]);
 
   useEffect(() => {
     void load();
@@ -44,12 +46,13 @@ export function SecurityCard({ domain }: { domain: string }) {
     event.preventDefault();
     const address = ip.trim();
     if (address === "") {
-      setFormError("Enter an IP address (IPv4 or IPv6) or a CIDR range such as 203.0.113.0/24.");
+      toast.error("IP address required", {
+        description: "Enter an IPv4/IPv6 address or CIDR range such as 203.0.113.0/24.",
+      });
       return;
     }
 
     setSubmitting(true);
-    setFormError(null);
     try {
       const payload: { ip: string; note?: string } = { ip: address };
       if (note.trim() !== "") payload.note = note.trim();
@@ -57,8 +60,11 @@ export function SecurityCard({ domain }: { domain: string }) {
       setBlockedIps(data.blockedIps);
       setIp("");
       setNote("");
+      toast.success("IP address blocked", { description: address });
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to block the IP address");
+      toast.error("Failed to block IP address", {
+        description: error instanceof Error ? error.message : "Could not block IP",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -66,22 +72,17 @@ export function SecurityCard({ domain }: { domain: string }) {
 
   async function onRemove(address: string) {
     setPendingDelete(address);
-    setRowErrors((prev) => {
-      const next = { ...prev };
-      delete next[address];
-      return next;
-    });
     try {
       const data = await apiFetch<SiteBlockedIPsResponse>(
         `${base}/block/${encodeURIComponent(address)}`,
         { method: "DELETE" },
       );
       setBlockedIps(data.blockedIps);
+      toast.success("IP address unblocked", { description: address });
     } catch (error) {
-      setRowErrors((prev) => ({
-        ...prev,
-        [address]: error instanceof Error ? error.message : "Failed to remove the IP address",
-      }));
+      toast.error(`Failed to remove ${address}`, {
+        description: error instanceof Error ? error.message : "Could not remove blocked IP",
+      });
     } finally {
       setPendingDelete(null);
     }
@@ -101,11 +102,6 @@ export function SecurityCard({ domain }: { domain: string }) {
         <ShieldBan size={16} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
       </CardHeader>
       <CardBody className="grid gap-5">
-        <Alert variant="info">
-          Blocked IPs and ranges are refused by nginx before requests reach your files. Visitors
-          from these addresses can no longer load any page of this site.
-        </Alert>
-
         <form onSubmit={onSubmit} className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
@@ -137,8 +133,6 @@ export function SecurityCard({ domain }: { domain: string }) {
             </div>
           </div>
 
-          {formError ? <Alert variant="error">{formError}</Alert> : null}
-
           <div>
             <Button type="submit" loading={submitting} disabled={busy}>
               Block IP
@@ -146,15 +140,13 @@ export function SecurityCard({ domain }: { domain: string }) {
           </div>
         </form>
 
-        {loadError ? (
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+        {loadFailed ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load blocked IPs.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         ) : blockedIps === null ? (
           <div className="grid gap-2">
             <Skeleton className="h-8" />
@@ -176,7 +168,6 @@ export function SecurityCard({ domain }: { domain: string }) {
               <tbody>
                 {blockedIps.map((entry) => {
                   const removing = pendingDelete === entry.ip;
-                  const rowError = rowErrors[entry.ip];
                   return (
                     <tr key={entry.ip} className="border-t border-border">
                       <td className="py-3 pr-5 font-mono text-foreground">
@@ -205,11 +196,6 @@ export function SecurityCard({ domain }: { domain: string }) {
                             </Button>
                           )}
                         </div>
-                        {rowError ? (
-                          <p className="mt-1 max-w-64 text-right text-xs text-red-400" title={rowError}>
-                            {rowError}
-                          </p>
-                        ) : null}
                       </td>
                     </tr>
                   );

@@ -12,7 +12,7 @@ import type {
   TaskLogEntry,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/input";
@@ -34,7 +34,6 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
   const [databasesError, setDatabasesError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [taskRunning, setTaskRunning] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
 
   const loadSites = useCallback(async () => {
@@ -81,7 +80,7 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!source) {
-      setFormError(isSite ? "Select a site to back up." : "Select a database to back up.");
+      toast.error(isSite ? "Select a site to back up" : "Select a database to back up");
       return;
     }
 
@@ -90,13 +89,15 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
     else request.database = source;
 
     setSubmitting(true);
-    setFormError(null);
     try {
       const data = await apiPost<{ taskId: string }>("/api/backups", request);
       setTaskId(data.taskId);
       setTaskRunning(true);
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Failed to create the backup");
+      toast.error(
+        "Failed to create backup",
+        error instanceof Error ? error.message : "Failed to create the backup",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -203,7 +204,6 @@ export function CreateBackupCard({ onRefresh }: CreateBackupCardProps) {
               </label>
             </div>
 
-            {formError ? <Alert variant="error">{formError}</Alert> : null}
           </div>
 
           <div>

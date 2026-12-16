@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { PmaStatusResponse, Task } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
 import { TaskLog } from "@/components/task-log";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -18,7 +18,6 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
   const [status, setStatus] = useState<PmaStatusResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
-  const [installError, setInstallError] = useState<string | null>(null);
   const [startingInstall, setStartingInstall] = useState(false);
   const [installFailed, setInstallFailed] = useState(false);
 
@@ -27,8 +26,15 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
       const data = await apiFetch<PmaStatusResponse>("/api/phpmyadmin/status");
       setStatus(data);
       setLoadError(null);
+      toast.dismiss("pma-load-error");
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to check for phpMyAdmin");
+      const msg = error instanceof Error ? error.message : "Failed to check for phpMyAdmin";
+      setLoadError(msg);
+      toast.error("Failed to check for phpMyAdmin", {
+        id: "pma-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -38,15 +44,15 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
 
   async function onInstall() {
     setStartingInstall(true);
-    setInstallError(null);
     setInstallFailed(false);
     try {
       const { task } = await apiPost<{ task: Task }>("/api/phpmyadmin/install", {});
       setTaskId(task.id);
     } catch (error) {
-      setInstallError(
-        error instanceof Error ? error.message : "Failed to start the phpMyAdmin install",
-      );
+      toast.error("Failed to start phpMyAdmin install", {
+        description:
+          error instanceof Error ? error.message : "Failed to start the phpMyAdmin install",
+      });
     } finally {
       setStartingInstall(false);
     }
@@ -57,10 +63,14 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
       if (task.status === "succeeded") {
         setTaskId(null);
         setInstallFailed(false);
+        toast.success("phpMyAdmin installed");
         await load();
         onInstalled?.();
       } else if (task.status === "failed") {
         setInstallFailed(true);
+        toast.error("phpMyAdmin installation failed", {
+          description: task.error || undefined,
+        });
       }
     },
     [load, onInstalled],
@@ -91,14 +101,12 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
 
       {loadError ? (
         <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
-              <Button variant="secondary" size="sm" onClick={() => void load()}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">{loadError}</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
         </CardBody>
       ) : status === null ? (
         <CardBody className="grid gap-3">
@@ -139,7 +147,6 @@ export function PmaCard({ onInstalled }: PmaCardProps = {}) {
               </Button>
             ) : null}
           </div>
-          {installError ? <Alert variant="error">{installError}</Alert> : null}
           {taskId ? (
             <TaskLog taskId={taskId} onComplete={(task) => void onInstallComplete(task)} />
           ) : null}

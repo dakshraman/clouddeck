@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { CachingFlushResponse, CachingStatusResponse, CachingToggleResponse } from "@/lib/types";
 import { apiFetch, apiPost, HttpError } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { copyText } from "@/components/mail/copy-button";
 import { cn } from "@/components/ui/cn";
+import { toast } from "@/components/ui/toaster";
 import {
   Check,
   Copy,
@@ -26,26 +26,25 @@ import {
 export function CachingCard() {
   const [data, setData] = useState<CachingStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [flushing, setFlushing] = useState(false);
   const [toggling, setToggling] = useState(false);
   const [copiedSocket, setCopiedSocket] = useState(false);
 
   const loadStatus = useCallback(async () => {
-    setError(null);
     try {
       const res = await apiFetch<CachingStatusResponse>("/api/caching/status");
       setData(res);
+      toast.dismiss("caching-status-error");
     } catch (err) {
       // If endpoint returns error or 404/502 (e.g. agent caching not yet active)
       // Provide clean fallback view so UI stays resilient
-      setError(
+      toast.error(
         err instanceof HttpError
           ? err.message
           : err instanceof Error
           ? err.message
           : "Could not retrieve cache status",
+        { id: "caching-status-error" },
       );
     } finally {
       setLoading(false);
@@ -58,14 +57,12 @@ export function CachingCard() {
 
   async function handleFlush() {
     setFlushing(true);
-    setNotice(null);
-    setError(null);
     try {
       const res = await apiPost<CachingFlushResponse>("/api/caching/redis/flush", {});
-      setNotice(res.message || "Redis cache flushed successfully (FLUSHALL).");
+      toast.success(res.message || "Redis cache flushed (FLUSHALL)");
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to flush Redis cache");
+      toast.error(err instanceof Error ? err.message : "Failed to flush Redis cache");
     } finally {
       setFlushing(false);
     }
@@ -73,20 +70,18 @@ export function CachingCard() {
 
   async function handleToggle() {
     setToggling(true);
-    setNotice(null);
-    setError(null);
     try {
       const isCurrentlyRunning = data?.redis?.running ?? false;
       const res = await apiPost<CachingToggleResponse>("/api/caching/redis/toggle", {
         running: !isCurrentlyRunning,
       });
-      setNotice(
+      toast.success(
         res.message ||
-          (res.running ? "Redis service started successfully." : "Redis service stopped."),
+          (res.running ? "Redis service started" : "Redis service stopped"),
       );
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to toggle Redis service");
+      toast.error(err instanceof Error ? err.message : "Failed to toggle Redis service");
     } finally {
       setToggling(false);
     }
@@ -111,7 +106,7 @@ export function CachingCard() {
           <Zap size={18} className="text-amber-500 shrink-0" aria-hidden="true" />
           <div>
             <CardTitle className="flex items-center gap-2">
-              Redis & In-Memory Caching
+              Redis &amp; in-memory caching
               {redis && (
                 <Badge variant={isRunning ? "green" : "neutral"} className="text-xs">
                   {isRunning ? "Running" : "Stopped"}
@@ -136,23 +131,6 @@ export function CachingCard() {
       </CardHeader>
 
       <CardBody className="grid gap-5">
-        {notice && (
-          <Alert variant="success">
-            <div className="flex items-center justify-between w-full">
-              <span>{notice}</span>
-              <button
-                type="button"
-                className="text-xs font-medium underline ml-2 cursor-pointer"
-                onClick={() => setNotice(null)}
-              >
-                Dismiss
-              </button>
-            </div>
-          </Alert>
-        )}
-
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-3 sm:grid-cols-3">
             <Skeleton className="h-20 w-full" />

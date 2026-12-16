@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { apiFetch, apiPost } from "@/components/api";
 import { shortDateTime } from "@/components/format";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,7 +77,6 @@ function statusBadgeVariant(status: number): "green" | "amber" | "red" | "neutra
 export function TrafficInspectorCard({ domain }: TrafficInspectorCardProps) {
   const [report, setReport] = useState<TrafficReport | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [statusClass, setStatusClass] = useState<StatusFilter>("");
   const [minLatencyMs, setMinLatencyMs] = useState<string>("");
@@ -85,11 +84,9 @@ export function TrafficInspectorCard({ domain }: TrafficInspectorCardProps) {
 
   const [blockingIp, setBlockingIp] = useState<string | null>(null);
   const [blockedIps, setBlockedIps] = useState<Record<string, boolean>>({});
-  const [blockError, setBlockError] = useState<string | null>(null);
 
   const loadTraffic = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const params = new URLSearchParams();
       if (statusClass) params.set("statusClass", statusClass);
@@ -102,7 +99,10 @@ export function TrafficInspectorCard({ domain }: TrafficInspectorCardProps) {
       );
       setReport(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load traffic inspector");
+      toast.error("Failed to load traffic inspector", {
+        id: `site-traffic-${domain}`,
+        description: err instanceof Error ? err.message : "Could not fetch traffic report",
+      });
     } finally {
       setLoading(false);
     }
@@ -114,15 +114,17 @@ export function TrafficInspectorCard({ domain }: TrafficInspectorCardProps) {
 
   async function handleBlockIp(ip: string) {
     setBlockingIp(ip);
-    setBlockError(null);
     try {
       await apiPost(`/api/sites/${encodeURIComponent(domain)}/security/block`, {
         ip,
         note: "Blocked via Traffic Inspector",
       });
       setBlockedIps((prev) => ({ ...prev, [ip]: true }));
+      toast.success("IP address blocked", { description: ip });
     } catch (err) {
-      setBlockError(err instanceof Error ? err.message : `Failed to block ${ip}`);
+      toast.error(`Failed to block ${ip}`, {
+        description: err instanceof Error ? err.message : "Could not block IP",
+      });
     } finally {
       setBlockingIp(null);
     }
@@ -158,18 +160,6 @@ export function TrafficInspectorCard({ domain }: TrafficInspectorCardProps) {
       </CardHeader>
 
       <CardBody className="space-y-5">
-        {error && (
-          <Alert variant="error">
-            Traffic inspector error: {error}
-          </Alert>
-        )}
-
-        {blockError && (
-          <Alert variant="error">
-            Block IP failed: {blockError}
-          </Alert>
-        )}
-
         {/* KPI Summary */}
         {loading && !report ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DeployRecord, GitConfig, GitRelease, GitReleasesResponse, GitRollbackResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,8 +66,6 @@ export function GitCard({ domain }: GitCardProps) {
   const [deploying, setDeploying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [activeLog, setActiveLog] = useState<DeployRecord | null>(null);
@@ -113,10 +111,12 @@ export function GitCard({ domain }: GitCardProps) {
         setBuildCommand(data.buildCommand || "");
         setAutoDeploy(data.autoDeploy ?? true);
       }
-      setError(null);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to load Git configuration";
-      setError(msg);
+      toast.error("Failed to load Git configuration", {
+        id: `site-git-${domain}`,
+        description: msg,
+      });
     } finally {
       setLoading(false);
     }
@@ -132,18 +132,19 @@ export function GitCard({ domain }: GitCardProps) {
       return;
     }
     setRollingBackId(releaseId);
-    setError(null);
-    setSuccess(null);
     try {
       const res = await apiPost<GitRollbackResponse>(
         `/api/sites/${encodeURIComponent(domain)}/git/rollback`,
         { releaseId },
       );
-      setSuccess(res.message || `Successfully rolled back to release ${releaseId}!`);
-      setTimeout(() => setSuccess(null), 5000);
+      toast.success("Rolled back release", {
+        description: res.message || `Active release switched to ${releaseId}.`,
+      });
       await Promise.all([loadGit(), loadReleases()]);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Rollback failed.");
+      toast.error("Rollback failed", {
+        description: err instanceof Error ? err.message : "Could not rollback release.",
+      });
     } finally {
       setRollingBackId(null);
     }
@@ -161,13 +162,11 @@ export function GitCard({ domain }: GitCardProps) {
   async function handleSave(e?: React.FormEvent) {
     if (e) e.preventDefault();
     if (!repoUrl.trim()) {
-      setError("Repository URL is required.");
+      toast.error("Repository URL required");
       return;
     }
 
     setSaving(true);
-    setError(null);
-    setSuccess(null);
 
     try {
       const updated = await apiFetch<GitConfig>(`/api/sites/${encodeURIComponent(domain)}/git`, {
@@ -182,11 +181,10 @@ export function GitCard({ domain }: GitCardProps) {
       });
       setGit(updated);
       setShowSettings(false);
-      setSuccess("Git repository settings saved successfully.");
-      setTimeout(() => setSuccess(null), 4000);
+      toast.success("Git settings saved", { description: repoUrl.trim() });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to save Git configuration";
-      setError(msg);
+      toast.error("Failed to save Git configuration", { description: msg });
     } finally {
       setSaving(false);
     }
@@ -195,7 +193,6 @@ export function GitCard({ domain }: GitCardProps) {
   async function handleDeployNow() {
     if (!git?.repoUrl || deploying) return;
     setDeploying(true);
-    setError(null);
 
     try {
       const record = await apiPost<DeployRecord>(
@@ -203,15 +200,18 @@ export function GitCard({ domain }: GitCardProps) {
         { atomic: atomicDeploy },
       );
       if (record.status === "failed") {
-        setError(`Deployment failed: ${record.commitMsg || "build process error"}`);
+        toast.error("Deployment failed", {
+          description: record.commitMsg || "Build process error",
+        });
       } else {
-        setSuccess(`Deployment succeeded for commit ${record.commitHash?.slice(0, 7) || ""}`);
-        setTimeout(() => setSuccess(null), 5000);
+        toast.success("Deployment succeeded", {
+          description: record.commitHash ? `Commit ${record.commitHash.slice(0, 7)}` : domain,
+        });
       }
       await Promise.all([loadGit(), loadReleases()]);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Deployment failed";
-      setError(msg);
+      toast.error("Deployment failed", { description: msg });
       await Promise.all([loadGit(), loadReleases()]);
     } finally {
       setDeploying(false);
@@ -223,7 +223,6 @@ export function GitCard({ domain }: GitCardProps) {
       return;
     }
     setDisconnecting(true);
-    setError(null);
 
     try {
       await apiFetch(`/api/sites/${encodeURIComponent(domain)}/git`, {
@@ -235,12 +234,11 @@ export function GitCard({ domain }: GitCardProps) {
       setBuildCommand("");
       setAutoDeploy(true);
       setShowSettings(false);
-      setSuccess("Git repository disconnected.");
-      setTimeout(() => setSuccess(null), 4000);
+      toast.success("Git repository disconnected", { description: domain });
       await loadGit();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to disconnect repository";
-      setError(msg);
+      toast.error("Failed to disconnect repository", { description: msg });
     } finally {
       setDisconnecting(false);
     }
@@ -264,18 +262,6 @@ export function GitCard({ domain }: GitCardProps) {
 
   return (
     <div className="grid gap-6">
-      {error ? (
-        <Alert variant="error">
-          <p>{error}</p>
-        </Alert>
-      ) : null}
-
-      {success ? (
-        <Alert variant="success">
-          <p>{success}</p>
-        </Alert>
-      ) : null}
-
       {/* Main Git Repository Card */}
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

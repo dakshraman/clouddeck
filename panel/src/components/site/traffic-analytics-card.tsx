@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 import type { SiteAnalytics } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,11 +42,9 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
   const [period, setPeriod] = useState<Period>("24h");
   const [analytics, setAnalytics] = useState<SiteAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const loadAnalytics = useCallback(async (p: Period) => {
     setLoading(true);
-    setError(null);
     try {
       const data = await apiFetch<SiteAnalytics>(
         `/api/sites/${encodeURIComponent(domain)}/analytics?period=${p}`,
@@ -132,8 +129,6 @@ export function TrafficAnalyticsCard({ domain }: TrafficAnalyticsCardProps) {
       </CardHeader>
 
       <CardBody className="space-y-6">
-        {error && <Alert variant="error">{error}</Alert>}
-
         {loading ? (
           <div className="grid gap-4 sm:grid-cols-4">
             <Skeleton className="h-20 w-full" />

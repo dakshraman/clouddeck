@@ -1,5 +1,4 @@
 import type { ProcessInfo, ProcessListResponse } from "@/lib/types";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,13 +9,10 @@ export type ProcessSort = "cpu" | "mem";
 
 interface ProcessesCardProps {
   data: ProcessListResponse | null;
-  error: string | null;
   loading: boolean;
   sort: ProcessSort;
   onSortChange: (sort: ProcessSort) => void;
-  onRetry: () => void;
   killingPid: number | null;
-  killError: string | null;
   onKill: (process: ProcessInfo) => void;
 }
 
@@ -28,13 +24,10 @@ function toneClass(percent: number): string {
 
 export function ProcessesCard({
   data,
-  error,
   loading,
   sort,
   onSortChange,
-  onRetry,
   killingPid,
-  killError,
   onKill,
 }: ProcessesCardProps) {
   const countLabel = data
@@ -76,25 +69,6 @@ export function ProcessesCard({
           ))}
         </div>
       </CardHeader>
-
-      {error ? (
-        <div className="px-5 pb-4">
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{error}</span>
-              <Button variant="secondary" size="sm" onClick={onRetry}>
-                Retry
-              </Button>
-            </div>
-          </Alert>
-        </div>
-      ) : null}
-
-      {killError ? (
-        <div className="px-5 pb-4">
-          <Alert variant="error">{killError}</Alert>
-        </div>
-      ) : null}
 
       {loading && !data ? (
         <div className="border-t border-border px-5 py-4">

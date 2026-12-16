@@ -7,11 +7,12 @@ import { Terminal as XTerm, type IDisposable } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import type { TermSession, TermStatusResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/empty-state";
 import { cn } from "@/components/ui/cn";
 import {
   Check,
@@ -77,8 +78,6 @@ function TerminalContent() {
   const [status, setStatus] = useState<TermStatusResponse | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("idle");
-  const [startError, setStartError] = useState<string | null>(null);
-  const [streamNotice, setStreamNotice] = useState<string | null>(null);
   const [fullPage, setFullPage] = useState(false);
   const [fullPageAvailable, setFullPageAvailable] = useState(false);
   const [dimensions, setDimensions] = useState<{ cols: number; rows: number }>({ cols: 80, rows: 24 });
@@ -145,9 +144,25 @@ function TerminalContent() {
       const result = await apiFetch<TermStatusResponse>("/api/term/status");
       setStatus(result);
       setState("ready");
+      toast.dismiss("terminal-status-error");
+      if (!result.enabled) {
+        toast.warning("The web terminal is disabled", {
+          id: "terminal-disabled",
+          description:
+            "The agent is running in dry-run mode (term_disabled). Restart the agent without dry-run to enable it.",
+        });
+      } else {
+        toast.dismiss("terminal-disabled");
+      }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to load terminal status");
+      const msg = err instanceof Error ? err.message : "Failed to load terminal status";
+      setErrorMessage(msg);
       setState("error");
+      toast.error("Failed to load terminal status", {
+        id: "terminal-status-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void loadStatus() },
+      });
     }
   }, []);
 
@@ -176,7 +191,7 @@ function TerminalContent() {
     termRef.current = null;
     fitRef.current = null;
     lastSizeRef.current = null;
-    setStreamNotice(null);
+    toast.dismiss("terminal-stream-notice");
     setPhase("idle");
 
     if (sessionId) {
@@ -196,13 +211,14 @@ function TerminalContent() {
     if (sessionIdRef.current || startingRef.current) return;
     const container = containerRef.current;
     if (!container) {
-      setStartError("The terminal is not ready yet - try again in a moment.");
+      toast.error("The terminal is not ready yet", {
+        description: "Try again in a moment.",
+      });
       return;
     }
 
     startingRef.current = true;
-    setStartError(null);
-    setStreamNotice(null);
+    toast.dismiss("terminal-stream-notice");
     setPhase("starting");
 
     let term: XTerm | null = null;
@@ -320,15 +336,18 @@ function TerminalContent() {
         inputSubscriptionRef.current?.dispose();
         inputSubscriptionRef.current = null;
         term?.write("\r\n\x1b[38;2;116;184;204m[session ended]\x1b[0m\r\n");
-        setStreamNotice(null);
+        toast.dismiss("terminal-stream-notice");
         setPhase("ended");
         stream.close();
         if (streamRef.current === stream) streamRef.current = null;
       });
-      stream.onopen = () => setStreamNotice(null);
+      stream.onopen = () => toast.dismiss("terminal-stream-notice");
       stream.onerror = () => {
         if (sessionIdRef.current === created.id) {
-          setStreamNotice("The output stream was interrupted. Reconnecting…");
+          toast.warning("The output stream was interrupted", {
+            id: "terminal-stream-notice",
+            description: "Reconnecting…",
+          });
         }
       };
 
@@ -378,7 +397,9 @@ function TerminalContent() {
         fitRef.current = null;
         setPhase("idle");
       }
-      setStartError(err instanceof Error ? err.message : "Failed to start the terminal session");
+      toast.error("Failed to start the terminal session", {
+        description: err instanceof Error ? err.message : undefined,
+      });
     } finally {
       startingRef.current = false;
     }
@@ -457,14 +478,16 @@ function TerminalContent() {
   return (
     <>
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Cannot reach the CloudDeck agent"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void loadStatus()}>
+        <EmptyState
+          icon={TerminalIcon}
+          title="Cannot reach the CloudDeck agent"
+          description={errorMessage ?? "Failed to load terminal status"}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void loadStatus()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {state === "loading" ? (
@@ -685,30 +708,21 @@ function TerminalContent() {
             {/* Terminal Viewport */}
             <div className={cn("relative flex-1 bg-[#080c14]", fullPage && "flex min-h-0 flex-col")}>
               {!terminalEnabled ? (
-                <div className="p-4 sm:p-6">
-                  <Alert variant="warning">
-                    <p className="font-medium">The web terminal is disabled.</p>
-                    <p className="mt-1">
-                      The agent is running in dry-run mode, so it refuses to spawn shells (
-                      <code className="rounded bg-background/60 px-1 py-0.5 font-mono text-xs text-foreground">
-                        term_disabled
-                      </code>
-                      ). Restart the agent without dry-run to enable it.
-                    </p>
-                  </Alert>
+                <div className="flex h-[50vh] min-h-[320px] flex-col items-center justify-center px-6 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/80 text-amber-400">
+                    <TerminalIcon size={22} aria-hidden="true" />
+                  </span>
+                  <p className="mt-4 text-sm font-medium text-zinc-100">The web terminal is disabled</p>
+                  <p className="mt-1.5 max-w-md text-xs text-zinc-400">
+                    The agent is running in dry-run mode (
+                    <code className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[11px] text-zinc-200">
+                      term_disabled
+                    </code>
+                    ). Restart the agent without dry-run to enable it.
+                  </p>
                 </div>
               ) : (
                 <>
-                  {startError ? (
-                    <div className="p-3 pb-0">
-                      <Alert variant="error">{startError}</Alert>
-                    </div>
-                  ) : null}
-                  {streamNotice ? (
-                    <div className="p-3 pb-0">
-                      <Alert variant="warning">{streamNotice}</Alert>
-                    </div>
-                  ) : null}
 
                   <div
                     className={cn(

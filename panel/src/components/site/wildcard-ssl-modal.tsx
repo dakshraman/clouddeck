@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import type { DnsProviderInfo, DnsProvidersResponse, WildcardSslRequest, WildcardSslResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
@@ -77,12 +77,10 @@ export function WildcardSslModal({
   const [autoRenew, setAutoRenew] = useState(true);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WildcardSslResponse | null>(null);
 
   useEffect(() => {
     if (open) {
-      setError(null);
       setResult(null);
       void apiFetch<DnsProvidersResponse>("/api/ssl/providers")
         .then((res) => {
@@ -105,7 +103,6 @@ export function WildcardSslModal({
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLoading(true);
-    setError(null);
     setResult(null);
 
     try {
@@ -122,11 +119,16 @@ export function WildcardSslModal({
       );
 
       setResult(res);
+      toast.success("Wildcard SSL certificate issued", {
+        description: `*.${domain} and ${domain}`,
+      });
       if (onSuccess) {
         onSuccess();
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to issue wildcard certificate.");
+      toast.error("Failed to issue wildcard certificate", {
+        description: err instanceof Error ? err.message : "Could not issue wildcard SSL",
+      });
     } finally {
       setLoading(false);
     }
@@ -187,8 +189,6 @@ export function WildcardSslModal({
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4 py-4">
-              {error && <Alert variant="error">{error}</Alert>}
-
               {/* Provider Selection */}
               <div className="space-y-2">
                 <Label className="text-xs font-medium">DNS Provider (DNS-01 Challenge)</Label>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Copy, Database, Play, RefreshCw, RotateCcw, Square, Trash2, Zap } from "lucide-react";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,18 +36,18 @@ export function RedisCard() {
   const [toggling, setToggling] = useState(false);
   const [flushing, setFlushing] = useState(false);
   const [confirmFlush, setConfirmFlush] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const loadStatus = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const res = await apiFetch<CachingStatusResponse>("/api/caching/status");
       setRedis(res.redis);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load Redis status");
+      toast.error("Failed to load Redis status", {
+        id: "redis-status-load-error",
+        description: err instanceof Error ? err.message : "Unable to reach caching status API.",
+      });
     } finally {
       setLoading(false);
     }
@@ -59,14 +59,12 @@ export function RedisCard() {
 
   async function onInstall() {
     setInstalling(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<{ success: boolean; status: RedisStatus }>("/api/caching/redis/install", {});
       setRedis(res.status);
-      setNotice("Redis server installed and started server-wide on 127.0.0.1:6379.");
+      toast.success("Redis server installed", "Running server-wide on 127.0.0.1:6379.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to install Redis");
+      toast.error("Failed to install Redis", err instanceof Error ? err.message : "Installation failed.");
     } finally {
       setInstalling(false);
     }
@@ -74,14 +72,12 @@ export function RedisCard() {
 
   async function onToggle(action: "start" | "stop" | "restart") {
     setToggling(true);
-    setError(null);
-    setNotice(null);
     try {
       const res = await apiPost<{ success: boolean; status: RedisStatus }>("/api/caching/redis/toggle", { action });
       setRedis(res.status);
-      setNotice(`Redis service ${action === "start" ? "started" : action === "stop" ? "stopped" : "restarted"}.`);
+      toast.success(`Redis service ${action === "start" ? "started" : action === "stop" ? "stopped" : "restarted"}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to ${action} Redis`);
+      toast.error(`Failed to ${action} Redis`, err instanceof Error ? err.message : `Unable to ${action} Redis.`);
     } finally {
       setToggling(false);
     }
@@ -90,14 +86,12 @@ export function RedisCard() {
   async function onFlush() {
     setFlushing(true);
     setConfirmFlush(false);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost("/api/caching/redis/flush", {});
-      setNotice("All Redis keys flushed (FLUSHALL).");
+      toast.success("Redis keys flushed", "Executed FLUSHALL across all databases.");
       await loadStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to flush Redis");
+      toast.error("Failed to flush Redis", err instanceof Error ? err.message : "Flush failed.");
     } finally {
       setFlushing(false);
     }
@@ -172,9 +166,6 @@ export function RedisCard() {
         </CardHeader>
 
         <CardBody className="grid gap-5">
-          {error ? <Alert variant="error">{error}</Alert> : null}
-          {notice ? <Alert variant="success">{notice}</Alert> : null}
-
           {loading ? (
             <div className="grid gap-3 sm:grid-cols-4">
               <Skeleton className="h-20" />

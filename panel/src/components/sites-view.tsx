@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import Link from "next/link";
 import type { AppInfo, AppsResponse, PhpVersionsResponse, Site, SiteListResponse } from "@/lib/types";
 import { apiFetch, isAbortError, waitForTask } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,21 +25,17 @@ export function SitesView() {
   const [apps, setApps] = useState<AppInfo[] | null>(null);
   const [filter, setFilter] = useState<"all" | "apps">("all");
   const [state, setState] = useState<LoadState>("loading");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmDomain, setConfirmDomain] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Record<string, { taskId: string }>>({});
-  const [rowError, setRowError] = useState<Record<string, string>>({});
   const [editingDomain, setEditingDomain] = useState<string | null>(null);
   const [editVersion, setEditVersion] = useState("");
   const [phpVersions, setPhpVersions] = useState<string[] | null>(null);
-  const [versionsError, setVersionsError] = useState("");
+  const [versionsError, setVersionsError] = useState(false);
   const [savingRuntime, setSavingRuntime] = useState(false);
-  const [runtimeError, setRuntimeError] = useState("");
   const controllersRef = useRef<Set<AbortController>>(new Set());
 
   const load = useCallback(async () => {
     setState("loading");
-    setErrorMessage(null);
     try {
       const [sitesData, appsData] = await Promise.allSettled([
         apiFetch<SiteListResponse>("/api/sites"),
@@ -58,7 +54,10 @@ export function SitesView() {
       }
     } catch (error) {
       setState("error");
-      setErrorMessage(error instanceof Error ? error.message : "Failed to load sites");
+      toast.error("Failed to load sites", {
+        id: "sites-list-load",
+        description: error instanceof Error ? error.message : "Could not fetch sites",
+      });
     }
   }, []);
 
@@ -74,25 +73,27 @@ export function SitesView() {
   }, []);
 
   const loadPhpVersions = useCallback(async () => {
-    setVersionsError("");
+    setVersionsError(false);
     try {
       const data = await apiFetch<PhpVersionsResponse>("/api/php-versions");
       setPhpVersions(data.versions);
     } catch (error) {
-      setVersionsError(error instanceof Error ? error.message : "Failed to load PHP versions");
+      setVersionsError(true);
+      toast.error("Failed to load PHP versions", {
+        id: "sites-php-versions",
+        description: error instanceof Error ? error.message : "Could not fetch PHP versions",
+      });
     }
   }, []);
 
   function startEdit(site: Site) {
     setEditingDomain(site.domain);
     setEditVersion(site.phpVersion);
-    setRuntimeError("");
     if (phpVersions === null && !versionsError) void loadPhpVersions();
   }
 
   async function saveRuntime(domain: string) {
     setSavingRuntime(true);
-    setRuntimeError("");
     try {
       const updated = await apiFetch<Site>(`/api/sites/${encodeURIComponent(domain)}/php`, {
         method: "PUT",
@@ -103,8 +104,13 @@ export function SitesView() {
         prev ? prev.map((site) => (site.domain === domain ? updated : site)) : prev,
       );
       setEditingDomain(null);
+      toast.success("Runtime updated", {
+        description: `${domain} switched to ${phpVersionLabel(editVersion)}`,
+      });
     } catch (error) {
-      setRuntimeError(error instanceof Error ? error.message : "Failed to switch the runtime");
+      toast.error("Failed to switch runtime", {
+        description: error instanceof Error ? error.message : "Could not update PHP runtime",
+      });
     } finally {
       setSavingRuntime(false);
     }
@@ -112,11 +118,6 @@ export function SitesView() {
 
   async function confirmDelete(domain: string) {
     setConfirmDomain(null);
-    setRowError((prev) => {
-      const next = { ...prev };
-      delete next[domain];
-      return next;
-    });
     setDeleting((prev) => ({ ...prev, [domain]: { taskId: "" } }));
 
     const controller = new AbortController();
@@ -131,18 +132,17 @@ export function SitesView() {
       const task = await waitForTask(taskId, controller.signal);
       if (task.status === "succeeded") {
         setSites((prev) => (prev ? prev.filter((site) => site.domain !== domain) : prev));
+        toast.success("Site deleted", { description: domain });
       } else {
-        setRowError((prev) => ({
-          ...prev,
-          [domain]: task.error ?? "Deletion task failed",
-        }));
+        toast.error(`Failed to delete ${domain}`, {
+          description: task.error ?? "Deletion task failed",
+        });
       }
     } catch (error) {
       if (!isAbortError(error)) {
-        setRowError((prev) => ({
-          ...prev,
-          [domain]: error instanceof Error ? error.message : "Lost connection while deleting",
-        }));
+        toast.error(`Failed to delete ${domain}`, {
+          description: error instanceof Error ? error.message : "Lost connection while deleting",
+        });
       }
     } finally {
       controllersRef.current.delete(controller);
@@ -191,14 +191,16 @@ export function SitesView() {
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Failed to load sites"}</span>
+        <EmptyState
+          icon={Globe}
+          title="Could not load sites"
+          description="Unable to fetch your sites right now. Check the panel connection and try again."
+          action={
             <Button variant="secondary" size="sm" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {state === "loading" ? (
@@ -300,7 +302,6 @@ export function SitesView() {
                 {displayedSites.map((site) => {
                   const isDeleting = Boolean(deleting[site.domain]);
                   const isConfirming = confirmDomain === site.domain;
-                  const deleteError = rowError[site.domain];
                   const siteUrl = `${site.ssl.enabled ? "https" : "http"}://${site.domain}`;
                   const siteApps = appsBySite[site.domain] ?? [];
                   return (
@@ -464,14 +465,6 @@ export function SitesView() {
                             </>
                           )}
                         </div>
-                        {deleteError ? (
-                          <p
-                            className="mt-1 max-w-56 truncate text-right text-xs text-red-600 dark:text-red-400"
-                            title={deleteError}
-                          >
-                            {deleteError}
-                          </p>
-                        ) : null}
                       </td>
                     </tr>
                     {editingDomain === site.domain ? (
@@ -481,16 +474,13 @@ export function SitesView() {
                             <div className="grid gap-1.5">
                               <Label htmlFor={`php-version-${site.domain}`}>PHP runtime</Label>
                               {versionsError ? (
-                                <div className="flex items-center gap-2 text-xs text-red-600 dark:text-red-400">
-                                  {versionsError}
-                                  <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={() => void loadPhpVersions()}
-                                  >
-                                    Retry
-                                  </Button>
-                                </div>
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => void loadPhpVersions()}
+                                >
+                                  Retry loading versions
+                                </Button>
                               ) : phpVersions === null ? (
                                 <Skeleton className="h-9 w-48" />
                               ) : (
@@ -501,7 +491,6 @@ export function SitesView() {
                                   disabled={savingRuntime}
                                   onChange={(event) => {
                                     setEditVersion(event.target.value);
-                                    setRuntimeError("");
                                   }}
                                 >
                                   {phpVersions.map((version) => (
@@ -523,9 +512,6 @@ export function SitesView() {
                             <Button variant="ghost" size="sm" onClick={() => setEditingDomain(null)}>
                               Cancel
                             </Button>
-                            {runtimeError ? (
-                              <span className="text-xs text-red-600 dark:text-red-400">{runtimeError}</span>
-                            ) : null}
                           </div>
                           <p className="mt-1 text-xs text-muted-foreground">
                             Switching re-renders the nginx vhost and reloads the web server; a failed

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { DNSNameserversInfo } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,7 +16,6 @@ import { Check, Copy, Edit3, Globe, Info, Network, Server, X } from "lucide-reac
 export function NameserversCard() {
   const [data, setData] = useState<DNSNameserversInfo | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   // Copy state per key
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -26,7 +25,6 @@ export function NameserversCard() {
   const [ns1, setNs1] = useState("");
   const [ns2, setNs2] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -34,9 +32,11 @@ export function NameserversCard() {
       setData(res);
       setNs1(res.nameserver1 || "");
       setNs2(res.nameserver2 || "");
-      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load nameservers");
+      toast.error("Failed to load nameservers", {
+        id: "dns-nameservers-load-error",
+        description: err instanceof Error ? err.message : "Failed to load nameservers",
+      });
     } finally {
       setLoading(false);
     }
@@ -60,14 +60,12 @@ export function NameserversCard() {
       setNs1(data.nameserver1);
       setNs2(data.nameserver2);
     }
-    setSaveError(null);
     setEditOpen(true);
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
-    setSaveError(null);
     try {
       const updated = await apiFetch<DNSNameserversInfo>("/api/dns/nameservers", {
         method: "PUT",
@@ -76,8 +74,12 @@ export function NameserversCard() {
       });
       setData(updated);
       setEditOpen(false);
+      toast.success("Nameservers updated");
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to update nameservers");
+      toast.error(
+        "Failed to update nameservers",
+        err instanceof Error ? err.message : "Failed to update nameservers",
+      );
     } finally {
       setSaving(false);
     }
@@ -120,8 +122,6 @@ export function NameserversCard() {
         </CardHeader>
 
         <CardBody className="grid gap-5 pt-1">
-          {error ? <Alert variant="error">{error}</Alert> : null}
-
           {/* Value Badges with 1-click Copy */}
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="flex flex-col justify-between rounded-lg border border-border bg-muted/30 p-3">
@@ -229,8 +229,6 @@ export function NameserversCard() {
             </div>
 
             <form onSubmit={handleSave} className="mt-4 space-y-4">
-              {saveError ? <Alert variant="error">{saveError}</Alert> : null}
-
               <div className="space-y-1.5">
                 <Label htmlFor="ns1-input">Primary Nameserver (NS1)</Label>
                 <Input

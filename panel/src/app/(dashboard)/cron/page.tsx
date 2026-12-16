@@ -12,7 +12,7 @@ import type {
   SiteListResponse,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -170,12 +170,19 @@ export default function CronPage() {
     ]);
 
     if (cronResult.status === "rejected") {
+      const msg =
+        cronResult.reason instanceof Error ? cronResult.reason.message : "Failed to load cron jobs";
       setState("error");
-      setErrorMessage(
-        cronResult.reason instanceof Error ? cronResult.reason.message : "Failed to load cron jobs",
-      );
+      setErrorMessage(msg);
+      toast.error("Failed to load cron jobs", {
+        id: "cron-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
       return;
     }
+
+    toast.dismiss("cron-load-error");
 
     const data = cronResult.value;
     setJobs(data.jobs || []);
@@ -261,7 +268,9 @@ export default function CronPage() {
       setRunModalOpen(true);
       refresh();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to execute cron job");
+      toast.error("Failed to execute cron job", {
+        description: err instanceof Error ? err.message : undefined,
+      });
     }
   }
 
@@ -316,25 +325,27 @@ export default function CronPage() {
             </Button>
             <Button size="sm" onClick={handleOpenCreate}>
               <Plus size={15} className="mr-1.5" />
-              Add Scheduled Task
+              Add scheduled task
             </Button>
           </div>
         }
       />
 
       {state === "error" ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{errorMessage ?? "Failed to load cron jobs"}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
+        <EmptyState
+          icon={Clock}
+          title="Unable to load scheduled tasks"
+          description={errorMessage ?? "Failed to load cron jobs"}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
               Retry
             </Button>
-          </div>
-        </Alert>
+          }
+        />
       ) : null}
 
       {/* Tabs navigation */}
-      <div className="flex items-center gap-2 border-b border-border mb-6">
+      <div className="mb-6 flex items-center gap-2 border-b border-border">
         <button
           type="button"
           onClick={() => setActiveTab("system")}
@@ -345,7 +356,7 @@ export default function CronPage() {
           }`}
         >
           <Clock size={16} />
-          System Tasks
+          System tasks
           <Badge variant={jobs.length > 0 ? "indigo" : "neutral"} className="ml-1 text-[11px] px-1.5 py-0">
             {jobs.length}
           </Badge>
@@ -361,7 +372,7 @@ export default function CronPage() {
           }`}
         >
           <Layers size={16} />
-          Site Cron Fragments
+          Site cron fragments
           <Badge variant={siteCronCount > 0 ? "indigo" : "neutral"} className="ml-1 text-[11px] px-1.5 py-0">
             {siteCronCount}
           </Badge>
@@ -393,7 +404,7 @@ export default function CronPage() {
               description="Per-site cron fragments are configured within each hosted site settings."
               action={
                 <Link href="/sites" className={buttonClass("secondary", "md")}>
-                  Manage Sites
+                  Manage sites
                 </Link>
               }
             />

@@ -12,11 +12,11 @@ import type {
   SystemInfo,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/ui/toaster";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { StatCard } from "@/components/stat-card";
@@ -43,34 +43,24 @@ export function MonitoringClient() {
   const [system, setSystem] = useState<SystemInfo | null>(null);
   const [services, setServices] = useState<AgentService[] | null>(null);
   const [state, setState] = useState<LoadState>("loading");
-  const [systemError, setSystemError] = useState<string | null>(null);
-  const [servicesError, setServicesError] = useState<string | null>(null);
   const [processes, setProcesses] = useState<ProcessListResponse | null>(null);
-  const [processError, setProcessError] = useState<string | null>(null);
   const [processLoading, setProcessLoading] = useState(true);
   const [processSort, setProcessSort] = useState<ProcessSort>("cpu");
   const [actionService, setActionService] = useState<{
     name: string;
     action: "restart" | "stop" | "start" | "repair";
   } | null>(null);
-  const [actionErrors, setActionErrors] = useState<Record<string, string>>({});
   const [killing, setKilling] = useState<number | null>(null);
-  const [killError, setKillError] = useState<string | null>(null);
   const [rebooting, setRebooting] = useState(false);
-  const [rebootMessage, setRebootMessage] = useState<string | null>(null);
-  const [rebootError, setRebootError] = useState<string | null>(null);
   const [waitingBack, setWaitingBack] = useState(false);
   const [healthCheck, setHealthCheck] = useState<AlertCheckResponse | null>(null);
   const [healthChecking, setHealthChecking] = useState(false);
-  const [healthCheckError, setHealthCheckError] = useState<string | null>(null);
   const pollInFlight = useRef(false);
   const processRequest = useRef(0);
 
   const load = useCallback(async (options?: { silent?: boolean }) => {
     if (!options?.silent) {
       setState("loading");
-      setSystemError(null);
-      setServicesError(null);
     }
 
     const [systemResult, servicesResult] = await Promise.allSettled([
@@ -80,14 +70,17 @@ export function MonitoringClient() {
 
     if (systemResult.status === "fulfilled") {
       setSystem(systemResult.value);
-      setSystemError(null);
       setState("ready");
+      toast.dismiss("monitoring-system-error");
     } else {
-      setSystemError(
+      const msg =
         systemResult.reason instanceof Error
           ? systemResult.reason.message
-          : "Cannot reach the CloudDeck agent",
-      );
+          : "Cannot reach the CloudDeck agent";
+      toast.error(msg, {
+        id: "monitoring-system-error",
+        action: { label: "Retry", onClick: () => void load() },
+      });
       if (!options?.silent) {
         setSystem(null);
         setState("error");
@@ -96,25 +89,16 @@ export function MonitoringClient() {
 
     if (servicesResult.status === "fulfilled") {
       setServices(servicesResult.value.services);
-      setServicesError(null);
-      // Automatically clear error banner if the service is running
-      setActionErrors((prev) => {
-        let changed = false;
-        const next = { ...prev };
-        for (const svc of servicesResult.value.services) {
-          if (svc.state === "running" && next[svc.name]) {
-            delete next[svc.name];
-            changed = true;
-          }
-        }
-        return changed ? next : prev;
-      });
+      toast.dismiss("monitoring-services-error");
     } else {
-      setServicesError(
+      const msg =
         servicesResult.reason instanceof Error
           ? servicesResult.reason.message
-          : "Failed to load services",
-      );
+          : "Failed to load services";
+      toast.error(msg, {
+        id: "monitoring-services-error",
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, []);
 
@@ -123,18 +107,21 @@ export function MonitoringClient() {
       const requestId = ++processRequest.current;
       if (!options?.silent) {
         setProcessLoading(true);
-        setProcessError(null);
       }
 
       try {
         const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${sort}`);
         if (requestId !== processRequest.current) return;
         setProcesses(result);
-        setProcessError(null);
+        toast.dismiss("monitoring-processes-error");
       } catch (error) {
         if (requestId !== processRequest.current) return;
-        setProcessError(
+        toast.error(
           error instanceof Error ? error.message : "Failed to load processes",
+          {
+            id: "monitoring-processes-error",
+            action: { label: "Retry", onClick: () => void loadProcesses(sort) },
+          },
         );
         if (!options?.silent) {
           setProcesses(null);
@@ -178,23 +165,19 @@ export function MonitoringClient() {
       return;
     }
 
-    setActionErrors((prev) => {
-      const next = { ...prev };
-      delete next[service.name];
-      return next;
-    });
     setActionService({ name: service.name, action: "restart" });
 
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/restart`, {
         method: "POST",
       });
+      toast.success(`${service.label} restarted`);
       await load({ silent: true });
     } catch (error) {
-      setActionErrors((prev) => ({
-        ...prev,
-        [service.name]: error instanceof Error ? error.message : "Restart failed",
-      }));
+      toast.error(error instanceof Error ? error.message : "Restart failed", {
+        id: `service-action-${service.name}`,
+        action: { label: "Auto-fix", onClick: () => void onRepair(service) },
+      });
     } finally {
       setActionService(null);
     }
@@ -209,69 +192,51 @@ export function MonitoringClient() {
       return;
     }
 
-    setActionErrors((prev) => {
-      const next = { ...prev };
-      delete next[service.name];
-      return next;
-    });
     setActionService({ name: service.name, action: "stop" });
 
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/stop`, {
         method: "POST",
       });
+      toast.success(`${service.label} stopped`);
       await load({ silent: true });
     } catch (error) {
-      setActionErrors((prev) => ({
-        ...prev,
-        [service.name]: error instanceof Error ? error.message : "Stop failed",
-      }));
+      toast.error(error instanceof Error ? error.message : "Stop failed");
     } finally {
       setActionService(null);
     }
   }
 
   async function onStart(service: AgentService) {
-    setActionErrors((prev) => {
-      const next = { ...prev };
-      delete next[service.name];
-      return next;
-    });
     setActionService({ name: service.name, action: "start" });
 
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/start`, {
         method: "POST",
       });
+      toast.success(`${service.label} started`);
       await load({ silent: true });
     } catch (error) {
-      setActionErrors((prev) => ({
-        ...prev,
-        [service.name]: error instanceof Error ? error.message : "Start failed",
-      }));
+      toast.error(error instanceof Error ? error.message : "Start failed", {
+        id: `service-action-${service.name}`,
+        action: { label: "Auto-fix", onClick: () => void onRepair(service) },
+      });
     } finally {
       setActionService(null);
     }
   }
 
   async function onRepair(service: AgentService) {
-    setActionErrors((prev) => {
-      const next = { ...prev };
-      delete next[service.name];
-      return next;
-    });
     setActionService({ name: service.name, action: "repair" });
 
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/repair`, {
         method: "POST",
       });
+      toast.success(`${service.label} repaired and started`);
       await load({ silent: true });
     } catch (error) {
-      setActionErrors((prev) => ({
-        ...prev,
-        [service.name]: error instanceof Error ? error.message : "Auto-fix failed",
-      }));
+      toast.error(error instanceof Error ? error.message : "Auto-fix failed");
     } finally {
       setActionService(null);
     }
@@ -289,12 +254,12 @@ export function MonitoringClient() {
     }
 
     setKilling(process.pid);
-    setKillError(null);
     try {
       await apiPost<KillProcessResponse>("/api/processes", { pid: process.pid });
+      toast.success(`Killed PID ${process.pid}`);
       await loadProcesses(processSort, { silent: true });
     } catch (error) {
-      setKillError(error instanceof Error ? error.message : "Failed to kill the process");
+      toast.error(error instanceof Error ? error.message : "Failed to kill the process");
     } finally {
       setKilling(null);
     }
@@ -310,13 +275,15 @@ export function MonitoringClient() {
       void apiFetch<SystemInfo>("/api/system")
         .then(() => {
           setWaitingBack(false);
-          setRebootMessage("Server is back up.");
+          toast.success("Server is back up.", { id: "monitoring-reboot" });
           void load({ silent: true });
         })
         .catch(() => {
           if (tries >= 90) {
             setWaitingBack(false);
-            setRebootError("The server hasn't come back after 15 minutes. Check it directly.");
+            toast.error("The server hasn't come back after 15 minutes. Check it directly.", {
+              id: "monitoring-reboot",
+            });
           }
         });
     }, 10_000);
@@ -332,14 +299,16 @@ export function MonitoringClient() {
       return;
     }
     setRebooting(true);
-    setRebootError(null);
-    setRebootMessage(null);
     try {
       await apiFetch<RebootResponse>("/api/system/reboot", { method: "POST" });
-      setRebootMessage("Reboot initiated. Waiting for the server to come back…");
+      toast.info("Reboot initiated. Waiting for the server to come back…", {
+        id: "monitoring-reboot",
+      });
       setWaitingBack(true);
     } catch (error) {
-      setRebootError(error instanceof Error ? error.message : "Reboot failed");
+      toast.error(error instanceof Error ? error.message : "Reboot failed", {
+        id: "monitoring-reboot",
+      });
     } finally {
       setRebooting(false);
     }
@@ -347,12 +316,11 @@ export function MonitoringClient() {
 
   async function onRunHealthCheck() {
     setHealthChecking(true);
-    setHealthCheckError(null);
     try {
       const result = await apiPost<AlertCheckResponse>("/api/alerts/check", {});
       setHealthCheck(result);
     } catch (error) {
-      setHealthCheckError(error instanceof Error ? error.message : "Health check failed");
+      toast.error(error instanceof Error ? error.message : "Health check failed");
     } finally {
       setHealthChecking(false);
     }
@@ -368,6 +336,18 @@ export function MonitoringClient() {
       .filter((service) => service.state === "stopped")
       .map((service) => `${service.label} is stopped.`),
   ].filter((warning): warning is string => warning !== null);
+  const healthWarningText = healthWarnings.join(" ");
+
+  useEffect(() => {
+    if (healthWarningText) {
+      toast.warning("Attention needed", {
+        id: "monitoring-health-warnings",
+        description: healthWarningText,
+      });
+    } else {
+      toast.dismiss("monitoring-health-warnings");
+    }
+  }, [healthWarningText]);
 
   return (
     <>
@@ -394,10 +374,6 @@ export function MonitoringClient() {
           </div>
         }
       />
-
-      {rebootMessage ? <Alert className="mb-6">{rebootMessage}</Alert> : null}
-      {rebootError ? <Alert variant="error" className="mb-6">{rebootError}</Alert> : null}
-      {healthCheckError ? <Alert variant="error" className="mb-6">{healthCheckError}</Alert> : null}
 
       {healthCheck ? (
         <Card className="mb-6 p-5">
@@ -447,28 +423,6 @@ export function MonitoringClient() {
             </p>
           )}
         </Card>
-      ) : null}
-
-      {healthWarnings.length > 0 ? (
-        <Alert variant="warning" className="mb-6">
-          <div>
-            <p className="font-medium">Attention needed</p>
-            <ul className="mt-1 list-disc pl-5 text-sm">
-              {healthWarnings.map((warning) => <li key={warning}>{warning}</li>)}
-            </ul>
-          </div>
-        </Alert>
-      ) : null}
-
-      {systemError ? (
-        <Alert variant="error" className="mb-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{systemError}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -533,13 +487,10 @@ export function MonitoringClient() {
       <div className="mt-8">
         <ProcessesCard
           data={processes}
-          error={processError}
           loading={processLoading}
           sort={processSort}
           onSortChange={setProcessSort}
-          onRetry={() => void loadProcesses(processSort)}
           killingPid={killing}
-          killError={killError}
           onKill={onKill}
         />
       </div>
@@ -551,23 +502,12 @@ export function MonitoringClient() {
         </CardDescription>
       </div>
 
-      {services === null && !servicesError ? (
+      {services === null ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Skeleton className="h-48" />
           <Skeleton className="h-48" />
           <Skeleton className="h-48" />
         </div>
-      ) : null}
-
-      {servicesError ? (
-        <Alert variant="error" className="mb-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{servicesError}</span>
-            <Button variant="secondary" size="sm" onClick={() => void load()}>
-              Retry
-            </Button>
-          </div>
-        </Alert>
       ) : null}
 
       {services && services.length === 0 ? (
@@ -586,18 +526,10 @@ export function MonitoringClient() {
               service={service}
               actionInFlight={actionService?.name === service.name ? actionService.action : null}
               disabled={actionService !== null}
-              error={actionErrors[service.name] ?? null}
               onRestart={() => void onRestart(service)}
               onStop={() => void onStop(service)}
               onStart={() => void onStart(service)}
               onRepair={() => void onRepair(service)}
-              onDismissError={() => {
-                setActionErrors((prev) => {
-                  const next = { ...prev };
-                  delete next[service.name];
-                  return next;
-                });
-              }}
             />
           ))}
         </div>

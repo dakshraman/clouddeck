@@ -22,7 +22,6 @@ import { FolderTree } from "@/components/files/folder-tree";
 import { ChmodDialog } from "@/components/files/chmod-dialog";
 import { CompressDialog } from "@/components/files/compress-dialog";
 import { ExtractDialog } from "@/components/files/extract-dialog";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -32,6 +31,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { formatBytes, shortDateTime } from "@/components/format";
+import { toast } from "@/components/ui/toaster";
 import {
   ArrowLeft,
   ChevronRight,
@@ -107,8 +107,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   const [path, setPath] = useState("");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -131,13 +129,11 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   const [copyTarget, setCopyTarget] = useState("");
   const [copyOverwrite, setCopyOverwrite] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
-  const [copyError, setCopyError] = useState<string | null>(null);
 
   // Move inline state
   const [moveEntry, setMoveEntry] = useState<FileEntry | null>(null);
   const [moveDest, setMoveDest] = useState("");
   const [moveBusy, setMoveBusy] = useState(false);
-  const [moveError, setMoveError] = useState<string | null>(null);
 
   // Browsing UI state
   const [query, setQuery] = useState("");
@@ -152,7 +148,14 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   useEffect(() => {
     apiFetch<SystemInfo>("/api/system")
       .then((sys) => {
-        if (sys?.dryRun) setIsDryRun(true);
+        if (sys?.dryRun) {
+          setIsDryRun(true);
+          toast.warning("Dry-run mode active", {
+            id: "files-dry-run",
+            description:
+              "File manager modifications (creating, uploading, renaming, moving, editing, or deleting files) are disabled.",
+          });
+        }
       })
       .catch(() => {});
   }, []);
@@ -170,10 +173,13 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         );
         if (loadIdRef.current !== loadId) return;
         setEntries(sortEntries(data.entries));
-        setError(null);
+        toast.dismiss("files-load-error");
       } catch (err) {
         if (loadIdRef.current !== loadId) return;
-        setError(err instanceof Error ? err.message : "Failed to load files");
+        toast.error(err instanceof Error ? err.message : "Failed to load files", {
+          id: "files-load-error",
+          action: { label: "Retry", onClick: () => void load(dirPath) },
+        });
       } finally {
         if (loadIdRef.current === loadId) setLoading(false);
       }
@@ -184,8 +190,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   useEffect(() => {
     setEditor(null);
     setEntries(null);
-    setError(null);
-    setNotice(null);
     setQuery("");
     setSelected(new Set());
     void load(path);
@@ -216,15 +220,11 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     setCopyEntry(entry);
     setCopyTarget(joinPath(path, copyName(entry.name)));
     setCopyOverwrite(false);
-    setCopyError(null);
   }
 
   function openMove(entry: FileEntry) {
     setMoveEntry(entry);
     setMoveDest(path);
-    setMoveError(null);
-    setError(null);
-    setNotice(null);
   }
 
   function openView(entry: FileEntry) {
@@ -237,18 +237,16 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     if (name === null) return;
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Enter a folder name.");
+      toast.error("Enter a folder name.");
       return;
     }
     setBusy(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost<{ path: string }>(`${filesBase}/mkdir`, { path: joinPath(path, trimmed) });
-      setNotice(`Created folder "${trimmed}".`);
+      toast.success(`Created folder "${trimmed}"`);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create the folder");
+      toast.error(err instanceof Error ? err.message : "Failed to create the folder");
     } finally {
       setBusy(false);
     }
@@ -259,11 +257,9 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     if (name === null) return;
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Enter a file name.");
+      toast.error("Enter a file name.");
       return;
     }
-    setError(null);
-    setNotice(null);
     setEditor({ path: joinPath(path, trimmed), name: trimmed, isNew: true });
   }
 
@@ -273,21 +269,19 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     const trimmed = name.trim();
     if (!trimmed || trimmed === entry.name) return;
     if (trimmed.includes("/")) {
-      setError("Enter a name without a slash — use Move to change the folder.");
+      toast.error("Enter a name without a slash — use Move to change the folder.");
       return;
     }
     setBusy(true);
-    setError(null);
-    setNotice(null);
     try {
       await apiPost<{ from: string; to: string }>(`${filesBase}/rename`, {
         from: joinPath(path, entry.name),
         to: joinPath(path, trimmed),
       });
-      setNotice(`Renamed "${entry.name}" to "${trimmed}".`);
+      toast.success(`Renamed "${entry.name}" to "${trimmed}"`);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to rename");
+      toast.error(err instanceof Error ? err.message : "Failed to rename");
     } finally {
       setBusy(false);
     }
@@ -299,23 +293,22 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     const from = joinPath(path, copyEntry.name);
     const to = copyTarget.trim();
     if (to === "" || !isValidWebrootPath(to)) {
-      setCopyError("Enter a destination path inside the site webroot.");
+      toast.error("Enter a destination path inside the site webroot.");
       return;
     }
     if (to === from) {
-      setCopyError("Choose a destination that differs from the source.");
+      toast.error("Choose a destination that differs from the source.");
       return;
     }
     setCopyBusy(true);
-    setCopyError(null);
     try {
       const body = copyOverwrite ? { from, to, overwrite: true } : { from, to };
       await apiPost<{ from: string; to: string }>(`${filesBase}/copy`, body);
-      setNotice(`Copied "${copyEntry.name}" to "${to}".`);
+      toast.success(`Copied "${copyEntry.name}" to "${to}"`);
       setCopyEntry(null);
       refresh();
     } catch (err) {
-      setCopyError(err instanceof Error ? err.message : "Failed to copy");
+      toast.error(err instanceof Error ? err.message : "Failed to copy");
     } finally {
       setCopyBusy(false);
     }
@@ -327,18 +320,17 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     const from = joinPath(path, moveEntry.name);
     const to = joinPath(moveDest, moveEntry.name);
     if (to === from) {
-      setMoveError("Pick a different folder — the item is already there.");
+      toast.error("Pick a different folder — the item is already there.");
       return;
     }
     setMoveBusy(true);
-    setMoveError(null);
     try {
       await apiPost<{ from: string; to: string }>(`${filesBase}/rename`, { from, to });
-      setNotice(`Moved "${moveEntry.name}" to "${moveDest || "the web root"}".`);
+      toast.success(`Moved "${moveEntry.name}" to "${moveDest || "the web root"}"`);
       setMoveEntry(null);
       refresh();
     } catch (err) {
-      setMoveError(err instanceof Error ? err.message : "Failed to move");
+      toast.error(err instanceof Error ? err.message : "Failed to move");
     } finally {
       setMoveBusy(false);
     }
@@ -355,7 +347,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     try {
       res = await fetch(`${filesBase}?${params}`, { method: "DELETE", cache: "no-store" });
     } catch {
-      setError("The panel could not reach the server.");
+      toast.error("The panel could not reach the server.");
       return "failed";
     }
     if (res.ok) return "ok";
@@ -372,7 +364,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
       // Non-JSON error body.
     }
     if (code === "not_empty") return "not_empty";
-    setError(message);
+    toast.error(message);
     return "failed";
   }
 
@@ -381,8 +373,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
 
     setDeleting(entry.name);
     setBusy(true);
-    setError(null);
-    setNotice(null);
     try {
       let result = await performDelete(entry, false);
       if (result === "not_empty") {
@@ -392,7 +382,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         if (confirmed) result = await performDelete(entry, true);
       }
       if (result === "ok") {
-        setNotice(`Deleted "${entry.name}".`);
+        toast.success(`Deleted "${entry.name}"`);
         refresh();
       }
     } finally {
@@ -408,18 +398,16 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     for (const file of files) form.append("file", file);
 
     setUploading(true);
-    setError(null);
-    setNotice(null);
     try {
       const data = await apiFetch<FileUploadResponse>(
         `${filesBase}/upload?path=${encodeURIComponent(path)}`,
         { method: "POST", body: form },
       );
       const count = data.uploaded.length;
-      setNotice(`Uploaded ${count} file${count === 1 ? "" : "s"}.`);
+      toast.success(`Uploaded ${count} file${count === 1 ? "" : "s"}`);
       refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
+      toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
     }
@@ -461,8 +449,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
       return;
     }
     setBulkBusy(true);
-    setError(null);
-    setNotice(null);
     const names = [...selected];
     let deleted = 0;
     let failedName: string | null = null;
@@ -484,9 +470,9 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         }
       }
       if (failedName !== null) {
-        setError(`Deleted ${deleted}, but "${failedName}" could not be deleted.`);
+        toast.error(`Deleted ${deleted}, but "${failedName}" could not be deleted.`);
       } else {
-        setNotice(`Deleted ${deleted} item${deleted === 1 ? "" : "s"}.`);
+        toast.success(`Deleted ${deleted} item${deleted === 1 ? "" : "s"}`);
       }
       setSelected(new Set());
       refresh();
@@ -531,12 +517,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         </>
       )}
 
-      {isDryRun ? (
-        <Alert variant="warning" className="mb-4">
-          The agent is running in dry-run mode. File manager modifications (creating, uploading, renaming, moving, editing, or deleting files) are disabled.
-        </Alert>
-      ) : null}
-
       {/* Main Toolbar */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Button
@@ -551,7 +531,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         <Button
           variant="secondary"
           size="sm"
-          disabled={isDryRun || rowBusy || moveEntry !== null || Boolean(error)}
+          disabled={isDryRun || rowBusy || moveEntry !== null}
           onClick={() => void onCreateFolder()}
           title={isDryRun ? "Disabled in dry-run mode" : undefined}
         >
@@ -561,7 +541,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         <Button
           variant="secondary"
           size="sm"
-          disabled={isDryRun || rowBusy || moveEntry !== null || Boolean(error)}
+          disabled={isDryRun || rowBusy || moveEntry !== null}
           onClick={onCreateFile}
           title={isDryRun ? "Disabled in dry-run mode" : undefined}
         >
@@ -572,7 +552,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
           variant="secondary"
           size="sm"
           loading={uploading}
-          disabled={isDryRun || rowBusy || moveEntry !== null || Boolean(error)}
+          disabled={isDryRun || rowBusy || moveEntry !== null}
           onClick={() => fileInputRef.current?.click()}
           title={isDryRun ? "Disabled in dry-run mode" : undefined}
         >
@@ -690,24 +670,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
               );
             })}
           </nav>
-
-          {error ? (
-            <Alert variant="error" className="mb-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="break-all">{error}</span>
-                {entries === null ? (
-                  <Button variant="secondary" size="sm" onClick={refresh}>
-                    Retry
-                  </Button>
-                ) : null}
-              </div>
-            </Alert>
-          ) : null}
-          {notice ? (
-            <Alert variant="success" className="mb-4">
-              {notice}
-            </Alert>
-          ) : null}
 
           {/* Action Bar for Selected Items (Hostinger / cPanel style) */}
           {selected.size > 0 ? (
@@ -836,7 +798,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                     the left, then move it there.
                   </p>
                 </div>
-                {moveError ? <Alert variant="error">{moveError}</Alert> : null}
                 <div className="flex items-center gap-2">
                   <Button type="submit" size="sm" loading={moveBusy}>
                     <FolderInput size={14} aria-hidden="true" />
@@ -1388,7 +1349,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         entry={chmodEntry}
         currentPath={path}
         onSuccess={() => {
-          setNotice(`Permissions updated for "${chmodEntry?.name}".`);
           refresh();
         }}
       />
@@ -1402,7 +1362,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         currentPath={path}
         onSuccess={() => {
           setSelected(new Set());
-          setNotice("Archive created successfully.");
           refresh();
         }}
       />
@@ -1416,7 +1375,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         currentPath={path}
         onSuccess={() => {
           setSelected(new Set());
-          setNotice(`Archive "${extractEntry?.name}" extracted.`);
           refresh();
         }}
       />
@@ -1456,7 +1414,6 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
               </div>
 
               <form onSubmit={onSubmitCopy} className="mt-4 space-y-4">
-                {copyError ? <Alert variant="error">{copyError}</Alert> : null}
                 <div className="space-y-1.5">
                   <Label htmlFor="copy-target">Destination Path</Label>
                   <Input

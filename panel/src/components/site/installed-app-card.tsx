@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { InstalledAppInfo } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,9 +36,7 @@ export function InstalledAppCard({
 }) {
   const [loading, setLoading] = useState(true);
   const [appInfo, setAppInfo] = useState<InstalledAppInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
-  const [restartMessage, setRestartMessage] = useState<string | null>(null);
 
   // Credentials modal / view
   const [showCreds, setShowCreds] = useState(false);
@@ -50,7 +48,6 @@ export function InstalledAppCard({
   const [removeFiles, setRemoveFiles] = useState(true);
   const [removeDb, setRemoveDb] = useState(true);
   const [uninstalling, setUninstalling] = useState(false);
-  const [uninstallError, setUninstallError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,9 +56,11 @@ export function InstalledAppCard({
         `/api/sites/${encodeURIComponent(domain)}/installed-app`,
       );
       setAppInfo(data);
-      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load installed application info");
+      toast.error("Failed to load installed application", {
+        id: `site-installed-app-${domain}`,
+        description: err instanceof Error ? err.message : "Could not fetch installed app info",
+      });
     } finally {
       setLoading(false);
     }
@@ -80,7 +79,6 @@ export function InstalledAppCard({
 
   async function handleRestart() {
     setRestarting(true);
-    setRestartMessage(null);
     try {
       if (appInfo?.template) {
         // Attempt to restart corresponding supervised app if any
@@ -93,11 +91,11 @@ export function InstalledAppCard({
           {},
         ).catch(() => {});
       }
-      setRestartMessage("Application and proxy services restarted successfully.");
-      setTimeout(() => setRestartMessage(null), 4000);
+      toast.success("Application restarted", {
+        description: "Application and proxy services restarted successfully.",
+      });
     } catch {
-      setRestartMessage("Application service reloaded.");
-      setTimeout(() => setRestartMessage(null), 4000);
+      toast.info("Application service reloaded");
     } finally {
       setRestarting(false);
     }
@@ -105,17 +103,19 @@ export function InstalledAppCard({
 
   async function handleUninstall() {
     setUninstalling(true);
-    setUninstallError(null);
     try {
       await apiPost(`/api/sites/${encodeURIComponent(domain)}/uninstall`, {
         removeFiles,
         removeDb,
       });
       setShowUninstallModal(false);
+      toast.success("Application uninstalled", { description: domain });
       await load();
       onAppUninstalled?.();
     } catch (err) {
-      setUninstallError(err instanceof Error ? err.message : "Failed to uninstall application");
+      toast.error("Failed to uninstall application", {
+        description: err instanceof Error ? err.message : "Could not uninstall application",
+      });
     } finally {
       setUninstalling(false);
     }
@@ -204,10 +204,7 @@ export function InstalledAppCard({
             <Button
               variant="danger"
               size="sm"
-              onClick={() => {
-                setUninstallError(null);
-                setShowUninstallModal(true);
-              }}
+              onClick={() => setShowUninstallModal(true)}
             >
               <Trash2 size={13} aria-hidden="true" />
               Uninstall
@@ -216,9 +213,6 @@ export function InstalledAppCard({
         </CardHeader>
 
         <CardBody className="grid gap-4 pt-4">
-          {error ? <Alert variant="error">{error}</Alert> : null}
-          {restartMessage ? <Alert variant="success">{restartMessage}</Alert> : null}
-
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
               <div className="text-[11px] font-medium text-muted-foreground r">Webroot</div>
@@ -386,12 +380,6 @@ export function InstalledAppCard({
               This action will remove the application configuration and stop all running processes for{" "}
               <span className="font-medium text-foreground">{domain}</span>.
             </p>
-
-            {uninstallError ? (
-              <Alert variant="error" className="mt-3">
-                {uninstallError}
-              </Alert>
-            ) : null}
 
             <div className="mt-4 grid gap-2.5 rounded-lg border border-border/80 bg-muted/20 p-3 text-xs">
               <label className="flex items-center gap-2 text-foreground cursor-pointer">

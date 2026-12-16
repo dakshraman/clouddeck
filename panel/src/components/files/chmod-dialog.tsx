@@ -4,12 +4,11 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { FileEntry } from "@/lib/types";
 import { apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { toast } from "@/components/ui/toaster";
 import {
-  Check,
   Folder,
   KeyRound,
   ShieldAlert,
@@ -94,8 +93,6 @@ export function ChmodDialog({
     octalStringToPerms(defaultMode)!,
   );
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [successNotice, setSuccessNotice] = useState<string | null>(null);
 
   // Reset when dialog opens with a new entry
   useEffect(() => {
@@ -104,8 +101,6 @@ export function ChmodDialog({
       setModeInput(initial);
       const parsed = octalStringToPerms(initial);
       if (parsed) setPermissions(parsed);
-      setError(null);
-      setSuccessNotice(null);
     }
   }, [open, entry]);
 
@@ -127,7 +122,6 @@ export function ChmodDialog({
     };
     setPermissions(next);
     setModeInput(permsToOctalString(next));
-    setError(null);
   };
 
   const handleModeInputChange = (val: string) => {
@@ -135,7 +129,6 @@ export function ChmodDialog({
     const parsed = octalStringToPerms(val);
     if (parsed) {
       setPermissions(parsed);
-      setError(null);
     }
   };
 
@@ -144,7 +137,6 @@ export function ChmodDialog({
     const parsed = octalStringToPerms(presetMode);
     if (parsed) {
       setPermissions(parsed);
-      setError(null);
     }
   };
 
@@ -152,13 +144,11 @@ export function ChmodDialog({
     event.preventDefault();
     const cleanMode = modeInput.trim();
     if (!/^0?[0-7]{3}$/.test(cleanMode)) {
-      setError("Please enter a valid octal mode, e.g. 0644 or 0755.");
+      toast.error("Please enter a valid octal mode, e.g. 0644 or 0755.");
       return;
     }
 
     setBusy(true);
-    setError(null);
-    setSuccessNotice(null);
 
     try {
       await apiPost<{ path: string }>(
@@ -169,13 +159,11 @@ export function ChmodDialog({
         },
       );
 
-      setSuccessNotice(`Permissions updated to ${cleanMode} successfully.`);
-      setTimeout(() => {
-        onSuccess();
-        onOpenChange(false);
-      }, 700);
+      toast.success(`Permissions updated to ${cleanMode}`);
+      onSuccess();
+      onOpenChange(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to change permissions");
+      toast.error(err instanceof Error ? err.message : "Failed to change permissions");
     } finally {
       setBusy(false);
     }
@@ -199,7 +187,7 @@ export function ChmodDialog({
               </div>
               <div>
                 <Dialog.Title className="text-base font-medium text-foreground">
-                  Change File Permissions
+                  Change file permissions
                 </Dialog.Title>
                 <p id="chmod-description" className="text-xs text-muted-foreground">
                   Configure read, write, and execute permissions for user classes.
@@ -235,16 +223,6 @@ export function ChmodDialog({
               </div>
               <Badge variant="neutral">{entry.type}</Badge>
             </div>
-
-            {error ? <Alert variant="error">{error}</Alert> : null}
-            {successNotice ? (
-              <Alert variant="success">
-                <span className="flex items-center gap-1.5 font-medium">
-                  <Check size={14} />
-                  {successNotice}
-                </span>
-              </Alert>
-            ) : null}
 
             {/* Visual Permissions Grid */}
             <div className="overflow-hidden rounded-lg border border-border bg-card/60">

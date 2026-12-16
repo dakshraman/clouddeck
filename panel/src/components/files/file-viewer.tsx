@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import type { FileEntry } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { FileGlyph } from "@/components/files/file-icons";
 import { formatBytes, shortDateTime } from "@/components/format";
+import { toast } from "@/components/ui/toaster";
 import {
   Check,
   Copy,
@@ -99,7 +99,7 @@ export function FileViewer({
 }: FileViewerProps) {
   const [textContent, setTextContent] = useState<string | null>(null);
   const [textLoading, setTextLoading] = useState(false);
-  const [textError, setTextError] = useState<string | null>(null);
+  const [textFailed, setTextFailed] = useState(false);
   const [copied, setCopied] = useState(false);
   const [wrapText, setWrapText] = useState(true);
   const [zoom, setZoom] = useState(1);
@@ -129,24 +129,28 @@ export function FileViewer({
     if (!open || !entry || viewerType !== "text") {
       setTextContent(null);
       setTextLoading(false);
-      setTextError(null);
+      setTextFailed(false);
       return;
     }
 
     let active = true;
     setTextLoading(true);
-    setTextError(null);
+    setTextFailed(false);
 
     const contentUrl = `/api/sites/${encodeURIComponent(domain)}/files/content?path=${encodeURIComponent(fullPath)}`;
     apiFetch<{ content: string }>(contentUrl)
       .then((data) => {
         if (active) {
           setTextContent(data.content);
+          toast.dismiss("file-viewer-preview-error");
         }
       })
       .catch((err) => {
         if (active) {
-          setTextError(err instanceof Error ? err.message : "Failed to load file preview");
+          setTextFailed(true);
+          toast.error(err instanceof Error ? err.message : "Failed to load file preview", {
+            id: "file-viewer-preview-error",
+          });
         }
       })
       .finally(() => {
@@ -232,7 +236,7 @@ export function FileViewer({
 
             {/* Actions Bar */}
             <div className="flex items-center gap-1.5 shrink-0">
-              {((viewerType === "text" && !textError) || entry.name.toLowerCase().endsWith(".svg")) && onEditRequested ? (
+              {((viewerType === "text" && !textFailed) || entry.name.toLowerCase().endsWith(".svg")) && onEditRequested ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -417,11 +421,8 @@ export function FileViewer({
                   <Spinner size={18} className="text-brand" />
                   <span className="font-mono text-xs">Loading file preview…</span>
                 </div>
-              ) : textError ? (
+              ) : textFailed ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center bg-[#0d1117]">
-                  <div className="w-full max-w-lg">
-                    <Alert variant="error">{textError}</Alert>
-                  </div>
                   <p className="font-mono text-xs text-muted-foreground max-w-md">
                     This file could not be displayed as text. It may contain binary content, non-UTF-8 characters, or exceed the 2 MB text preview limit.
                   </p>

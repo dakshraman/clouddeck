@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { RemoteMysqlUser, RemoteMysqlUsersResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -27,8 +27,6 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
   const [user, setUser] = useState("");
   const [host, setHost] = useState("");
   const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
 
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const [deletingKey, setDeletingKey] = useState<string | null>(null);
@@ -44,8 +42,15 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
       const data = await apiFetch<RemoteMysqlUsersResponse>("/api/mysql/remote");
       setUsers(data.users);
       setLoadError(null);
+      toast.dismiss("remote-mysql-load-error");
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to load remote MySQL hosts");
+      const msg = error instanceof Error ? error.message : "Failed to load remote MySQL hosts";
+      setLoadError(msg);
+      toast.error("Failed to load remote MySQL hosts", {
+        id: "remote-mysql-load-error",
+        description: msg,
+        action: { label: "Retry", onClick: () => void load() },
+      });
     }
   }, [available]);
 
@@ -57,13 +62,10 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
 
   function openCreate() {
     setCreateOpen(true);
-    setCreateError(null);
-    setNotice(null);
   }
 
   function closeCreate() {
     setCreateOpen(false);
-    setCreateError(null);
     setUser("");
     setHost("");
   }
@@ -74,36 +76,42 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
     const candidateHost = host.trim();
 
     if (!USER_PATTERN.test(candidateUser)) {
-      setCreateError("Username must be 1-32 characters: letters, numbers and underscores only.");
+      toast.error("Invalid username", {
+        description: "Username must be 1-32 characters: letters, numbers and underscores only.",
+      });
       return;
     }
     if (!HOST_PATTERN.test(candidateHost)) {
-      setCreateError(
-        "Host must be 1-255 characters and may only contain letters, numbers, dots, hyphens, underscores, colons and percent signs.",
-      );
+      toast.error("Invalid host", {
+        description:
+          "Host must be 1-255 characters and may only contain letters, numbers, dots, hyphens, underscores, colons and percent signs.",
+      });
       return;
     }
     if (candidateHost.toLowerCase() === "localhost") {
-      setCreateError("Remote hosts must not be localhost - local accounts are managed above.");
+      toast.error("Invalid remote host", {
+        description: "Remote hosts must not be localhost — local accounts are managed above.",
+      });
       return;
     }
 
     setCreating(true);
-    setCreateError(null);
     try {
       await apiPost<{ user: string }>("/api/mysql/remote", {
         user: candidateUser,
         host: candidateHost,
       });
-      setNotice(
-        `Remote access for ${candidateUser}@${candidateHost} added. The localhost account is unchanged.`,
-      );
+      toast.success(`Remote access for ${candidateUser}@${candidateHost} added`, {
+        description: "The localhost account is unchanged.",
+      });
       setCreateOpen(false);
       setUser("");
       setHost("");
       await load();
     } catch (err) {
-      setCreateError(err instanceof Error ? err.message : "Failed to add the remote host");
+      toast.error("Failed to add remote host", {
+        description: err instanceof Error ? err.message : undefined,
+      });
     } finally {
       setCreating(false);
     }
@@ -112,7 +120,6 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
   async function onDelete(entry: RemoteMysqlUser) {
     const key = userKey(entry);
     setConfirmKey(null);
-    setNotice(null);
     setRowErrors((prev) => {
       const next = { ...prev };
       delete next[key];
@@ -124,7 +131,7 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
         `/api/mysql/remote/${encodeURIComponent(entry.user)}?host=${encodeURIComponent(entry.host)}`,
         { method: "DELETE" },
       );
-      setNotice(`Remote access for ${key} removed.`);
+      toast.success(`Remote access for ${key} removed`);
       await load();
     } catch (err) {
       setRowErrors((prev) => ({
@@ -191,7 +198,6 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
               IP address, hostname or % — connections from other machines.
             </p>
           </div>
-          {createError ? <Alert variant="error">{createError}</Alert> : null}
           <div className="flex items-center gap-2">
             <Button type="submit" size="sm" loading={creating}>
               Add remote host
@@ -203,22 +209,18 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
         </form>
       ) : null}
 
-      {notice ? (
-        <div className="px-5 pt-4">
-          <Alert variant="success">{notice}</Alert>
-        </div>
-      ) : null}
-
       {loadError && users === null ? (
         <CardBody>
-          <Alert variant="error">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <span>{loadError}</span>
+          <EmptyState
+            icon={Globe}
+            title="Unable to load remote hosts"
+            description={loadError}
+            action={
               <Button variant="secondary" size="sm" onClick={() => void load()}>
                 Retry
               </Button>
-            </div>
-          </Alert>
+            }
+          />
         </CardBody>
       ) : users === null ? (
         <CardBody className="grid gap-3">
@@ -228,18 +230,6 @@ export function RemoteMysqlCard({ available = true }: { available?: boolean }) {
         </CardBody>
       ) : (
         <>
-          {loadError ? (
-            <div className="px-5 pt-4">
-              <Alert variant="error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span>{loadError}</span>
-                  <Button variant="secondary" size="sm" onClick={() => void load()}>
-                    Retry
-                  </Button>
-                </div>
-              </Alert>
-            </div>
-          ) : null}
 
           {users.length === 0 ? (
             <CardBody>

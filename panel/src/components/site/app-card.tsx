@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AppInfo, AppsResponse } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
+import { toast } from "@/components/ui/toaster";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +45,7 @@ export function SiteAppCard({
   onProcessChanged?: () => void;
 }) {
   const [apps, setApps] = useState<AppInfo[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [logsFor, setLogsFor] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[] | null>(null);
@@ -57,15 +57,18 @@ export function SiteAppCard({
   const [command, setCommand] = useState(DEFAULT_COMMANDS.node);
   const [port, setPort] = useState("");
   const [addingProcess, setAddingProcess] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const data = await apiFetch<AppsResponse>(`/api/apps?site=${encodeURIComponent(domain)}`);
       setApps(data.apps);
-      setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load applications");
+      setLoadFailed(true);
+      toast.error("Failed to load applications", {
+        id: `site-apps-${domain}`,
+        description: err instanceof Error ? err.message : "Could not fetch applications",
+      });
     }
   }, [domain]);
 
@@ -80,10 +83,13 @@ export function SiteAppCard({
         `/api/sites/${encodeURIComponent(app.site)}/apps/${encodeURIComponent(app.name)}/${action}`,
         { method: "POST" },
       );
+      toast.success(`Process ${action}ed`, { description: app.name });
       await load();
       onProcessChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to ${action} the app`);
+      toast.error(`Failed to ${action} ${app.name}`, {
+        description: err instanceof Error ? err.message : `Could not ${action} process`,
+      });
     } finally {
       setBusy(null);
     }
@@ -100,10 +106,13 @@ export function SiteAppCard({
         `/api/sites/${encodeURIComponent(app.site)}/apps/${encodeURIComponent(app.name)}/start`,
         { method: "POST" },
       );
+      toast.success("Process restarted", { description: app.name });
       await load();
       onProcessChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to restart the app");
+      toast.error(`Failed to restart ${app.name}`, {
+        description: err instanceof Error ? err.message : "Could not restart process",
+      });
     } finally {
       setBusy(null);
     }
@@ -119,10 +128,13 @@ export function SiteAppCard({
         `/api/sites/${encodeURIComponent(app.site)}/apps/${encodeURIComponent(app.name)}`,
         { method: "DELETE" },
       );
+      toast.success("Process deleted", { description: app.name });
       await load();
       onProcessChanged?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete the app");
+      toast.error(`Failed to delete ${app.name}`, {
+        description: err instanceof Error ? err.message : "Could not delete process",
+      });
     } finally {
       setBusy(null);
     }
@@ -149,21 +161,24 @@ export function SiteAppCard({
   async function onAddProcess(e: FormEvent) {
     e.preventDefault();
     setAddingProcess(true);
-    setAddError(null);
     try {
+      const processName = name.trim().toLowerCase();
       await apiPost("/api/apps", {
         site: domain,
-        name: name.trim().toLowerCase(),
+        name: processName,
         kind,
         command: command.trim(),
         port: port.trim() ? Number(port) : undefined,
       });
       setShowAddForm(false);
       setName("web");
+      toast.success("Process added", { description: processName });
       await load();
       onProcessChanged?.();
     } catch (err) {
-      setAddError(err instanceof Error ? err.message : "Failed to add process");
+      toast.error("Failed to add process", {
+        description: err instanceof Error ? err.message : "Could not add process",
+      });
     } finally {
       setAddingProcess(false);
     }
@@ -189,12 +204,10 @@ export function SiteAppCard({
         </div>
       </CardHeader>
       <CardBody className="grid gap-4">
-        {error ? <Alert variant="error">{error}</Alert> : null}
-
         {showAddForm ? (
           <form onSubmit={onAddProcess} className="rounded-lg border border-border bg-muted/30 p-4 grid gap-3">
             <div className="flex items-center justify-between">
-              <h4 className="text-sm font-medium text-foreground">Add Supervised Process</h4>
+              <h4 className="text-sm font-medium text-foreground">Add supervised process</h4>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
@@ -203,7 +216,6 @@ export function SiteAppCard({
                 <X size={16} />
               </button>
             </div>
-            {addError ? <Alert variant="error">{addError}</Alert> : null}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1">
                 <Label htmlFor="process-name" className="text-xs">Process Name</Label>
@@ -269,7 +281,14 @@ export function SiteAppCard({
           </form>
         ) : null}
 
-        {apps === null && !error ? (
+        {loadFailed && apps === null ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 px-4 py-3 text-sm text-muted-foreground">
+            <span>Unable to load supervised processes.</span>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Retry
+            </Button>
+          </div>
+        ) : apps === null ? (
           <Skeleton className="h-12 w-full" />
         ) : apps && apps.length === 0 ? (
           <p className="text-sm text-muted-foreground">

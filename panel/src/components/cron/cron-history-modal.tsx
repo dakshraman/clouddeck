@@ -3,10 +3,10 @@
 import { useEffect, useState } from "react";
 import type { CronExecutionRecord } from "@/lib/types";
 import { apiFetch } from "@/components/api";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { toast } from "@/components/ui/toaster";
 import { shortDateTime } from "@/components/format";
 import { X, History, RefreshCw, Terminal } from "lucide-react";
 
@@ -20,18 +20,18 @@ interface CronHistoryModalProps {
 export function CronHistoryModal({ jobId, jobTitle, open, onClose }: CronHistoryModalProps) {
   const [history, setHistory] = useState<CronExecutionRecord[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [selectedRecord, setSelectedRecord] = useState<CronExecutionRecord | null>(null);
 
   async function loadHistory() {
     setLoading(true);
-    setError(null);
     try {
       const url = jobId ? `/api/cron/history?job_id=${encodeURIComponent(jobId)}` : "/api/cron/history";
       const res = await apiFetch<{ history: CronExecutionRecord[] }>(url);
       setHistory(res.history || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load execution history");
+      toast.error(err instanceof Error ? err.message : "Failed to load execution history", {
+        id: "cron-history-error",
+      });
     } finally {
       setLoading(false);
     }
@@ -54,7 +54,7 @@ export function CronHistoryModal({ jobId, jobTitle, open, onClose }: CronHistory
             <History size={20} className="text-primary" />
             <div>
               <h3 className="text-base font-medium text-foreground">
-                {jobTitle ? `Execution History: ${jobTitle}` : "Scheduled Tasks Execution History"}
+                {jobTitle ? `Execution history: ${jobTitle}` : "Scheduled tasks execution history"}
               </h3>
               <p className="text-xs text-muted-foreground">Recent runs recorded by CloudDeck</p>
             </div>
@@ -73,12 +73,6 @@ export function CronHistoryModal({ jobId, jobTitle, open, onClose }: CronHistory
             </button>
           </div>
         </div>
-
-        {error ? (
-          <div className="mt-4 shrink-0">
-            <Alert variant="error">{error}</Alert>
-          </div>
-        ) : null}
 
         <div className="mt-4 flex-1 overflow-y-auto min-h-0 space-y-4">
           {loading && history.length === 0 ? (
