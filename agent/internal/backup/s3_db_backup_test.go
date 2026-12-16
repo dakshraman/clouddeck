@@ -226,3 +226,34 @@ func TestS3DatabaseBackupPostgresEngine(t *testing.T) {
 		t.Fatalf("unexpected postgres archive key: %q", res.Archives[0].Key)
 	}
 }
+
+func TestDumpMissingBinaryFailsOutsideDryRun(t *testing.T) {
+	svc := newTestS3DbService(t)
+	svc.cfg.DryRun = false
+	svc.cfg.MySQLDumpBin = "/nonexistent/mysqldump"
+	t.Setenv("PATH", t.TempDir())
+
+	ctx := context.Background()
+	if err := svc.dumpDatabaseToGz(ctx, filepath.Join(t.TempDir(), "mysql.sql.gz"), "app_db"); err == nil {
+		t.Fatalf("expected dumpDatabaseToGz to fail when mysqldump is missing outside dry-run")
+	}
+	if err := svc.dumpPostgresToGz(ctx, filepath.Join(t.TempDir(), "pg.sql.gz"), "app_db"); err == nil {
+		t.Fatalf("expected dumpPostgresToGz to fail when pg_dump is missing outside dry-run")
+	}
+}
+
+func TestUploadToS3DoesNotSkipTestPrefixOutsideDryRun(t *testing.T) {
+	svc := newTestS3DbService(t)
+	svc.cfg.DryRun = false
+
+	err := svc.UploadToS3(context.Background(), filepath.Join(t.TempDir(), "missing.sql.gz"), Destination{
+		Provider:  "s3",
+		Bucket:    "prod-backups",
+		Region:    "us-east-1",
+		AccessKey: "test_real_key",
+		SecretKey: "secret",
+	})
+	if err == nil {
+		t.Fatalf("expected UploadToS3 to fail for missing archive outside dry-run")
+	}
+}

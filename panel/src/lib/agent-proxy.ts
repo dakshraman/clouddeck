@@ -35,5 +35,8 @@ export async function proxyAgent(
   const headers = new Headers();
   const contentType = res.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
+  if (res.status === 204 || res.status === 205 || res.status === 304) {
+    return new NextResponse(null, { status: res.status, headers });
+  }
   return new NextResponse(await res.text(), { status: res.status, headers });
 }

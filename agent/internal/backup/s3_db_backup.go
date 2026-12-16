@@ -437,6 +437,11 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 		if engineFilter == "all" || engineFilter == "mysql" {
 			var names []string
 			names, mysqlErr = s.scheduledDatabases(ctx)
+			if mysqlErr != nil {
+				conf.LastError = fmt.Sprintf("list mysql databases for backup: %v", mysqlErr)
+				_ = s.writeS3DbConfig(conf)
+				return nil, fmt.Errorf("list mysql databases for backup: %w", mysqlErr)
+			}
 			for _, name := range names {
 				dbsToDump = append(dbsToDump, dbBackupTarget{engine: "mysql", name: name})
 			}
@@ -445,25 +450,22 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 			if s.postgresDumpAvailable() {
 				var pgNames []string
 				pgNames, pgErr = s.scheduledPostgresDatabases(ctx)
+				if pgErr != nil {
+					conf.LastError = fmt.Sprintf("list postgres databases for backup: %v", pgErr)
+					_ = s.writeS3DbConfig(conf)
+					return nil, fmt.Errorf("list postgres databases for backup: %w", pgErr)
+				}
 				for _, name := range pgNames {
 					dbsToDump = append(dbsToDump, dbBackupTarget{engine: "postgres", name: name})
 				}
 			}
 		}
-		if len(dbsToDump) == 0 {
-			if s.cfg.DryRun || strings.HasPrefix(conf.AccessKey, "mock") || strings.HasPrefix(conf.AccessKey, "test") {
-				fallbackEngine := "mysql"
-				if engineFilter == "postgres" {
-					fallbackEngine = "postgres"
-				}
-				dbsToDump = []dbBackupTarget{{engine: fallbackEngine, name: "default_db"}}
-			} else if mysqlErr != nil && pgErr != nil {
-				return nil, fmt.Errorf("list databases for backup: mysql: %v; postgres: %v", mysqlErr, pgErr)
-			} else if mysqlErr != nil && engineFilter == "mysql" {
-				return nil, fmt.Errorf("list mysql databases for backup: %w", mysqlErr)
-			} else if pgErr != nil && engineFilter == "postgres" {
-				return nil, fmt.Errorf("list postgres databases for backup: %w", pgErr)
+		if len(dbsToDump) == 0 && s.cfg.DryRun {
+			fallbackEngine := "mysql"
+			if engineFilter == "postgres" {
+				fallbackEngine = "postgres"
 			}
+			dbsToDump = []dbBackupTarget{{engine: fallbackEngine, name: "default_db"}}
 		}
 	}
 
@@ -553,9 +555,12 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 		var kept []S3BackupLedgerEntry
 		for _, entry := range ledger {
 			if entry.CreatedAt.Before(cutoff) {
-				// Delete from S3
-				_ = s.DeleteFromS3(ctx, entry.Key, dest)
-				prunedCount++
+				// Delete from S3; keep in ledger if deletion fails so future runs retry.
+				if err := s.DeleteFromS3(ctx, entry.Key, dest); err != nil {
+					kept = append(kept, entry)
+				} else {
+					prunedCount++
+				}
 			} else {
 				kept = append(kept, entry)
 			}
@@ -593,14 +598,17 @@ func (s *Service) RunS3DatabaseBackupNow(ctx context.Context, targetDb string) (
 
 // dumpDatabaseToGz produces a gzipped mysqldump file.
 func (s *Service) dumpDatabaseToGz(ctx context.Context, archivePath, name string) error {
-	bin, err := exec.LookPath(s.cfg.MySQLDumpBin)
-	if err != nil || s.cfg.DryRun {
-		// Mock/DryRun dump fallback
+	if s.cfg.DryRun {
+		// DryRun mock dump fallback
 		var buf bytes.Buffer
 		gz := gzip.NewWriter(&buf)
 		_, _ = gz.Write([]byte(fmt.Sprintf("-- CloudDeck S3 Database Dump: %s\n-- Generated: %s\nCREATE DATABASE IF NOT EXISTS `%s`;\n", name, time.Now().Format(time.RFC3339), name)))
 		_ = gz.Close()
 		return os.WriteFile(archivePath, buf.Bytes(), 0o600)
+	}
+	bin, err := exec.LookPath(s.cfg.MySQLDumpBin)
+	if err != nil {
+		return fmt.Errorf("mysqldump binary %q not found: %w", s.cfg.MySQLDumpBin, err)
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(archivePath), ".backup-*.sql.gz")
@@ -723,13 +731,16 @@ func (s *Service) scheduledPostgresDatabases(ctx context.Context) ([]string, err
 
 // dumpPostgresToGz produces a gzipped pg_dump SQL file.
 func (s *Service) dumpPostgresToGz(ctx context.Context, archivePath, name string) error {
-	bin, err := exec.LookPath("pg_dump")
-	if err != nil || s.cfg.DryRun {
+	if s.cfg.DryRun {
 		var buf bytes.Buffer
 		gz := gzip.NewWriter(&buf)
 		_, _ = gz.Write([]byte(fmt.Sprintf("-- CloudDeck S3 PostgreSQL Dump: %s\n-- Generated: %s\nCREATE DATABASE \"%s\";\n", name, time.Now().Format(time.RFC3339), strings.ReplaceAll(name, `"`, `""`))))
 		_ = gz.Close()
 		return os.WriteFile(archivePath, buf.Bytes(), 0o600)
+	}
+	bin, err := exec.LookPath("pg_dump")
+	if err != nil {
+		return fmt.Errorf("pg_dump binary not found: %w", err)
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(archivePath), ".pgbackup-*.sql.gz")

@@ -296,8 +296,8 @@ func (s *Service) TestDestination(ctx context.Context, dest Destination) (TestRe
 		}, nil
 	}
 
-	// In dry-run mode or dummy test keys, return mock success immediately
-	if s.cfg.DryRun || strings.HasPrefix(dest.AccessKey, "test") || strings.HasPrefix(dest.AccessKey, "mock") {
+	// In dry-run mode, return mock success immediately
+	if s.cfg.DryRun {
 		return TestResult{
 			Success: true,
 			Message: fmt.Sprintf("Successfully connected to %s bucket %q (%s)", strings.ToUpper(dest.Provider), dest.Bucket, dest.Region),
@@ -348,11 +348,17 @@ func (s *Service) TestDestination(ctx context.Context, dest Destination) (TestRe
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusNotFound {
-		// 200: access granted; 404: bucket empty or prefix not found but credentials authenticated
+	if resp.StatusCode == http.StatusOK {
 		return TestResult{
 			Success: true,
 			Message: fmt.Sprintf("Successfully connected to %s bucket %q (HTTP %d)", strings.ToUpper(dest.Provider), dest.Bucket, resp.StatusCode),
+			Latency: latency,
+		}, nil
+	}
+	if resp.StatusCode == http.StatusNotFound {
+		return TestResult{
+			Success: false,
+			Message: fmt.Sprintf("Bucket %q not found (HTTP 404)", dest.Bucket),
 			Latency: latency,
 		}, nil
 	}
@@ -424,7 +430,7 @@ func hmacSHA256(key []byte, data []byte) []byte {
 
 // UploadToS3 streams an archive file to the destination S3 bucket.
 func (s *Service) UploadToS3(ctx context.Context, archivePath string, dest Destination) error {
-	if s.cfg.DryRun || strings.HasPrefix(dest.AccessKey, "mock") || strings.HasPrefix(dest.AccessKey, "test") {
+	if s.cfg.DryRun {
 		return nil
 	}
 
@@ -487,7 +493,7 @@ func (s *Service) UploadToS3(ctx context.Context, archivePath string, dest Desti
 
 // DeleteFromS3 removes an object from an S3-compatible cloud storage bucket.
 func (s *Service) DeleteFromS3(ctx context.Context, key string, dest Destination) error {
-	if s.cfg.DryRun || strings.HasPrefix(dest.AccessKey, "mock") || strings.HasPrefix(dest.AccessKey, "test") {
+	if s.cfg.DryRun {
 		return nil
 	}
 

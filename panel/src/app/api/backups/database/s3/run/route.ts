@@ -15,6 +15,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     } catch {
       body = undefined;
     }
-    return proxyAgent("/v1/backups/database/s3/run", "POST", body ?? {});
+    return proxyAgent("/v1/backups/database/s3/run", "POST", body ?? {}, 600_000);
   });
 }
