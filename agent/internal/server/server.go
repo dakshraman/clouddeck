@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.90"
+const Version = "0.6.91"
 
 const maxBodyBytes = 1 << 20
 
@@ -264,6 +264,10 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /v1/tunnel/start", s.handleStartGlobalTunnel)
 	mux.HandleFunc("POST /v1/tunnel/stop", s.handleStopGlobalTunnel)
 	mux.HandleFunc("POST /v1/tunnel/config", s.handleSaveGlobalTunnelConfig)
+	mux.HandleFunc("GET /v1/tunnel/panel", s.handleGetPanelTunnelStatus)
+	mux.HandleFunc("POST /v1/tunnel/panel/start", s.handleStartPanelTunnel)
+	mux.HandleFunc("POST /v1/tunnel/panel/stop", s.handleStopPanelTunnel)
+	s.registerTailscaleRoutes(mux)
 
 	// v0.5 — FTP accounts
 	mux.HandleFunc("GET /v1/ftp/status", s.handleFTPStatus)

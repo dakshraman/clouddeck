@@ -224,3 +224,67 @@ func TestGlobalTunnelLifecycle(t *testing.T) {
 		t.Errorf("expected persisted token, got %q", st2.Token)
 	}
 }
+
+func TestPanelTunnelDryRun(t *testing.T) {
+	svc := New(config.Config{DryRun: true})
+	ctx := context.Background()
+
+	// Initial status should not be running
+	st := svc.GetPanelTunnelStatus()
+	if st.Running {
+		t.Fatalf("expected running=false initially, got true")
+	}
+	if st.PublicURL != "" {
+		t.Errorf("expected empty PublicURL initially, got %q", st.PublicURL)
+	}
+
+	// Start panel tunnel (defaults to 2083 if <= 0, or explicit port)
+	started, err := svc.StartPanelTunnel(ctx, 2083)
+	if err != nil {
+		t.Fatalf("StartPanelTunnel error: %v", err)
+	}
+	if !started.Running {
+		t.Errorf("expected running=true after StartPanelTunnel")
+	}
+	if started.Port != 2083 {
+		t.Errorf("Port = %d, want 2083", started.Port)
+	}
+	if started.PublicURL != "https://panel-2083.trycloudflare.com" {
+		t.Errorf("PublicURL = %q, want https://panel-2083.trycloudflare.com", started.PublicURL)
+	}
+	if started.StartedAt == nil {
+		t.Errorf("expected StartedAt to be set")
+	}
+
+	// GetPanelTunnelStatus reflects running state
+	got := svc.GetPanelTunnelStatus()
+	if !got.Running || got.PublicURL != started.PublicURL {
+		t.Errorf("GetPanelTunnelStatus = %+v, want running with %q", got, started.PublicURL)
+	}
+
+	// Starting again while running is idempotent
+	again, err := svc.StartPanelTunnel(ctx, 2083)
+	if err != nil {
+		t.Fatalf("second StartPanelTunnel error: %v", err)
+	}
+	if !again.Running || again.PublicURL != started.PublicURL {
+		t.Errorf("second StartPanelTunnel = %+v, want %+v", again, started)
+	}
+
+	// Stop panel tunnel
+	if err := svc.StopPanelTunnel(); err != nil {
+		t.Fatalf("StopPanelTunnel error: %v", err)
+	}
+	afterStop := svc.GetPanelTunnelStatus()
+	if afterStop.Running {
+		t.Errorf("expected running=false after StopPanelTunnel")
+	}
+	if afterStop.PublicURL != "" {
+		t.Errorf("expected empty PublicURL after StopPanelTunnel, got %q", afterStop.PublicURL)
+	}
+
+	// Stopping when already stopped is idempotent
+	if err := svc.StopPanelTunnel(); err != nil {
+		t.Fatalf("second StopPanelTunnel error: %v", err)
+	}
+}

@@ -259,8 +259,17 @@ done
 RAW_OS="$(uname -s)"
 MACHINE="$(uname -m)"
 IS_WSL=0
+IS_ANDROID=0
 DISTRO_NAME=""
 OS_TYPE=""
+
+is_android_env() {
+  [ -n "${TERMUX_VERSION:-}" ] && return 0
+  [ -d /data/data/com.termux ] && return 0
+  [ -f /system/build.prop ] && return 0
+  [ "$(uname -o 2>/dev/null || true)" = "Android" ] && return 0
+  return 1
+}
 
 case "$RAW_OS" in
   Linux*)
@@ -310,6 +319,21 @@ if [ "$OS_TYPE" = "darwin" ]; then
   fi
   [ -z "$DATADIR" ] && DATADIR="$HOME/.clouddeck/data"
   [ -z "$ETCDIR" ] && ETCDIR="$HOME/.clouddeck/etc"
+elif is_android_env; then
+  IS_ANDROID=1
+  FORCE_NO_SYSTEMD=1
+  if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock 2>/dev/null || true
+  fi
+  if [ "$(id -u)" != "0" ]; then
+    [ -z "$PREFIX" ] && PREFIX="$HOME/.clouddeck"
+    [ -z "$DATADIR" ] && DATADIR="$HOME/.clouddeck/data"
+    [ -z "$ETCDIR" ] && ETCDIR="$HOME/.clouddeck/etc"
+  else
+    [ -z "$PREFIX" ] && PREFIX="/opt/clouddeck"
+    [ -z "$DATADIR" ] && DATADIR="/var/lib/clouddeck"
+    [ -z "$ETCDIR" ] && ETCDIR="/etc/clouddeck"
+  fi
 else
   [ -z "$PREFIX" ] && PREFIX="/opt/clouddeck"
   [ -z "$DATADIR" ] && DATADIR="/var/lib/clouddeck"
@@ -347,7 +371,14 @@ fi
 
 # Privilege check on Linux
 if [ "$OS_TYPE" = "linux" ] && [ "$UNINSTALL" = "0" ] && [ "$(id -u)" != "0" ]; then
-  die "On Linux, CloudDeck requires root privileges for systemd and port binding:  curl -fsSL https://clouddeck.dakshraman.in/install.sh | sudo bash"
+  if is_android_env; then
+    warn "Running without root in an Android/Termux environment (unprivileged --no-systemd mode in $PREFIX)."
+    info "For full system stack (Nginx/MariaDB/PHP-FPM), use proot-distro or tsudo:"
+    info "  proot-distro login ubuntu -- bash -c 'curl -fsSL https://clouddeck.dakshraman.in/install.sh | bash -s -- --no-systemd'"
+    info "  tsudo bash -c 'curl -fsSL https://clouddeck.dakshraman.in/install.sh | bash -s -- --no-systemd'"
+  else
+    die "On Linux, CloudDeck requires root privileges for systemd and port binding:  curl -fsSL https://clouddeck.dakshraman.in/install.sh | sudo bash"
+  fi
 fi
 
 # --- Helper Functions --------------------------------------------------------
@@ -392,7 +423,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.6.90"
+      VERSION="v0.6.91"
     fi
   fi
 }
@@ -1650,17 +1681,28 @@ run_linux_installer() {
   fi
 
   if [ "$DO_PANEL" = "1" ] && [ -d "$PREFIX/node" ]; then
-    chown -R 0:0 "$PREFIX/node"
-    for _bin in node npm npx; do
-      _link="/usr/local/bin/$_bin"
-      [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link"
-      if [ -x "$PREFIX/node/bin/$_bin" ] && [ ! -e "$_link" ] && [ ! -L "$_link" ]; then
-        ln -s "$PREFIX/node/bin/$_bin" "$_link"
-      fi
-    done
+    [ "$(id -u)" = "0" ] && chown -R 0:0 "$PREFIX/node" 2>/dev/null || true
+    if [ -w "/usr/local/bin" ]; then
+      for _bin in node npm npx; do
+        _link="/usr/local/bin/$_bin"
+        [ -L "$_link" ] && [ ! -e "$_link" ] && rm -f "$_link"
+        if [ -x "$PREFIX/node/bin/$_bin" ] && [ ! -e "$_link" ] && [ ! -L "$_link" ]; then
+          ln -s "$PREFIX/node/bin/$_bin" "$_link"
+        fi
+      done
+    fi
 
     # CLI tool installation
-    item "Installing CloudDeck CLI to /usr/local/bin/clouddeck..."
+    _cli_bin_dir="/usr/local/bin"
+    if [ ! -w "/usr/local/bin" ]; then
+      if [ -d "/data/data/com.termux/files/usr/bin" ] && [ -w "/data/data/com.termux/files/usr/bin" ]; then
+        _cli_bin_dir="/data/data/com.termux/files/usr/bin"
+      else
+        _cli_bin_dir="$HOME/.local/bin"
+        mkdir -p "$_cli_bin_dir"
+      fi
+    fi
+    item "Installing CloudDeck CLI to $_cli_bin_dir/clouddeck..."
     if [ ! -s "$TMP/clouddeck-cli" ]; then
       download_asset "clouddeck-cli" "$TMP/clouddeck-cli" 2>/dev/null || true
     fi
@@ -1674,8 +1716,8 @@ run_linux_installer() {
       mkdir -p "$PREFIX/bin"
       { printf '#!%s\n' "$PREFIX/node/bin/node"; tail -n +2 "$TMP/clouddeck-cli"; } > "$TMP/clouddeck-cli.inst"
       install -m 0755 "$TMP/clouddeck-cli.inst" "$PREFIX/bin/clouddeck"
-      ln -sf "$PREFIX/bin/clouddeck" /usr/local/bin/clouddeck
-      item_ok "CloudDeck CLI installed to /usr/local/bin/clouddeck"
+      ln -sf "$PREFIX/bin/clouddeck" "$_cli_bin_dir/clouddeck"
+      item_ok "CloudDeck CLI installed to $_cli_bin_dir/clouddeck"
     else
       item_warn "CloudDeck CLI release binary unavailable; installing Node CLI wrapper..."
       mkdir -p "$PREFIX/bin"
@@ -1684,7 +1726,7 @@ run_linux_installer() {
 exec "$PREFIX/node/bin/node" "$PREFIX/scripts/clouddeck" "\$@" 2>/dev/null || echo "CloudDeck CLI not found; run: sudo clouddeck reinstall"
 EOF
       chmod +x "$PREFIX/bin/clouddeck"
-      ln -sf "$PREFIX/bin/clouddeck" /usr/local/bin/clouddeck
+      ln -sf "$PREFIX/bin/clouddeck" "$_cli_bin_dir/clouddeck"
       item_ok "CloudDeck CLI wrapper configured."
     fi
   fi

@@ -40,6 +40,15 @@ type GlobalStatus struct {
 	Error      string     `json:"error,omitempty"`
 }
 
+// PanelTunnelStatus represents the status of the quick tunnel exposing the panel.
+type PanelTunnelStatus struct {
+	Running   bool       `json:"running"`
+	PublicURL string     `json:"publicUrl,omitempty"`
+	Port      int        `json:"port,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+	Error     string     `json:"error,omitempty"`
+}
+
 // Tunnel represents an active cloudflared tunnel.
 type Tunnel struct {
 	Domain    string    `json:"domain"`
@@ -64,6 +73,15 @@ type Service struct {
 	globalStatus    string
 	globalErr       string
 	globalDone      chan struct{}
+
+	// Panel quick tunnel
+	panelRunning   bool
+	panelURL       string
+	panelPort      int
+	panelStartedAt *time.Time
+	panelErr       string
+	panelCmd       *exec.Cmd
+	panelDone      chan struct{}
 }
 
 // New creates a new tunnel Service.
@@ -73,8 +91,23 @@ func New(cfg config.Config) *Service {
 		tunnels:      make(map[string]*Tunnel),
 		globalStatus: "not_configured",
 	}
-	_ = s.loadGlobalConfig()
+	if err := s.loadGlobalConfig(); err == nil {
+		s.StartAutoTunnels(context.Background())
+	}
 	return s
+}
+
+// StartAutoTunnels starts the global Cloudflare Tunnel in the background if AutoStart is enabled and a token is configured.
+func (s *Service) StartAutoTunnels(ctx context.Context) {
+	s.mu.RLock()
+	shouldStart := s.globalCfg.AutoStart && strings.TrimSpace(s.globalCfg.Token) != ""
+	s.mu.RUnlock()
+
+	if shouldStart {
+		go func() {
+			_, _ = s.StartGlobalTunnel(ctx)
+		}()
+	}
 }
 
 func (s *Service) configPath() string {
@@ -270,44 +303,17 @@ func (s *Service) SetBinaryPath(path string) {
 	s.binaryPath = path
 }
 
-// StartTunnel starts a quick tunnel for the given domain using cloudflared.
-func (s *Service) StartTunnel(ctx context.Context, domain string) (*Tunnel, error) {
-	domain = strings.ToLower(strings.TrimSpace(domain))
-	if domain == "" {
-		return nil, apierr.BadRequest("invalid_domain", "domain is required")
-	}
-
-	s.mu.Lock()
-	if existing, ok := s.tunnels[domain]; ok {
-		if existing.Status == "running" && existing.cmd != nil && existing.cmd.Process != nil {
-			s.mu.Unlock()
-			return existing, nil
-		}
-	}
-	s.mu.Unlock()
-
-	if s.cfg.DryRun {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		t := &Tunnel{
-			Domain:    domain,
-			PublicURL: fmt.Sprintf("https://%s.trycloudflare.com", strings.ReplaceAll(domain, ".", "-")),
-			StartedAt: time.Now().UTC(),
-			Status:    "running",
-		}
-		s.tunnels[domain] = t
-		return t, nil
-	}
-
+// startQuickTunnelProcess spawns cloudflared with the given arguments and waits for a trycloudflare.com URL.
+func (s *Service) startQuickTunnelProcess(ctx context.Context, args ...string) (*exec.Cmd, string, error) {
 	binPath, err := s.resolveBinary()
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 
-	cmd := exec.Command(binPath, "tunnel", "--url", "http://127.0.0.1:80", "--http-host-header", domain, "--no-autoupdate")
+	cmd := exec.Command(binPath, args...)
 	pipeR, pipeW, err := os.Pipe()
 	if err != nil {
-		return nil, fmt.Errorf("create tunnel output pipe: %w", err)
+		return nil, "", fmt.Errorf("create tunnel output pipe: %w", err)
 	}
 	cmd.Stdout = pipeW
 	cmd.Stderr = pipeW
@@ -315,7 +321,7 @@ func (s *Service) StartTunnel(ctx context.Context, domain string) (*Tunnel, erro
 	if err := cmd.Start(); err != nil {
 		pipeR.Close()
 		pipeW.Close()
-		return nil, fmt.Errorf("start cloudflared: %w", err)
+		return nil, "", fmt.Errorf("start cloudflared: %w", err)
 	}
 	// The child process inherited the write end; close it in parent so EOF triggers when child exits
 	pipeW.Close()
@@ -354,49 +360,14 @@ func (s *Service) StartTunnel(ctx context.Context, domain string) (*Tunnel, erro
 
 	select {
 	case publicURL := <-urlCh:
-		tunnel := &Tunnel{
-			Domain:    domain,
-			PublicURL: publicURL,
-			StartedAt: time.Now().UTC(),
-			Status:    "running",
-			cmd:       cmd,
-			done:      make(chan struct{}),
-		}
-
-		s.mu.Lock()
-		if old, ok := s.tunnels[domain]; ok && old.cmd != nil && old.cmd.Process != nil {
-			_ = old.cmd.Process.Kill()
-			if old.done != nil {
-				s.mu.Unlock()
-				select {
-				case <-old.done:
-				case <-time.After(2 * time.Second):
-				}
-				s.mu.Lock()
-			}
-		}
-		s.tunnels[domain] = tunnel
-		s.mu.Unlock()
-
-		go func() {
-			_ = cmd.Wait()
-			close(tunnel.done)
-			s.mu.Lock()
-			if curr, ok := s.tunnels[domain]; ok && curr == tunnel {
-				curr.Status = "stopped"
-				delete(s.tunnels, domain)
-			}
-			s.mu.Unlock()
-		}()
-
-		return tunnel, nil
+		return cmd, publicURL, nil
 
 	case err := <-errCh:
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
 		}
-		return nil, fmt.Errorf("cloudflared error: %w", err)
+		return nil, "", fmt.Errorf("cloudflared error: %w", err)
 
 	case <-time.After(45 * time.Second):
 		if cmd.Process != nil {
@@ -406,15 +377,218 @@ func (s *Service) StartTunnel(ctx context.Context, domain string) (*Tunnel, erro
 		logMu.Lock()
 		tail := strings.Join(logLines, " | ")
 		logMu.Unlock()
-		return nil, fmt.Errorf("timed out waiting for cloudflared tunnel URL: %s", tail)
+		return nil, "", fmt.Errorf("timed out waiting for cloudflared tunnel URL: %s", tail)
 
 	case <-ctx.Done():
 		if cmd.Process != nil {
 			_ = cmd.Process.Kill()
 			_ = cmd.Wait()
 		}
-		return nil, ctx.Err()
+		return nil, "", ctx.Err()
 	}
+}
+
+// GetPanelTunnelStatus returns the status of the quick tunnel exposing the panel.
+func (s *Service) GetPanelTunnelStatus() PanelTunnelStatus {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	running := s.panelRunning && (s.cfg.DryRun || (s.panelCmd != nil && s.panelCmd.Process != nil))
+	if !running {
+		return PanelTunnelStatus{
+			Running: false,
+			Port:    s.panelPort,
+			Error:   s.panelErr,
+		}
+	}
+	return PanelTunnelStatus{
+		Running:   true,
+		PublicURL: s.panelURL,
+		Port:      s.panelPort,
+		StartedAt: s.panelStartedAt,
+		Error:     s.panelErr,
+	}
+}
+
+// StartPanelTunnel starts a Cloudflare Quick Tunnel pointing to http://127.0.0.1:<port>.
+func (s *Service) StartPanelTunnel(ctx context.Context, port int) (PanelTunnelStatus, error) {
+	if port <= 0 {
+		port = 2083
+	}
+
+	s.mu.Lock()
+	if s.panelRunning && (s.cfg.DryRun || (s.panelCmd != nil && s.panelCmd.Process != nil)) {
+		s.mu.Unlock()
+		return s.GetPanelTunnelStatus(), nil
+	}
+	if s.cfg.DryRun {
+		now := time.Now().UTC()
+		s.panelRunning = true
+		s.panelURL = fmt.Sprintf("https://panel-%d.trycloudflare.com", port)
+		s.panelPort = port
+		s.panelStartedAt = &now
+		s.panelErr = ""
+		s.mu.Unlock()
+		return s.GetPanelTunnelStatus(), nil
+	}
+	s.mu.Unlock()
+
+	cmd, publicURL, err := s.startQuickTunnelProcess(
+		ctx,
+		"tunnel", "--url", fmt.Sprintf("http://127.0.0.1:%d", port), "--no-autoupdate",
+	)
+	if err != nil {
+		s.mu.Lock()
+		s.panelErr = err.Error()
+		s.mu.Unlock()
+		return PanelTunnelStatus{}, err
+	}
+
+	now := time.Now().UTC()
+	doneCh := make(chan struct{})
+
+	s.mu.Lock()
+	if s.panelCmd != nil && s.panelCmd.Process != nil {
+		_ = s.panelCmd.Process.Kill()
+		oldDone := s.panelDone
+		if oldDone != nil {
+			s.mu.Unlock()
+			select {
+			case <-oldDone:
+			case <-time.After(2 * time.Second):
+			}
+			s.mu.Lock()
+		}
+	}
+	s.panelRunning = true
+	s.panelURL = publicURL
+	s.panelPort = port
+	s.panelStartedAt = &now
+	s.panelErr = ""
+	s.panelCmd = cmd
+	s.panelDone = doneCh
+	s.mu.Unlock()
+
+	go func() {
+		waitErr := cmd.Wait()
+		close(doneCh)
+		s.mu.Lock()
+		if s.panelCmd == cmd {
+			s.panelCmd = nil
+			s.panelRunning = false
+			s.panelURL = ""
+			s.panelStartedAt = nil
+			if waitErr != nil {
+				s.panelErr = waitErr.Error()
+			}
+		}
+		s.mu.Unlock()
+	}()
+
+	return s.GetPanelTunnelStatus(), nil
+}
+
+// StopPanelTunnel stops the running panel quick tunnel.
+func (s *Service) StopPanelTunnel() error {
+	s.mu.Lock()
+	if !s.panelRunning && s.panelCmd == nil {
+		s.mu.Unlock()
+		return nil
+	}
+	s.panelRunning = false
+	s.panelURL = ""
+	s.panelStartedAt = nil
+	s.panelErr = ""
+	cmd := s.panelCmd
+	doneCh := s.panelDone
+	s.panelCmd = nil
+	s.mu.Unlock()
+
+	if cmd != nil && cmd.Process != nil {
+		_ = cmd.Process.Kill()
+		if doneCh != nil {
+			select {
+			case <-doneCh:
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
+	return nil
+}
+
+// StartTunnel starts a quick tunnel for the given domain using cloudflared.
+func (s *Service) StartTunnel(ctx context.Context, domain string) (*Tunnel, error) {
+	domain = strings.ToLower(strings.TrimSpace(domain))
+	if domain == "" {
+		return nil, apierr.BadRequest("invalid_domain", "domain is required")
+	}
+
+	s.mu.Lock()
+	if existing, ok := s.tunnels[domain]; ok {
+		if existing.Status == "running" && existing.cmd != nil && existing.cmd.Process != nil {
+			s.mu.Unlock()
+			return existing, nil
+		}
+	}
+	s.mu.Unlock()
+
+	if s.cfg.DryRun {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		t := &Tunnel{
+			Domain:    domain,
+			PublicURL: fmt.Sprintf("https://%s.trycloudflare.com", strings.ReplaceAll(domain, ".", "-")),
+			StartedAt: time.Now().UTC(),
+			Status:    "running",
+		}
+		s.tunnels[domain] = t
+		return t, nil
+	}
+
+	cmd, publicURL, err := s.startQuickTunnelProcess(
+		ctx,
+		"tunnel", "--url", "http://127.0.0.1:80", "--http-host-header", domain, "--no-autoupdate",
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	tunnel := &Tunnel{
+		Domain:    domain,
+		PublicURL: publicURL,
+		StartedAt: time.Now().UTC(),
+		Status:    "running",
+		cmd:       cmd,
+		done:      make(chan struct{}),
+	}
+
+	s.mu.Lock()
+	if old, ok := s.tunnels[domain]; ok && old.cmd != nil && old.cmd.Process != nil {
+		_ = old.cmd.Process.Kill()
+		if old.done != nil {
+			s.mu.Unlock()
+			select {
+			case <-old.done:
+			case <-time.After(2 * time.Second):
+			}
+			s.mu.Lock()
+		}
+	}
+	s.tunnels[domain] = tunnel
+	s.mu.Unlock()
+
+	go func() {
+		_ = cmd.Wait()
+		close(tunnel.done)
+		s.mu.Lock()
+		if curr, ok := s.tunnels[domain]; ok && curr == tunnel {
+			curr.Status = "stopped"
+			delete(s.tunnels, domain)
+		}
+		s.mu.Unlock()
+	}()
+
+	return tunnel, nil
 }
 
 // StopTunnel stops the running tunnel for the domain.

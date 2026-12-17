@@ -151,8 +151,8 @@ function levenshtein(a, b) {
 const ALL_COMMANDS = [
   "status", "doctor", "open", "start", "stop", "restart", "logs",
   "site", "app", "db", "cache", "ssl", "backup", "fleet", "security",
-  "firewall", "user", "passwd", "reset-password", "update", "version",
-  "reinstall", "uninstall", "help"
+  "firewall", "tunnel", "android-setup", "user", "passwd", "reset-password",
+  "update", "version", "reinstall", "uninstall", "help"
 ];
 
 function findSuggestion(input) {
@@ -258,7 +258,7 @@ function installedVersion() {
   try {
     return fs.readFileSync(path.join(PREFIX, ".clouddeck-version"), "utf8").trim() || null;
   } catch {
-    return "0.6.90";
+    return "0.6.91";
   }
 }
 
@@ -277,7 +277,7 @@ function usageError(message) {
 
 function helpText() {
   return `
-  ${tcSky}${clrBold}${gRailTop} CloudDeck CLI v0.6.90 ────────────────────────────────────────────────────────
+  ${tcSky}${clrBold}${gRailTop} CloudDeck CLI v0.6.91 ────────────────────────────────────────────────────────
   ${tcSky}${gRailMid}${clrReset}  ${clrBold}The Modern, Ultra-Lightweight LEMP Server & Control Panel${clrReset}
   ${tcSky}${gRailMid}${clrReset}  Panel: ${tcPeach}http://localhost:${PANEL_PORT}${clrReset}  ${clrDim}•${clrReset}  Agent: ${tcPeach}127.0.0.1:${AGENT_PORT}${clrReset}  ${clrDim}•${clrReset}  Stack: ${tcSky}Next.js 16 + Go${clrReset}
   ${tcSky}${gRailBot}──────────────────────────────────────────────────────────────────────────────${clrReset}
@@ -327,6 +327,12 @@ function helpText() {
     ${tcPeach}fleet list${clrReset}               List connected cluster nodes, IPs & health states
     ${tcPeach}fleet ping <node-id>${clrReset}     Measure network roundtrip latency to remote fleet node
 
+  ${tcSky}${clrBold}Remote Access & Tunnels:${clrReset}
+    ${tcPeach}tunnel status${clrReset}            Show Panel Quick Tunnel, Global Tunnel & Tailscale status
+    ${tcPeach}tunnel panel start|stop${clrReset}  Start or stop *.trycloudflare.com remote panel tunnel
+    ${tcPeach}tunnel tailscale <cmd>${clrReset}   Manage Tailscale mesh VPN (up | down | status)
+    ${tcPeach}android-setup${clrReset}            Acquire wake-lock, start supervisor & show remote access URLs
+
   ${tcSky}${clrBold}Administration:${clrReset}
     ${tcPeach}user list${clrReset}                List control panel administrator accounts
     ${tcPeach}user add <username>${clrReset}      Create a new panel administrator (${clrDim}--email <email>${clrReset})
@@ -347,6 +353,9 @@ function helpText() {
     clouddeck status
     clouddeck doctor --fix
     clouddeck site create myapp.local --app nextjs
+    clouddeck tunnel panel start
+    clouddeck tunnel tailscale up --ssh
+    clouddeck android-setup
     clouddeck cache purge
     clouddeck db list --json
 `;
@@ -790,7 +799,7 @@ function agentRequest(method, endpoint, body = null, silent = false) {
 // --- commands: core runtime -------------------------------------------------
 
 function cmdVersion(args, isJson = false) {
-  const v = installedVersion() || "0.6.90";
+  const v = installedVersion() || "0.6.91";
   if (isJson) {
     console.log(JSON.stringify({
       version: v,
@@ -890,7 +899,7 @@ function getSystemMetrics() {
 }
 
 function cmdStatus(args, isJson = false) {
-  const version = installedVersion() || "0.6.90";
+  const version = installedVersion() || "0.6.91";
   const metrics = getSystemMetrics();
 
   const panelSt = serviceState("clouddeck-panel", "panel.pid");
@@ -1732,6 +1741,217 @@ async function cmdApp(subcommand, rest, isJson = false) {
   usageError("usage: clouddeck app <list|install>");
 }
 
+// --- commands: tunnel & android-setup ---------------------------------------
+
+function pickField(obj, ...keys) {
+  if (!obj || typeof obj !== "object") return undefined;
+  for (const k of keys) {
+    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== "") return obj[k];
+  }
+  return undefined;
+}
+
+function pickBool(obj, ...keys) {
+  if (!obj || typeof obj !== "object") return false;
+  for (const k of keys) {
+    if (typeof obj[k] === "boolean") return obj[k];
+  }
+  return false;
+}
+
+async function cmdTunnel(subcommand, rest, isJson = false) {
+  const sub = subcommand || "status";
+
+  if (sub === "status") {
+    const panel = agentRequest("GET", "/v1/tunnel/panel", null, true);
+    const global = agentRequest("GET", "/v1/tunnel/status", null, true);
+    const tailscale = agentRequest("GET", "/v1/tunnel/tailscale/status", null, true);
+
+    if (!panel && !global && !tailscale) {
+      die(`CloudDeck agent is unreachable on 127.0.0.1:${AGENT_PORT}. Start services with: clouddeck start`);
+    }
+
+    if (isJson) {
+      console.log(JSON.stringify({ panel, global, tailscale }, null, 2));
+      return;
+    }
+
+    const panelRunning = pickBool(panel, "running", "Running");
+    const panelUrlVal = pickField(panel, "publicUrl", "PublicURL", "url");
+    const panelErr = pickField(panel, "error", "Error");
+
+    const globalRunning = pickBool(global, "running", "Running");
+    const globalHost = pickField(global, "hostname", "Hostname", "publicUrl", "PublicURL");
+    const globalErr = pickField(global, "error", "Error");
+
+    const tsInstalled = pickBool(tailscale, "installed", "Installed");
+    const tsConnected = pickBool(tailscale, "connected", "Connected");
+    const tsState = pickField(tailscale, "backendState", "BackendState") || (tsInstalled ? "Disconnected" : "Not installed");
+    const tsIp = pickField(tailscale, "ipv4", "IPv4");
+    const tsDns = pickField(tailscale, "dnsName", "DNSName");
+    const tsAuth = pickField(tailscale, "authUrl", "AuthURL");
+    const tsFunnel = pickField(tailscale, "funnelUrl", "FunnelURL");
+    const tsUserspace = pickBool(tailscale, "userspaceMode", "UserspaceMode");
+
+    const lines = [
+      `${clrBold}Panel Quick Tunnel${clrReset}   ${panel ? (panelRunning ? badge("active", "active") : badge("stopped", "stopped")) : badge("unavailable", "dim")}`,
+      ...(panelUrlVal ? [`  Public URL:        ${tcPeach}${clrBold}${panelUrlVal}${clrReset}`] : []),
+      ...(panelErr ? [`  Error:             ${clrRed}${panelErr}${clrReset}`] : []),
+      "---",
+      `${clrBold}Global Tunnel${clrReset}        ${global ? (globalRunning ? badge("active", "active") : badge("stopped", "stopped")) : badge("unavailable", "dim")}`,
+      ...(globalHost ? [`  Hostname:          ${tcSky}${globalHost}${clrReset}`] : []),
+      ...(globalErr ? [`  Error:             ${clrRed}${globalErr}${clrReset}`] : []),
+      "---",
+      `${clrBold}Tailscale Mesh VPN${clrReset}   ${tailscale ? (tsConnected ? badge("connected", "active") : badge(tsState, tsInstalled ? "warn" : "dim")) : badge("unavailable", "dim")}${tsUserspace ? ` ${clrDim}(userspace)${clrReset}` : ""}`,
+      ...(tsIp ? [`  Tailscale IP:      ${tcPeach}${tsIp}${clrReset}`] : []),
+      ...(tsDns ? [`  MagicDNS:          ${tcSky}${tsDns}${clrReset}`] : []),
+      ...(tsFunnel ? [`  Funnel URL:        ${tcPeach}${tsFunnel}${clrReset}`] : []),
+      ...(tsAuth ? [`  Auth URL:          ${clrYellow}${tsAuth}${clrReset}`] : []),
+    ];
+
+    printCard("Remote Access & Tunnels", lines);
+    return;
+  }
+
+  if (sub === "panel") {
+    const action = rest[0];
+    if (action === "start") {
+      const port = Number(PANEL_PORT) || 2083;
+      const res = agentRequest("POST", "/v1/tunnel/panel/start", { port });
+      if (isJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      const url = pickField(res, "publicUrl", "PublicURL", "url");
+      console.log(`\n  ${clrGreen}${gCheck} Panel Quick Tunnel started on port ${port}${clrReset}`);
+      if (url) {
+        console.log(`  ${tcSky}${gArrow} Public URL:${clrReset} ${tcPeach}${clrBold}${url}${clrReset}`);
+      } else {
+        console.log(`  ${clrYellow}${gWarn} Tunnel started; run 'clouddeck tunnel status' to check URL.${clrReset}`);
+      }
+      console.log("");
+      return;
+    }
+    if (action === "stop") {
+      const res = agentRequest("POST", "/v1/tunnel/panel/stop", {});
+      if (isJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      console.log(`\n  ${clrGreen}${gCheck} Panel Quick Tunnel stopped.${clrReset}\n`);
+      return;
+    }
+    usageError("usage: clouddeck tunnel panel <start|stop>");
+  }
+
+  if (sub === "tailscale") {
+    const action = rest[0] || "status";
+    if (action === "status") {
+      const res = agentRequest("GET", "/v1/tunnel/tailscale/status");
+      if (isJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      const connected = pickBool(res, "connected", "Connected");
+      const state = pickField(res, "backendState", "BackendState") || "Unknown";
+      const ip = pickField(res, "ipv4", "IPv4");
+      const dns = pickField(res, "dnsName", "DNSName");
+      const authUrl = pickField(res, "authUrl", "AuthURL");
+      const funnelUrl = pickField(res, "funnelUrl", "FunnelURL");
+      const userspace = pickBool(res, "userspaceMode", "UserspaceMode");
+      const lines = [
+        `Status:        ${connected ? badge("connected", "active") : badge(state, "warn")}${userspace ? ` ${clrDim}(userspace-networking)${clrReset}` : ""}`,
+        ...(ip ? [`Tailscale IP:  ${tcPeach}${clrBold}${ip}${clrReset}`] : []),
+        ...(dns ? [`MagicDNS:      ${tcSky}${dns}${clrReset}`] : []),
+        ...(funnelUrl ? [`Funnel URL:    ${tcPeach}${funnelUrl}${clrReset}`] : []),
+        ...(authUrl ? [`Auth URL:      ${clrYellow}${authUrl}${clrReset}`] : []),
+      ];
+      printCard("Tailscale Mesh VPN", lines);
+      return;
+    }
+
+    if (action === "up") {
+      let authKey = "";
+      let hostname = "";
+      let enableSSH = false;
+      for (let i = 1; i < rest.length; i++) {
+        if (rest[i] === "--auth-key" && rest[i + 1]) authKey = rest[++i];
+        else if (rest[i] === "--hostname" && rest[i + 1]) hostname = rest[++i];
+        else if (rest[i] === "--ssh") enableSSH = true;
+      }
+      const res = agentRequest("POST", "/v1/tunnel/tailscale/up", { authKey, hostname, enableSSH });
+      if (isJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      const ip = pickField(res, "ipv4", "IPv4");
+      const dns = pickField(res, "dnsName", "DNSName");
+      const authUrl = pickField(res, "authUrl", "AuthURL");
+      console.log(`\n  ${clrGreen}${gCheck} Tailscale up requested.${clrReset}`);
+      if (authUrl) {
+        console.log(`  ${clrYellow}${gWarn} Login required — open this URL to authenticate:${clrReset}`);
+        console.log(`    ${tcPeach}${clrBold}${authUrl}${clrReset}`);
+      }
+      if (ip) console.log(`  ${tcSky}${gArrow} Tailscale IP:${clrReset} ${tcPeach}${clrBold}${ip}${clrReset}`);
+      if (dns) console.log(`  ${tcSky}${gArrow} MagicDNS:${clrReset}     ${tcSky}${dns}${clrReset}`);
+      console.log("");
+      return;
+    }
+
+    if (action === "down") {
+      const res = agentRequest("POST", "/v1/tunnel/tailscale/down", {});
+      if (isJson) {
+        console.log(JSON.stringify(res, null, 2));
+        return;
+      }
+      console.log(`\n  ${clrGreen}${gCheck} Tailscale disconnected.${clrReset}\n`);
+      return;
+    }
+
+    usageError("usage: clouddeck tunnel tailscale <up|down|status> [--auth-key <key>] [--hostname <name>] [--ssh]");
+  }
+
+  usageError("usage: clouddeck tunnel <status|panel|tailscale>");
+}
+
+async function cmdAndroidSetup(isJson = false) {
+  let wakeLockAcquired = false;
+  if (hasCommand("termux-wake-lock")) {
+    const wl = spawnSync("termux-wake-lock", [], { stdio: "ignore" });
+    wakeLockAcquired = wl.status === 0;
+  }
+
+  let supervisorStarted = false;
+  let agentHealthy = Boolean(agentRequest("GET", "/v1/health", null, true));
+  const startScript = path.join(PREFIX, "run", "start.sh");
+  if (!agentHealthy && !useSystemd() && fs.existsSync(startScript)) {
+    const st = spawnSync("sh", [startScript], { stdio: isJson ? "ignore" : "inherit" });
+    supervisorStarted = st.status === 0;
+    agentHealthy = Boolean(agentRequest("GET", "/v1/health", null, true));
+  }
+
+  if (isJson) {
+    console.log(JSON.stringify({
+      wakeLockAcquired,
+      supervisorStarted,
+      agentHealthy,
+      localPanelUrl: `http://localhost:${PANEL_PORT}`,
+    }, null, 2));
+    return;
+  }
+
+  printCard("Android / Termux Setup", [
+    `Wake Lock:         ${wakeLockAcquired ? badge("acquired", "active") : badge("termux-wake-lock not found", "dim")}`,
+    `Agent Daemon:      ${agentHealthy ? badge("running", "active") : badge("not running", "warn")}`,
+    `Local Panel URL:   ${tcPeach}http://localhost:${PANEL_PORT}${clrReset}`,
+    "---",
+    `${clrBold}Remote Access Options:${clrReset}`,
+    `  1. Quick Tunnel:  ${tcSky}clouddeck tunnel panel start${clrReset}  ${clrDim}(instant *.trycloudflare.com HTTPS URL)${clrReset}`,
+    `  2. Tailscale VPN: ${tcSky}clouddeck tunnel tailscale up --ssh${clrReset}  ${clrDim}(private 100.x.y.z mesh + SSH)${clrReset}`,
+    `  3. Tunnel Status: ${tcSky}clouddeck tunnel status${clrReset}`,
+  ]);
+}
+
 // --- commands: fleet --------------------------------------------------------
 
 async function cmdFleet(subcommand, rest, isJson = false) {
@@ -2164,6 +2384,16 @@ async function main() {
       await cmdFleet(sub, rest, isJson);
       return;
     }
+
+    case "tunnel": {
+      const [sub, ...rest] = args;
+      await cmdTunnel(sub, rest, isJson);
+      return;
+    }
+
+    case "android-setup":
+      await cmdAndroidSetup(isJson);
+      return;
 
     case "security":
     case "firewall": {

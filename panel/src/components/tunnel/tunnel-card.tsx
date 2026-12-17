@@ -11,9 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
 import {
   Cloud,
+  Copy,
   Eye,
   EyeOff,
   ExternalLink,
+  Globe,
   Play,
   RefreshCw,
   Square,
@@ -21,18 +23,34 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+interface PanelTunnelStatus {
+  running: boolean;
+  publicUrl?: string;
+  port?: number;
+  startedAt?: string;
+  error?: string;
+}
+
 export function CloudflareTunnelCard() {
   const [status, setStatus] = useState<GlobalTunnelStatus | null>(null);
+  const [panelStatus, setPanelStatus] = useState<PanelTunnelStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState("");
   const [showToken, setShowToken] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [togglingPanel, setTogglingPanel] = useState(false);
 
   const loadStatus = useCallback(async () => {
     try {
-      const data = await apiFetch<GlobalTunnelStatus>("/api/tunnel/status");
+      const [data, panelData] = await Promise.all([
+        apiFetch<GlobalTunnelStatus>("/api/tunnel/status"),
+        apiFetch<PanelTunnelStatus>("/api/tunnel/panel").catch(() => null),
+      ]);
       setStatus(data);
+      if (panelData) {
+        setPanelStatus(panelData);
+      }
       if (data.token) {
         setToken(data.token);
       }
@@ -108,6 +126,38 @@ export function CloudflareTunnelCard() {
     }
   }
 
+  async function handleTogglePanelTunnel() {
+    setTogglingPanel(true);
+    try {
+      const action = panelStatus?.running ? "stop" : "start";
+      const updated = await apiPost<PanelTunnelStatus>("/api/tunnel/panel", {
+        action,
+        port: 2083,
+      });
+      setPanelStatus(updated);
+      if (action === "start") {
+        toast.success("Remote Panel Quick Tunnel started");
+      } else {
+        toast.success("Remote Panel Quick Tunnel stopped");
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to toggle Remote Panel Quick Tunnel";
+      toast.error(msg);
+    } finally {
+      setTogglingPanel(false);
+    }
+  }
+
+  async function handleCopyPanelUrl() {
+    if (!panelStatus?.publicUrl) return;
+    try {
+      await navigator.clipboard.writeText(panelStatus.publicUrl);
+      toast.success("Quick Tunnel URL copied to clipboard");
+    } catch {
+      toast.error("Failed to copy URL to clipboard");
+    }
+  }
+
   if (loading) {
     return <Skeleton className="h-64 w-full rounded-xl" />;
   }
@@ -155,6 +205,88 @@ export function CloudflareTunnelCard() {
       </CardHeader>
 
       <CardBody className="space-y-6">
+        {/* Remote Panel Access (Quick Tunnel) */}
+        <div className="rounded-lg border border-border bg-card/60 p-4 space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="flex items-center gap-2">
+                <Globe className="h-4 w-4 text-sky-500" />
+                <span className="text-sm font-medium text-foreground">
+                  Remote Panel Access (Quick Tunnel)
+                </span>
+                {panelStatus?.running ? (
+                  <Badge variant="green" className="text-[11px]">
+                    Active
+                  </Badge>
+                ) : (
+                  <Badge variant="neutral" className="text-[11px]">
+                    Inactive
+                  </Badge>
+                )}
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Expose the panel on <code>:2083</code> via an instant <code>*.trycloudflare.com</code> URL with no token required.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant={panelStatus?.running ? "danger" : "primary"}
+                size="sm"
+                onClick={handleTogglePanelTunnel}
+                disabled={togglingPanel}
+              >
+                {togglingPanel ? (
+                  <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                ) : panelStatus?.running ? (
+                  <Square className="mr-1.5 h-3.5 w-3.5" />
+                ) : (
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                )}
+                {togglingPanel
+                  ? "Updating..."
+                  : panelStatus?.running
+                    ? "Stop Quick Tunnel"
+                    : "Start Quick Tunnel"}
+              </Button>
+            </div>
+          </div>
+
+          {panelStatus?.running && panelStatus.publicUrl && (
+            <div className="flex flex-col gap-2 border-t border-border/50 pt-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0 flex-1">
+                <code className="block truncate rounded bg-muted px-2 py-1 font-mono text-xs text-foreground">
+                  {panelStatus.publicUrl}
+                </code>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleCopyPanelUrl()}
+                  title="Copy Quick Tunnel URL"
+                >
+                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  Copy URL
+                </Button>
+                <a
+                  href={panelStatus.publicUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-8 items-center justify-center rounded-md border border-border bg-background px-3 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+                >
+                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                  Open
+                </a>
+              </div>
+            </div>
+          )}
+
+          {panelStatus?.error && !panelStatus.running && (
+            <p className="text-xs text-red-500">{panelStatus.error}</p>
+          )}
+        </div>
+
         {/* Status Details Box */}
         <div className="rounded-lg border border-border bg-card/60 p-4 space-y-3">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
