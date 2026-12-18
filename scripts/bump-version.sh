@@ -39,7 +39,9 @@ for rel in files:
     if not p.exists():
         continue
     text = p.read_text()
-    if old_v:
+    if rel.endswith("package.json"):
+        text = re.sub(r'("version"\s*:\s*")[^"]+(")', rf'\g<1>{new_v}\g<2>', text, count=1)
+    elif old_v:
         text = text.replace(old_v, new_v)
     else:
         text = re.sub(r'\b0\.6\.\d+\b', new_v, text)
