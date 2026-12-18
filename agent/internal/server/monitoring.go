@@ -42,7 +42,14 @@ func (s *Server) registerMonitoringRoutes(mux *http.ServeMux) {
 }
 
 func (s *Server) handleMonitoringSnapshot(w http.ResponseWriter, r *http.Request) {
-	rangeStr := strings.TrimSpace(r.URL.Query().Get("range"))
+	q := r.URL.Query()
+	rangeStr := strings.TrimSpace(q.Get("range"))
+	cursor := strings.TrimSpace(q.Get("cursor"))
+	if cursor != "" {
+		delta := s.monitoringService().SnapshotSince(r.Context(), rangeStr, cursor)
+		writeJSON(w, http.StatusOK, delta)
+		return
+	}
 	snap := s.monitoringService().Snapshot(r.Context(), rangeStr)
 	writeJSON(w, http.StatusOK, snap)
 }

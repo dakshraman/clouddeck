@@ -1,6 +1,6 @@
 {
   "name": "clouddeck-site",
-  "version": "0.6.93",
+  "version": "0.7.0",
   "private": true,
   "engines": {
     "node": ">=20"

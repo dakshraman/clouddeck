@@ -7,6 +7,7 @@ import {
   CloudUpload,
   Database,
   FolderOpen,
+  Gauge,
   Globe,
   KeyRound,
   LayoutDashboard,
@@ -139,6 +140,13 @@ export const navGroups: NavGroup[] = [
         icon: Activity,
         description: "Host metrics and web-stack services.",
         keywords: "metrics services uptime",
+      },
+      {
+        href: "/optimization",
+        label: "Optimization",
+        icon: Gauge,
+        description: "Server tuning recommendations, caching, and runtime efficiency.",
+        keywords: "optimization tuning performance cache php database memory cpu",
       },
       {
         href: "/servers",

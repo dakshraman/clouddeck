@@ -5,6 +5,7 @@ import type {
   AgentService,
   KillProcessResponse,
   MonitoringDiagnosis,
+  MonitoringMetricPoint,
   MonitoringSnapshot,
   MonitoringTimeRange,
   ProcessInfo,
@@ -13,7 +14,13 @@ import type {
   ServiceListResponse,
   SystemInfo,
 } from "@/lib/types";
-import { apiFetch, apiPost } from "@/components/api";
+import { apiFetch, apiPost, isAbortError, onClearClientCaches } from "@/components/api";
+import {
+  DataState,
+  OfflineNotice,
+  StaleBadge,
+  useOnlineStatus,
+} from "@/components/data-state";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -70,6 +77,72 @@ const TABS: { id: MonitoringTab; label: string; icon: typeof Activity }[] = [
 
 const TIME_RANGES: MonitoringTimeRange[] = ["1h", "6h", "24h", "7d", "30d"];
 const INTERVAL_OPTIONS: PollIntervalSeconds[] = [5, 15, 30];
+const MAX_BACKOFF_MS = 120_000;
+
+const RANGE_DURATION_MS: Record<MonitoringTimeRange, number> = {
+  "1h": 60 * 60 * 1000,
+  "6h": 6 * 60 * 60 * 1000,
+  "24h": 24 * 60 * 60 * 1000,
+  "7d": 7 * 24 * 60 * 60 * 1000,
+  "30d": 30 * 24 * 60 * 60 * 1000,
+};
+
+interface MonitoringDeltaSnapshot extends MonitoringSnapshot {
+  nextCursor?: string;
+  resetRequired?: boolean;
+  sampleIntervalSeconds?: number;
+  isDelta?: boolean;
+}
+
+function deduplicateHistory(points: MonitoringMetricPoint[]): MonitoringMetricPoint[] {
+  if (points.length <= 1) return points;
+  const seen = new Set<string>();
+  const out: MonitoringMetricPoint[] = [];
+  for (const pt of points) {
+    if (!seen.has(pt.timestamp)) {
+      seen.add(pt.timestamp);
+      out.push(pt);
+    }
+  }
+  return out;
+}
+
+function mergeDeltaSnapshot(
+  prev: MonitoringSnapshot | null,
+  incoming: MonitoringDeltaSnapshot,
+): MonitoringSnapshot {
+  const incomingHistory = deduplicateHistory(incoming.history ?? []);
+  if (!prev || !incoming.isDelta || incoming.resetRequired || prev.range !== incoming.range) {
+    return {
+      ...incoming,
+      history: incomingHistory,
+    };
+  }
+
+  const seen = new Set(prev.history.map((pt) => pt.timestamp));
+  const additions = incomingHistory.filter((pt) => !seen.has(pt.timestamp));
+  let merged = additions.length > 0 ? [...prev.history, ...additions] : prev.history;
+
+  const collectedMs = Date.parse(incoming.collectedAt);
+  if (Number.isFinite(collectedMs)) {
+    const cutoffMs = collectedMs - RANGE_DURATION_MS[incoming.range];
+    merged = merged.filter((pt) => {
+      const ts = Date.parse(pt.timestamp);
+      return !Number.isFinite(ts) || ts >= cutoffMs;
+    });
+  }
+
+  return {
+    ...incoming,
+    history: merged,
+  };
+}
+
+function computeBackoffMs(baseSeconds: number, failures: number): number {
+  const baseMs = baseSeconds * 1000;
+  if (failures <= 0) return baseMs;
+  return Math.min(MAX_BACKOFF_MS, baseMs * 2 ** Math.min(failures, 5));
+}
 
 function formatUptime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -90,15 +163,23 @@ function diagnosisVariant(severity: string): BadgeVariant {
 }
 
 export function MonitoringClient() {
+  const online = useOnlineStatus();
   const [activeTab, setActiveTab] = useState<MonitoringTab>("overview");
   const [timeRange, setTimeRange] = useState<MonitoringTimeRange>("1h");
   const [pollSeconds, setPollSeconds] = useState<PollIntervalSeconds>(5);
   const [paused, setPaused] = useState(false);
+  const [isHidden, setIsHidden] = useState<boolean>(
+    () => typeof document !== "undefined" && document.visibilityState === "hidden",
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [pollCycle, setPollCycle] = useState(0);
+  const [failureCount, setFailureCount] = useState(0);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const [snapshot, setSnapshot] = useState<MonitoringSnapshot | null>(null);
   const [snapshotState, setSnapshotState] = useState<LoadState>("loading");
+  const [snapshotError, setSnapshotError] = useState<unknown>(null);
 
   const [services, setServices] = useState<AgentService[] | null>(null);
   const [servicesFailed, setServicesFailed] = useState(false);
@@ -108,8 +189,9 @@ export function MonitoringClient() {
   } | null>(null);
 
   const [processes, setProcesses] = useState<ProcessListResponse | null>(null);
-  const [processLoading, setProcessLoading] = useState(true);
+  const [processLoading, setProcessLoading] = useState(false);
   const [processFailed, setProcessFailed] = useState(false);
+  const [processError, setProcessError] = useState<unknown>(null);
   const [processSort, setProcessSort] = useState<ProcessSort>("cpu");
   const [killing, setKilling] = useState<number | null>(null);
 
@@ -121,109 +203,237 @@ export function MonitoringClient() {
   const [diagPanelOpen, setDiagPanelOpen] = useState(true);
 
   const snapshotRequest = useRef(0);
+  const servicesRequest = useRef(0);
   const processRequest = useRef(0);
+  const snapshotAbortRef = useRef<AbortController | null>(null);
+  const servicesAbortRef = useRef<AbortController | null>(null);
+  const processAbortRef = useRef<AbortController | null>(null);
+  const cursorRef = useRef<{ range: MonitoringTimeRange; cursor: string } | null>(null);
   const pollInFlight = useRef(false);
 
-  const loadSnapshotAndServices = useCallback(async (range: MonitoringTimeRange) => {
-    const requestId = ++snapshotRequest.current;
-    const [snapResult, servicesResult] = await Promise.allSettled([
-      apiFetch<MonitoringSnapshot>(`/api/monitoring/snapshot?range=${encodeURIComponent(range)}`),
-      apiFetch<ServiceListResponse>("/api/services"),
-    ]);
+  const loadSnapshot = useCallback(
+    async (range: MonitoringTimeRange, options?: { resetCursor?: boolean }): Promise<boolean> => {
+      snapshotAbortRef.current?.abort();
+      const controller = new AbortController();
+      snapshotAbortRef.current = controller;
+      const requestId = ++snapshotRequest.current;
 
-    if (requestId !== snapshotRequest.current) return;
+      if (options?.resetCursor || cursorRef.current?.range !== range) {
+        cursorRef.current = null;
+      }
 
-    if (snapResult.status === "fulfilled") {
-      setSnapshot(snapResult.value);
-      setSnapshotState("ready");
-      toast.dismiss("monitoring-snapshot-error");
-    } else {
-      const msg =
-        snapResult.reason instanceof Error
-          ? snapResult.reason.message
-          : "Cannot reach the CloudDeck agent";
-      toast.error(msg, {
-        id: "monitoring-snapshot-error",
-        action: { label: "Retry", onClick: () => void loadSnapshotAndServices(range) },
+      const cursorParam = cursorRef.current?.cursor ?? "init";
+      const url = `/api/monitoring/snapshot?range=${encodeURIComponent(range)}&cursor=${encodeURIComponent(cursorParam)}`;
+
+      try {
+        const result = await apiFetch<MonitoringDeltaSnapshot>(url, { signal: controller.signal });
+        if (controller.signal.aborted || requestId !== snapshotRequest.current) return true;
+
+        if (result.nextCursor) {
+          cursorRef.current = { range, cursor: result.nextCursor };
+        }
+        setSnapshot((prev) => mergeDeltaSnapshot(prev, result));
+        setSnapshotState("ready");
+        setSnapshotError(null);
+        setLastUpdatedAt(new Date());
+        toast.dismiss("monitoring-snapshot-error");
+        return true;
+      } catch (error) {
+        if (isAbortError(error) || controller.signal.aborted || requestId !== snapshotRequest.current) {
+          return true;
+        }
+        const msg = error instanceof Error ? error.message : "Cannot reach the CloudDeck agent";
+        setSnapshotError(error);
+        setSnapshotState("error");
+        toast.error(msg, {
+          id: "monitoring-snapshot-error",
+          action: { label: "Retry", onClick: () => void loadSnapshot(range) },
+        });
+        return false;
+      }
+    },
+    [],
+  );
+
+  const loadServices = useCallback(async (): Promise<boolean> => {
+    servicesAbortRef.current?.abort();
+    const controller = new AbortController();
+    servicesAbortRef.current = controller;
+    const requestId = ++servicesRequest.current;
+
+    try {
+      const result = await apiFetch<ServiceListResponse>("/api/services", {
+        signal: controller.signal,
       });
-      setSnapshotState("error");
-    }
-
-    setServicesFailed(servicesResult.status === "rejected");
-    if (servicesResult.status === "fulfilled") {
-      setServices(servicesResult.value.services);
+      if (controller.signal.aborted || requestId !== servicesRequest.current) return true;
+      setServicesFailed(false);
+      setServices(result.services);
+      setLastUpdatedAt(new Date());
       toast.dismiss("monitoring-services-error");
-    } else {
-      const msg =
-        servicesResult.reason instanceof Error ? servicesResult.reason.message : "Failed to load services";
+      return true;
+    } catch (error) {
+      if (isAbortError(error) || controller.signal.aborted || requestId !== servicesRequest.current) {
+        return true;
+      }
+      setServicesFailed(true);
+      const msg = error instanceof Error ? error.message : "Failed to load services";
       toast.error(msg, {
         id: "monitoring-services-error",
-        action: { label: "Retry", onClick: () => void loadSnapshotAndServices(range) },
+        action: { label: "Retry", onClick: () => void loadServices() },
       });
+      return false;
     }
   }, []);
 
-  const loadProcesses = useCallback(async (sort: ProcessSort, options?: { silent?: boolean }) => {
-    const requestId = ++processRequest.current;
-    if (!options?.silent) {
-      setProcessLoading(true);
-    }
-
-    const apiSort = sort === "pid" ? "cpu" : sort;
-    try {
-      const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${apiSort}`);
-      if (requestId !== processRequest.current) return;
-      setProcessFailed(false);
-      setProcesses(result);
-      toast.dismiss("monitoring-processes-error");
-    } catch (error) {
-      if (requestId !== processRequest.current) return;
-      setProcessFailed(true);
-      toast.error(error instanceof Error ? error.message : "Failed to load processes", {
-        id: "monitoring-processes-error",
-        action: { label: "Retry", onClick: () => void loadProcesses(sort) },
-      });
+  const loadProcesses = useCallback(
+    async (sort: ProcessSort, options?: { silent?: boolean }): Promise<boolean> => {
+      processAbortRef.current?.abort();
+      const controller = new AbortController();
+      processAbortRef.current = controller;
+      const requestId = ++processRequest.current;
       if (!options?.silent) {
-        setProcesses(null);
+        setProcessLoading(true);
       }
-    } finally {
-      if (requestId === processRequest.current) {
-        setProcessLoading(false);
+
+      const apiSort = sort === "pid" ? "cpu" : sort;
+      try {
+        const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${apiSort}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted || requestId !== processRequest.current) return true;
+        setProcessFailed(false);
+        setProcessError(null);
+        setProcesses(result);
+        setLastUpdatedAt(new Date());
+        toast.dismiss("monitoring-processes-error");
+        return true;
+      } catch (error) {
+        if (isAbortError(error) || controller.signal.aborted || requestId !== processRequest.current) {
+          return true;
+        }
+        setProcessFailed(true);
+        setProcessError(error);
+        toast.error(error instanceof Error ? error.message : "Failed to load processes", {
+          id: "monitoring-processes-error",
+          action: { label: "Retry", onClick: () => void loadProcesses(sort) },
+        });
+        if (!options?.silent) {
+          setProcesses(null);
+        }
+        return false;
+      } finally {
+        if (requestId === processRequest.current) {
+          setProcessLoading(false);
+        }
       }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setSnapshotState((prev) => (prev === "ready" ? "ready" : "loading"));
+    void loadSnapshot(timeRange, { resetCursor: true });
+    return () => {
+      snapshotAbortRef.current?.abort();
+    };
+  }, [loadSnapshot, timeRange]);
+
+  useEffect(() => {
+    if (activeTab === "processes") {
+      void loadProcesses(processSort);
+    } else {
+      processAbortRef.current?.abort();
     }
+    if (activeTab === "services") {
+      void loadServices();
+    } else {
+      servicesAbortRef.current?.abort();
+    }
+  }, [activeTab, loadProcesses, loadServices, processSort]);
+
+  useEffect(() => {
+    return () => {
+      snapshotAbortRef.current?.abort();
+      servicesAbortRef.current?.abort();
+      processAbortRef.current?.abort();
+    };
   }, []);
 
   useEffect(() => {
-    void loadSnapshotAndServices(timeRange);
-  }, [loadSnapshotAndServices, timeRange]);
+    return onClearClientCaches(() => {
+      snapshotAbortRef.current?.abort();
+      servicesAbortRef.current?.abort();
+      processAbortRef.current?.abort();
+      cursorRef.current = null;
+      setSnapshot(null);
+      setSnapshotState("loading");
+      setSnapshotError(null);
+      setServices(null);
+      setServicesFailed(false);
+      setProcesses(null);
+      setProcessFailed(false);
+      setProcessError(null);
+      setLastUpdatedAt(null);
+      setFailureCount(0);
+    });
+  }, []);
+
+  const refresh = useCallback(
+    async (options?: { resetBackoff?: boolean }) => {
+      if (pollInFlight.current || actionService) return;
+      pollInFlight.current = true;
+      setRefreshing(true);
+      if (options?.resetBackoff) {
+        setFailureCount(0);
+      }
+
+      try {
+        const tasks: Promise<boolean>[] = [loadSnapshot(timeRange)];
+        if (activeTab === "services") {
+          tasks.push(loadServices());
+        } else if (activeTab === "processes") {
+          tasks.push(loadProcesses(processSort, { silent: true }));
+        }
+
+        const results = await Promise.all(tasks);
+        const allOk = results.every(Boolean);
+        setFailureCount((prev) => (allOk ? 0 : prev + 1));
+
+        if (activeTab === "websites" || activeTab === "services") {
+          setRefreshTick((t) => t + 1);
+        }
+      } finally {
+        pollInFlight.current = false;
+        setRefreshing(false);
+        setPollCycle((c) => c + 1);
+      }
+    },
+    [actionService, activeTab, loadProcesses, loadServices, loadSnapshot, processSort, timeRange],
+  );
+
+  // Pause routine polling when tab is hidden; resume with one immediate refresh when visible
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisibilityChange = () => {
+      const hidden = document.visibilityState === "hidden";
+      setIsHidden(hidden);
+      if (!hidden && !paused && !actionService) {
+        void refresh({ resetBackoff: true });
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", onVisibilityChange);
+  }, [actionService, paused, refresh]);
+
+  const backoffMs = computeBackoffMs(pollSeconds, failureCount);
 
   useEffect(() => {
-    void loadProcesses(processSort);
-  }, [loadProcesses, processSort]);
-
-  const refresh = useCallback(async () => {
-    if (pollInFlight.current || actionService) return;
-    pollInFlight.current = true;
-    setRefreshing(true);
-    try {
-      await Promise.allSettled([
-        loadSnapshotAndServices(timeRange),
-        loadProcesses(processSort, { silent: true }),
-      ]);
-      setRefreshTick((t) => t + 1);
-    } finally {
-      pollInFlight.current = false;
-      setRefreshing(false);
-    }
-  }, [actionService, loadSnapshotAndServices, loadProcesses, processSort, timeRange]);
-
-  useEffect(() => {
-    if (paused || actionService) return;
-    const timer = setInterval(() => {
+    if (paused || actionService || isHidden || !online) return;
+    const timer = setTimeout(() => {
       void refresh();
-    }, pollSeconds * 1000);
-    return () => clearInterval(timer);
-  }, [paused, actionService, pollSeconds, refresh]);
+    }, backoffMs);
+    return () => clearTimeout(timer);
+  }, [actionService, backoffMs, isHidden, online, paused, pollCycle, refresh]);
 
   // Poll /api/system while a reboot is in progress until the host comes back online
   useEffect(() => {
@@ -275,7 +485,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} restarted`);
-      await loadSnapshotAndServices(timeRange);
+      await Promise.allSettled([loadSnapshot(timeRange), loadServices()]);
       setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Restart failed", {
@@ -301,7 +511,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} stopped`);
-      await loadSnapshotAndServices(timeRange);
+      await Promise.allSettled([loadSnapshot(timeRange), loadServices()]);
       setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Stop failed");
@@ -317,7 +527,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} started`);
-      await loadSnapshotAndServices(timeRange);
+      await Promise.allSettled([loadSnapshot(timeRange), loadServices()]);
       setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Start failed", {
@@ -336,7 +546,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} repaired and started`);
-      await loadSnapshotAndServices(timeRange);
+      await Promise.allSettled([loadSnapshot(timeRange), loadServices()]);
       setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Auto-fix failed");
@@ -496,21 +706,35 @@ export function MonitoringClient() {
               <span
                 className={cn(
                   "size-2 rounded-full",
-                  paused || actionService || failed.length
+                  !online || paused || actionService || isHidden || failed.length
                     ? "bg-amber-500"
                     : snapshotState === "loading"
                       ? "bg-muted-foreground"
                       : "bg-emerald-500",
                 )}
               />
-              {paused || actionService
-                ? "Paused"
-                : failed.length
-                  ? "Partial"
-                  : snapshotState === "loading"
-                    ? "Connecting…"
-                    : `Live · ${pollSeconds}s`}
+              {!online
+                ? "Offline"
+                : paused || actionService
+                  ? "Paused"
+                  : isHidden
+                    ? "Background"
+                    : failureCount > 0
+                      ? `Backoff · ${Math.round(backoffMs / 1000)}s`
+                      : failed.length
+                        ? "Partial"
+                        : snapshotState === "loading"
+                          ? "Connecting…"
+                          : `Live · ${pollSeconds}s`}
             </span>
+
+            {lastUpdatedAt ? (
+              <StaleBadge
+                stale={failed.length > 0 || !online}
+                lastUpdated={lastUpdatedAt}
+                showFresh
+              />
+            ) : null}
 
             {/* Time-range selector */}
             <div
@@ -569,7 +793,7 @@ export function MonitoringClient() {
               onClick={() => {
                 const next = !paused;
                 setPaused(next);
-                if (!next) void refresh();
+                if (!next) void refresh({ resetBackoff: true });
               }}
             >
               {paused ? <Play size={14} /> : <Pause size={14} />}
@@ -581,7 +805,7 @@ export function MonitoringClient() {
               disabled={refreshing || !!actionService}
               aria-label="Refresh now"
               title="Refresh now"
-              onClick={() => void refresh()}
+              onClick={() => void refresh({ resetBackoff: true })}
             >
               <RefreshCw size={14} className={refreshing ? "motion-safe:animate-spin" : ""} />
             </Button>
@@ -594,6 +818,13 @@ export function MonitoringClient() {
           </p>
         ) : null}
       </Card>
+
+      <OfflineNotice
+        offline={!online}
+        lastUpdated={lastUpdatedAt}
+        onRetry={() => void refresh({ resetBackoff: true })}
+        retrying={refreshing}
+      />
 
       {/* Inline / Collapsible AI Diagnostics Panel */}
       {(diagnosis || diagnosing) ? (
@@ -677,34 +908,99 @@ export function MonitoringClient() {
 
       {/* Active Tab Content */}
       {activeTab === "overview" ? (
-        <TabsOverview
-          snapshot={snapshot}
+        <DataState
+          data={snapshot}
           loading={snapshotState === "loading"}
-          diagnosis={diagnosis}
-          diagnosing={diagnosing}
-          onDiagnose={() => void onDiagnose()}
-        />
+          error={snapshotError}
+          lastUpdated={lastUpdatedAt}
+          onRetry={() => void refresh({ resetBackoff: true })}
+          retrying={refreshing}
+          errorTitle="Telemetry unavailable"
+          loadingFallback={
+            <TabsOverview
+              snapshot={null}
+              loading
+              diagnosis={diagnosis}
+              diagnosing={diagnosing}
+              onDiagnose={() => void onDiagnose()}
+            />
+          }
+        >
+          {(snap) => (
+            <TabsOverview
+              snapshot={snap}
+              loading={false}
+              diagnosis={diagnosis}
+              diagnosing={diagnosing}
+              onDiagnose={() => void onDiagnose()}
+            />
+          )}
+        </DataState>
       ) : null}
 
       {activeTab === "resources" ? (
-        <TabsResources snapshot={snapshot} loading={snapshotState === "loading"} />
+        <DataState
+          data={snapshot}
+          loading={snapshotState === "loading"}
+          error={snapshotError}
+          lastUpdated={lastUpdatedAt}
+          onRetry={() => void refresh({ resetBackoff: true })}
+          retrying={refreshing}
+          errorTitle="Resource telemetry unavailable"
+          loadingFallback={<TabsResources snapshot={null} loading />}
+        >
+          {(snap) => <TabsResources snapshot={snap} loading={false} />}
+        </DataState>
       ) : null}
 
       {activeTab === "network" ? (
-        <TabsNetwork snapshot={snapshot} loading={snapshotState === "loading"} />
+        <DataState
+          data={snapshot}
+          loading={snapshotState === "loading"}
+          error={snapshotError}
+          lastUpdated={lastUpdatedAt}
+          onRetry={() => void refresh({ resetBackoff: true })}
+          retrying={refreshing}
+          errorTitle="Network telemetry unavailable"
+          loadingFallback={<TabsNetwork snapshot={null} loading />}
+        >
+          {(snap) => <TabsNetwork snapshot={snap} loading={false} />}
+        </DataState>
       ) : null}
 
       {activeTab === "websites" ? <TabsWebsites refreshTick={refreshTick} /> : null}
 
       {activeTab === "processes" ? (
-        <ProcessesCard
+        <DataState
           data={processes}
           loading={processLoading}
-          sort={processSort}
-          onSortChange={setProcessSort}
-          killingPid={killing}
-          onKill={(proc) => void onKill(proc)}
-        />
+          error={processError}
+          lastUpdated={lastUpdatedAt}
+          onRetry={() => void loadProcesses(processSort)}
+          retrying={processLoading}
+          errorTitle="Process list unavailable"
+          loadingFallback={
+            <ProcessesCard
+              data={null}
+              loading
+              sort={processSort}
+              onSortChange={setProcessSort}
+              killingPid={killing}
+              onKill={(proc) => void onKill(proc)}
+            />
+          }
+        >
+          {(procData) => (
+            <ProcessesCard
+              data={procData}
+              loading={false}
+              sort={processSort}
+              onSortChange={setProcessSort}
+              killingPid={killing}
+              onKill={(proc) => void onKill(proc)}
+            />
+          )}
+        </DataState>
       ) : null}
 
       {activeTab === "services" ? (

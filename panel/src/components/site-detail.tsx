@@ -35,6 +35,7 @@ import { StaticSpaCard } from "@/components/site/static-spa-card";
 import { TrafficAnalyticsCard } from "@/components/site/traffic-analytics-card";
 import { WildcardSslModal } from "@/components/site/wildcard-ssl-modal";
 import { WorkersCard } from "@/components/site/workers-card";
+import { AppLimitsCard } from "@/components/site/app-limits-card";
 import { EnvEditorCard } from "@/components/site/env-editor-card";
 import { TrafficInspectorCard } from "@/components/site/traffic-inspector-card";
 import { UptimeCard } from "@/components/site/uptime-card";
@@ -689,6 +690,7 @@ export function SiteDetail({
           onProcessChanged={() => setAppsRefreshTrigger((v) => v + 1)}
         />
         <WorkersCard domain={site.domain} />
+        <AppLimitsCard domain={site.domain} />
         <EnvEditorCard domain={site.domain} />
       </TabPanel>
 

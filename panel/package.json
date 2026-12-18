@@ -1,6 +1,6 @@
 {
   "name": "clouddeck-panel",
-  "version": "0.6.93",
+  "version": "0.7.0",
   "private": true,
   "overrides": {
     "postcss": "^8.5.23",

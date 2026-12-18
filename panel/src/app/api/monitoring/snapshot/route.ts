@@ -16,6 +16,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     if (!VALID_RANGES.has(rawRange as MonitoringTimeRange)) {
       throw new HttpError(400, "invalid range; expected 1h, 6h, 24h, 7d, or 30d", "invalid_range");
     }
-    return proxyAgent(`/v1/monitoring/snapshot?range=${encodeURIComponent(rawRange)}`, "GET");
+    const params = new URLSearchParams({ range: rawRange });
+    const cursor = req.nextUrl.searchParams.get("cursor")?.trim();
+    if (cursor) {
+      params.set("cursor", cursor);
+    }
+    return proxyAgent(`/v1/monitoring/snapshot?${params.toString()}`, "GET");
   });
 }

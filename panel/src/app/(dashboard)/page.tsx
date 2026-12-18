@@ -10,6 +10,7 @@ import { buttonClass } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DashboardToolbox } from "@/components/dashboard-toolbox";
+import { TaskCenterCard } from "@/components/tasks/task-center-card";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import {
@@ -233,6 +234,8 @@ export default function DashboardPage() {
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">
           <DashboardToolbox />
+
+          <TaskCenterCard />
 
           <Card id="recent-tasks">
             <CardHeader className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

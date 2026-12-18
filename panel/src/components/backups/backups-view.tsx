@@ -11,6 +11,7 @@ import { PageHeader } from "@/components/page-header";
 import { ArchivesCard } from "@/components/backups/archives-card";
 import { CreateBackupCard } from "@/components/backups/create-backup-card";
 import { UploadBackupCard } from "@/components/backups/upload-backup-card";
+import { IncrementalBackupCard } from "@/components/backups/incremental-backup-card";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -79,7 +80,10 @@ export function BackupsView() {
             </div>
           </Card>
         ) : state === "ready" && backups ? (
-          <ArchivesCard backups={backups} onRefresh={refresh} />
+          <>
+            <ArchivesCard backups={backups} onRefresh={refresh} />
+            <IncrementalBackupCard onRefresh={refresh} />
+          </>
         ) : null}
       </div>
     </>

@@ -41,6 +41,8 @@ import { PanelSSLDialog } from "@/components/settings/panel-ssl-dialog";
 import { NotificationsCard } from "@/components/settings/notifications-card";
 import { CloudflareTunnelCard } from "@/components/tunnel/tunnel-card";
 import { TailscaleCard } from "@/components/tunnel/tailscale-card";
+import { PerformanceProfileCard } from "@/components/settings/performance-profile-card";
+import { MaintenanceCard } from "@/components/settings/maintenance-card";
 import { UsersRbacCard } from "@/components/settings/users-rbac-card";
 import { FleetManager } from "@/components/fleet/fleet-manager";
 
@@ -928,6 +930,8 @@ export default function SettingsPage() {
           <div id="tunnel">
             <CloudflareTunnelCard />
             <TailscaleCard />
+            <PerformanceProfileCard />
+            <MaintenanceCard />
           </div>
 
           <SectionCard

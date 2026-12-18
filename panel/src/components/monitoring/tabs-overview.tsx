@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MetricChart } from "@/components/monitoring/metric-chart";
+import { HealthScoreCard } from "@/components/monitoring/health-score-card";
 import { formatBytes, percentOf, relativeTime } from "@/components/format";
 import { cn } from "@/components/ui/cn";
 import { Activity, Cpu, HardDrive, MemoryStick, Network, Sparkles } from "lucide-react";
@@ -314,6 +315,8 @@ export function TabsOverview({
           )}
         </CardBody>
       </Card>
+
+      <HealthScoreCard />
     </div>
   );
 }

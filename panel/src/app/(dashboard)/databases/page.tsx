@@ -26,6 +26,7 @@ import { Code2, Database, Zap } from "lucide-react";
 import { PmaCard } from "./pma-card";
 import { RemoteMysqlCard } from "./remote-mysql-card";
 import { S3BackupCard } from "@/components/databases/s3-backup-card";
+import { SlowQueriesCard } from "@/components/databases/slow-queries-card";
 
 type LoadState = "loading" | "ready" | "error";
 
@@ -245,6 +246,7 @@ export default function DatabasesPage() {
           {pmaStatus && (!pmaStatus.installed || !pmaStatus.reachable) ? <PmaCard onInstalled={refresh} /> : null}
           <RemoteMysqlCard available={available} />
           <S3BackupCard databases={databases} />
+          <SlowQueriesCard />
         </div>
       ) : null}
       </>
