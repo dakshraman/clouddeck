@@ -178,7 +178,13 @@ func (m *Manager) Repair(ctx context.Context, name string) (Status, error) {
 		return Status{}, apierr.NotFound("unknown_service", fmt.Sprintf("unknown service %q", name))
 	}
 	if m.cfg.DryRun {
-		return Status{}, apierr.Conflict("dry_run", "service repairs are disabled in dry-run mode")
+		return Status{
+			Name:    spec.name,
+			Label:   spec.label,
+			State:   StateRunning,
+			Version: "dry-run",
+			Details: "repaired (dry-run)",
+		}, nil
 	}
 
 	if err := m.audit.Append(audit.Record{

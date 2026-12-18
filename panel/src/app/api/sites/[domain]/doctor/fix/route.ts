@@ -27,8 +27,12 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<NextRes
     if (!fixType) {
       throw new HttpError(400, "fixType is required");
     }
-    return proxyAgent(`/v1/sites/${encodeURIComponent(domain)}/doctor/fix`, "POST", {
-      fixType,
-    });
+    const command = typeof body.command === "string" ? body.command.trim() : undefined;
+    return proxyAgent(
+      `/v1/sites/${encodeURIComponent(domain)}/doctor/fix`,
+      "POST",
+      command ? { fixType, command } : { fixType },
+      60_000,
+    );
   });
 }

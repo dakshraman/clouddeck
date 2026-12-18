@@ -1147,6 +1147,7 @@ export interface LogInvestigationResult {
   explanation: string;
   fixSuggestions: string[];
   remediationCommand?: string;
+  fixType?: string;
   severity: "critical" | "warning" | "info";
   analyzedLines: number;
   timestamp: string;

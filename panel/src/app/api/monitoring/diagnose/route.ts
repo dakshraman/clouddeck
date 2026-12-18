@@ -23,6 +23,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
       body = parsed as Record<string, unknown>;
     }
-    return proxyAgent("/v1/monitoring/diagnose", "POST", body);
+    return proxyAgent("/v1/monitoring/diagnose", "POST", body, 45_000);
   });
 }

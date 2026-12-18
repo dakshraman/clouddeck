@@ -63,22 +63,27 @@ export function AiLogInvestigatorModal({
   }
 
   async function handleApplyRemediation() {
-    if (!result?.remediationCommand) return;
+    if (!result?.remediationCommand && !result?.fixType) return;
     setApplyingFix(true);
     try {
       const res = await apiPost<{ success: boolean; message: string }>(
         `/api/sites/${encodeURIComponent(domain)}/doctor/fix`,
         {
-          fixType: "execute_remediation",
+          fixType: result.fixType || "execute_remediation",
           command: result.remediationCommand,
         },
       );
       toast.success("Remediation applied", {
         description: res.message || "Fix applied successfully.",
       });
-    } catch {
-      toast.info("Remediation triggered", {
-        description: result.remediationCommand,
+    } catch (err) {
+      toast.error("Remediation failed", {
+        description:
+          err instanceof HttpError
+            ? err.message
+            : err instanceof Error
+            ? err.message
+            : "Failed to apply remediation.",
       });
     } finally {
       setApplyingFix(false);

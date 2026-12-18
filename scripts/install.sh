@@ -423,7 +423,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.7.1"
+      VERSION="v0.7.2"
     fi
   fi
 }

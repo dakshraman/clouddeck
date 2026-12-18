@@ -24,6 +24,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<NextRes
     } catch {
       body = undefined;
     }
-    return proxyAgent(`/v1/sites/${encodeURIComponent(domain)}/doctor/investigate-logs`, "POST", body ?? {});
+    return proxyAgent(`/v1/sites/${encodeURIComponent(domain)}/doctor/investigate-logs`, "POST", body ?? {}, 60_000);
   });
 }

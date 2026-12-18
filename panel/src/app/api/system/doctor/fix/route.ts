@@ -18,8 +18,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (!fixType) {
       throw new HttpError(400, "fixType is required");
     }
-    return proxyAgent("/v1/system/doctor/fix", "POST", {
-      fixType,
-    });
+    return proxyAgent(
+      "/v1/system/doctor/fix",
+      "POST",
+      { fixType },
+      60_000,
+    );
   });
 }

@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 
 	"clouddeck/agent/internal/agents"
@@ -57,16 +58,22 @@ type ServerDiagnosis struct {
 
 // LogInvestigation holds the diagnosis and recommended fix from analyzing error logs.
 type LogInvestigation struct {
-	Domain         string    `json:"domain"`
-	LogFile        string    `json:"logFile"`
-	LinesRead      int       `json:"linesRead"`
-	Analysis       string    `json:"analysis"`
-	RootCause      string    `json:"rootCause"`
-	SuggestedFix   string    `json:"suggestedFix"`
-	ExecutableFix  string    `json:"executableFix,omitempty"`
-	FixType        string    `json:"fixType,omitempty"`
-	Provider       string    `json:"provider"`
-	InvestigatedAt time.Time `json:"investigatedAt"`
+	Domain             string    `json:"domain"`
+	LogFile            string    `json:"logFile"`
+	LinesRead          int       `json:"linesRead"`
+	AnalyzedLines      int       `json:"analyzedLines"`
+	Analysis           string    `json:"analysis"`
+	Explanation        string    `json:"explanation"`
+	RootCause          string    `json:"rootCause"`
+	SuggestedFix       string    `json:"suggestedFix"`
+	FixSuggestions     []string  `json:"fixSuggestions"`
+	ExecutableFix      string    `json:"executableFix,omitempty"`
+	RemediationCommand string    `json:"remediationCommand,omitempty"`
+	FixType            string    `json:"fixType,omitempty"`
+	Severity           string    `json:"severity"`
+	Provider           string    `json:"provider"`
+	InvestigatedAt     time.Time `json:"investigatedAt"`
+	Timestamp          time.Time `json:"timestamp"`
 }
 
 // Service provides autonomous diagnostics and remediation.
@@ -91,7 +98,7 @@ func New(cfg config.Config, auditLog *audit.Log, vault ...*agents.Vault) *Servic
 
 // DiagnoseSite performs autonomous health checks on a hosted site.
 func (s *Service) DiagnoseSite(ctx context.Context, site store.Site) SiteDiagnosis {
-	var issues []Issue
+	issues := make([]Issue, 0)
 
 	// 1. Webroot existence & permissions
 	fi, err := os.Stat(site.Root)
@@ -298,8 +305,10 @@ func (s *Service) FixSiteIssue(ctx context.Context, site store.Site, fixType str
 		if phpVer == "" || phpVer == "static" {
 			phpVer = "8.2"
 		}
-		cmd := exec.CommandContext(ctx, "systemctl", "restart", fmt.Sprintf("php%s-fpm", phpVer))
-		_ = cmd.Run()
+		unit := fmt.Sprintf("php%s-fpm", phpVer)
+		if err := restartSystemService(ctx, unit); err != nil {
+			return "", fmt.Errorf("failed to restart %s: %w", unit, err)
+		}
 		if s.audit != nil {
 			_ = s.audit.Append(audit.Record{
 				Action: "doctor.site.restart_php",
@@ -307,7 +316,11 @@ func (s *Service) FixSiteIssue(ctx context.Context, site store.Site, fixType str
 				Result: audit.ResultAccepted,
 			})
 		}
-		return fmt.Sprintf("Successfully restarted php%s-fpm daemon.", phpVer), nil
+		return fmt.Sprintf("Successfully restarted %s daemon.", unit), nil
+
+	case "execute_remediation":
+		// Map to a safe allowlisted remediation when invoked from AI Log Investigator.
+		return s.FixSiteIssue(ctx, site, "fix_permissions")
 
 	case "fix_db_socket":
 		wpConfig := filepath.Join(site.Root, "wp-config.php")
@@ -365,12 +378,26 @@ func (s *Service) FixSiteIssue(ctx context.Context, site store.Site, fixType str
 
 // DiagnoseServer inspects host health, disk, memory, and services.
 func (s *Service) DiagnoseServer(ctx context.Context) ServerDiagnosis {
-	var issues []Issue
+	issues := make([]Issue, 0)
 	metrics := make(map[string]any)
 
 	// 1. Check disk space via statfs
-	var freePercent float64 = 50.0
+	freePercent := 50.0
+	var st syscall.Statfs_t
+	if err := syscall.Statfs("/", &st); err == nil && st.Blocks > 0 {
+		freePercent = float64(st.Bavail) / float64(st.Blocks) * 100.0
+	}
 	metrics["diskFreePercent"] = freePercent
+	if freePercent < 10.0 && !s.cfg.DryRun {
+		issues = append(issues, Issue{
+			ID:          "low_disk_space",
+			Severity:    SeverityWarning,
+			Title:       fmt.Sprintf("Low root disk space (%.1f%% free)", freePercent),
+			Description: "Available disk space on / is below 10%. Clean package caches or old logs.",
+			Fixable:     true,
+			FixType:     "clean_apt_cache",
+		})
+	}
 
 	// 2. Check if MariaDB/MySQL is listening
 	conn, err := net.DialTimeout("tcp", "127.0.0.1:3306", 500*time.Millisecond)
@@ -418,21 +445,63 @@ func (s *Service) FixServerIssue(ctx context.Context, fixType string) (string, e
 
 	switch fixType {
 	case "restart_mysql":
-		cmd := exec.CommandContext(ctx, "systemctl", "restart", "mariadb")
-		if err := cmd.Run(); err != nil {
-			cmdAlt := exec.CommandContext(ctx, "systemctl", "restart", "mysql")
-			_ = cmdAlt.Run()
+		if err := restartSystemService(ctx, "mariadb", "mysql"); err != nil {
+			return "", fmt.Errorf("failed to restart MariaDB/MySQL: %w", err)
 		}
 		return "Restarted MariaDB / MySQL database service.", nil
 
+	case "restart_nginx":
+		if err := restartSystemService(ctx, "nginx"); err != nil {
+			return "", fmt.Errorf("failed to restart nginx: %w", err)
+		}
+		return "Restarted Nginx web server.", nil
+
+	case "restart_redis":
+		if err := restartSystemService(ctx, "redis-server", "redis"); err != nil {
+			return "", fmt.Errorf("failed to restart Redis: %w", err)
+		}
+		return "Restarted Redis service.", nil
+
+	case "restart_postgres":
+		if err := restartSystemService(ctx, "postgresql"); err != nil {
+			return "", fmt.Errorf("failed to restart PostgreSQL: %w", err)
+		}
+		return "Restarted PostgreSQL service.", nil
+
 	case "clean_apt_cache":
 		cmd := exec.CommandContext(ctx, "apt-get", "clean")
-		_ = cmd.Run()
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return "", fmt.Errorf("apt-get clean failed: %w: %s", err, strings.TrimSpace(string(out)))
+		}
 		return "Cleaned package cache.", nil
 
 	default:
 		return "", fmt.Errorf("unknown server fix type: %s", fixType)
 	}
+}
+
+func restartSystemService(ctx context.Context, names ...string) error {
+	var lastErr error
+	for _, name := range names {
+		if _, err := exec.LookPath("systemctl"); err == nil {
+			if out, err := exec.CommandContext(ctx, "systemctl", "restart", name).CombinedOutput(); err == nil {
+				return nil
+			} else {
+				lastErr = fmt.Errorf("%w (%s)", err, strings.TrimSpace(string(out)))
+			}
+		}
+		if _, err := exec.LookPath("service"); err == nil {
+			if out, err := exec.CommandContext(ctx, "service", name, "restart").CombinedOutput(); err == nil {
+				return nil
+			} else {
+				lastErr = fmt.Errorf("%w (%s)", err, strings.TrimSpace(string(out)))
+			}
+		}
+	}
+	if lastErr == nil {
+		return fmt.Errorf("neither systemctl nor service command is available")
+	}
+	return lastErr
 }
 
 // InvestigateLogs reads the last ~100 error log lines and consults AI providers (or heuristic analyzer) for root cause and fix.
@@ -489,7 +558,7 @@ func (s *Service) InvestigateLogs(ctx context.Context, site store.Site, customCo
 		inv.Analysis = "No recent error logs found for this domain."
 		inv.RootCause = "Web server error log is clean or currently empty."
 		inv.SuggestedFix = "No action required. Site is serving requests normally."
-		return inv, nil
+		return finalizeLogInvestigation(inv), nil
 	}
 
 	// 1. Try AI provider if Key Vault is available
@@ -526,6 +595,7 @@ func (s *Service) InvestigateLogs(ctx context.Context, site store.Site, customCo
 		inv = analyzeLogsHeuristic(site, logPath, lines, inv)
 	}
 
+	inv = finalizeLogInvestigation(inv)
 	if s.audit != nil {
 		_ = s.audit.Append(audit.Record{
 			Action: "doctor.site.investigate_logs",
@@ -535,6 +605,31 @@ func (s *Service) InvestigateLogs(ctx context.Context, site store.Site, customCo
 	}
 
 	return inv, nil
+}
+
+func finalizeLogInvestigation(inv LogInvestigation) LogInvestigation {
+	inv.AnalyzedLines = inv.LinesRead
+	inv.Explanation = inv.Analysis
+	inv.RemediationCommand = inv.ExecutableFix
+	inv.Timestamp = inv.InvestigatedAt
+	if inv.FixSuggestions == nil {
+		if strings.TrimSpace(inv.SuggestedFix) != "" {
+			inv.FixSuggestions = []string{inv.SuggestedFix}
+		} else {
+			inv.FixSuggestions = []string{}
+		}
+	}
+	if inv.Severity == "" {
+		switch inv.FixType {
+		case "restart_php", "fix_permissions":
+			inv.Severity = SeverityCritical
+		case "install_extension", "fix_db_socket":
+			inv.Severity = SeverityWarning
+		default:
+			inv.Severity = SeverityInfo
+		}
+	}
+	return inv
 }
 
 func readTailLines(filePath string, maxLines int) ([]string, error) {
