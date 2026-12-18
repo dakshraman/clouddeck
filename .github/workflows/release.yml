@@ -28,6 +28,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: "1.23"
+          cache-dependency-path: agent/go.mod
       - name: Build
         run: go build ./...
       - name: Vet
@@ -85,6 +86,7 @@ jobs:
         uses: actions/setup-go@v6
         with:
           go-version: "1.23"
+          cache-dependency-path: agent/go.mod
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
@@ -176,15 +178,15 @@ jobs:
           else
             # A tag pushed with github.token does not trigger workflows, so
             # this run publishes the stable release itself.
-            git push origin ":refs/tags/v$VERSION" 2>/dev/null || true
-            git tag -f "v$VERSION"
-            git push origin "v$VERSION"
+            # Never move an existing stable tag if the release lookup fails.
+            git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
             echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/setup-go@v6
         with:
-          go-version: "1.23.x"
+          go-version: "1.23"
+          cache-dependency-path: agent/go.mod
 
       - name: Build agent binaries (static)
         run: |
@@ -234,8 +236,20 @@ jobs:
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.channel.outputs.tag }}
         run: |
-          TAG="${{ steps.channel.outputs.tag }}"
+          set -euo pipefail
+          assets=(
+            dist/clouddeck-agent-{linux,darwin}-{amd64,arm64}
+            dist/clouddeck-panel.tar.gz dist/clouddeck-cli dist/SHA256SUMS
+            scripts/install.sh scripts/install-windows.ps1 scripts/install-macos.sh scripts/clouddeck.ps1
+          )
+          for f in "${assets[@]}"; do
+            if [[ ! -s "$f" ]]; then
+              echo "::error::Missing or empty release asset: $f"
+              exit 1
+            fi
+          done
           if [ "$TAG" = "dev" ]; then
             gh release view dev >/dev/null 2>&1 || \
               gh release create dev --title "Dev build" --prerelease --target "$GITHUB_SHA" \
@@ -244,11 +258,14 @@ jobs:
           else
             gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "$TAG" --generate-notes
           fi
-          for f in dist/* scripts/install.sh scripts/install-windows.ps1 scripts/install-macos.sh scripts/clouddeck.ps1; do
-            [ -f "$f" ] || continue
+          for f in "${assets[@]}"; do
             for attempt in 1 2 3; do
               if gh release upload "$TAG" "$f" --clobber; then
                 break
+              fi
+              if (( attempt == 3 )); then
+                echo "::error::Failed to upload $f to $TAG after $attempt attempts"
+                exit 1
               fi
               echo "Upload of $f attempt $attempt failed, retrying in 3s..."
               sleep 3
