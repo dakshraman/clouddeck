@@ -21,7 +21,8 @@ import { FileGlyph } from "@/components/files/file-icons";
 export interface CompressDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  domain: string;
+  domain?: string;
+  apiBase?: string;
   items: FileEntry[];
   currentPath: string;
   onSuccess: () => void;
@@ -29,21 +30,33 @@ export interface CompressDialogProps {
 
 type ArchiveFormat = "zip" | "tar.gz";
 
-function isValidWebrootPath(value: string): boolean {
+function isValidArchiveTargetPath(value: string, allowAbsolute: boolean): boolean {
   if (value.length > 1024) return false;
-  if (value.includes("\\") || value.includes("\0") || value.startsWith("/")) return false;
-  if (value === "") return false;
-  return value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+  if (value.includes("\\") || value.includes("\0")) return false;
+  if (value === "" || value === "/") return false;
+  if (!allowAbsolute && value.startsWith("/")) return false;
+  const normalized = allowAbsolute && value.startsWith("/") ? value.slice(1) : value;
+  if (normalized === "") return false;
+  return normalized.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+function joinArchivePath(dir: string, name: string): string {
+  if (dir === "") return name;
+  if (dir === "/") return `/${name}`;
+  return `${dir}/${name}`;
 }
 
 export function CompressDialog({
   open,
   onOpenChange,
-  domain,
+  domain = "",
+  apiBase,
   items,
   currentPath,
   onSuccess,
 }: CompressDialogProps) {
+  const filesBase = apiBase ?? `/api/sites/${encodeURIComponent(domain)}/files`;
+  const isServerMode = currentPath.startsWith("/") || Boolean(apiBase && !apiBase.startsWith("/api/sites/"));
   const [format, setFormat] = useState<ArchiveFormat>("zip");
   const [filename, setFilename] = useState("");
   const [filenameEdited, setFilenameEdited] = useState(false);
@@ -93,22 +106,20 @@ export function CompressDialog({
       return;
     }
 
-    // Target path relative to site root
-    const targetRelative = currentPath === "" ? trimmed : `${currentPath}/${trimmed}`;
-    if (!isValidWebrootPath(targetRelative)) {
+    // Target path relative to root (or absolute in server mode)
+    const targetRelative = joinArchivePath(currentPath, trimmed);
+    if (!isValidArchiveTargetPath(targetRelative, isServerMode)) {
       toast.error("Enter a valid archive name without invalid path segments.");
       return;
     }
 
-    const paths = items.map((item) =>
-      currentPath === "" ? item.name : `${currentPath}/${item.name}`,
-    );
+    const paths = items.map((item) => joinArchivePath(currentPath, item.name));
 
     setBusy(true);
 
     try {
       await apiPost<{ path: string }>(
-        `/api/sites/${encodeURIComponent(domain)}/files/compress`,
+        `${filesBase}/compress`,
         {
           paths,
           format,
@@ -231,7 +242,9 @@ export function CompressDialog({
             <div className="rounded-lg border border-border bg-muted/30 p-2.5 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">Save destination:</span>{" "}
               <span className="font-mono text-brand">
-                /{currentPath ? `${currentPath}/` : ""}{filename}
+                {joinArchivePath(currentPath, filename).startsWith("/")
+                  ? joinArchivePath(currentPath, filename)
+                  : `/${joinArchivePath(currentPath, filename)}`}
               </span>
             </div>
 

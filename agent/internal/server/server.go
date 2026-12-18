@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.7.0"
+const Version = "0.7.1"
 
 const maxBodyBytes = 1 << 20
 
@@ -157,6 +157,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	s.registerHealthScoreRoutes(mux)
 	s.registerIncrementalBackupRoutes(mux)
 	s.registerTaskCenterRoutes(mux)
+	s.registerServerFileRoutes(mux)
 	mux.HandleFunc("GET /v1/php/versions", s.handlePHPVersions)
 	mux.HandleFunc("GET /v1/sites", s.handleListSites)
 	mux.HandleFunc("POST /v1/sites", s.handleCreateSite)

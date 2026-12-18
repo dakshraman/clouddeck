@@ -69,8 +69,10 @@ interface ErrorBody {
   error?: { code?: unknown; message?: unknown };
 }
 
-function joinPath(dir: string, name: string): string {
-  return dir === "" ? name : `${dir}/${name}`;
+function joinPath(dir: string, name: string, isServer = false): string {
+  if (dir === "") return isServer ? `/${name}` : name;
+  if (dir === "/") return `/${name}`;
+  return `${dir.replace(/\/+$/, "")}/${name}`;
 }
 
 function sortEntries(entries: FileEntry[]): FileEntry[] {
@@ -82,11 +84,14 @@ function sortEntries(entries: FileEntry[]): FileEntry[] {
 }
 
 /** docs/api.md section 1.1 path rules, mirrored so the panel rejects early. */
-function isValidWebrootPath(value: string): boolean {
+function isValidPath(value: string, isServer: boolean): boolean {
   if (value.length > 1024) return false;
-  if (value.includes("\\") || value.includes("\0") || value.startsWith("/")) return false;
+  if (value.includes("\\") || value.includes("\0")) return false;
   if (value === "") return true;
-  return value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+  if (isServer && value === "/") return true;
+  if (!isServer && value.startsWith("/")) return false;
+  const normalized = isServer && value.startsWith("/") ? value.slice(1) : value;
+  return normalized.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
 }
 
 /** Copy default keeps the extension: "index.php" → "index-copy.php". */
@@ -100,11 +105,27 @@ function isExtractable(name: string): boolean {
   return /\.(zip|tar\.gz|tgz|tar)$/i.test(name);
 }
 
-export function FileBrowser({ domain, embedded = false }: { domain: string; embedded?: boolean }) {
-  const siteHref = `/sites/${encodeURIComponent(domain)}`;
-  const filesBase = `/api/sites/${encodeURIComponent(domain)}/files`;
+const SERVER_QUICK_JUMPS = ["/", "/etc/nginx", "/var/www", "/var/log", "/home", "/opt", "/srv"] as const;
 
-  const [path, setPath] = useState("");
+export interface FileBrowserProps {
+  domain?: string;
+  embedded?: boolean;
+  mode?: "site" | "server";
+  apiBase?: string;
+}
+
+export function FileBrowser({
+  domain = "",
+  embedded = false,
+  mode = "site",
+  apiBase,
+}: FileBrowserProps) {
+  const isServer = mode === "server";
+  const siteHref = `/sites/${encodeURIComponent(domain)}`;
+  const filesBase =
+    apiBase ?? (isServer ? "/api/fs" : `/api/sites/${encodeURIComponent(domain)}/files`);
+
+  const [path, setPath] = useState(isServer ? "/" : "");
   const [entries, setEntries] = useState<FileEntry[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -218,7 +239,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
 
   function openCopy(entry: FileEntry) {
     setCopyEntry(entry);
-    setCopyTarget(joinPath(path, copyName(entry.name)));
+    setCopyTarget(joinPath(path, copyName(entry.name), isServer));
     setCopyOverwrite(false);
   }
 
@@ -242,7 +263,9 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     }
     setBusy(true);
     try {
-      await apiPost<{ path: string }>(`${filesBase}/mkdir`, { path: joinPath(path, trimmed) });
+      await apiPost<{ path: string }>(`${filesBase}/mkdir`, {
+        path: joinPath(path, trimmed, isServer),
+      });
       toast.success(`Created folder "${trimmed}"`);
       refresh();
     } catch (err) {
@@ -260,7 +283,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
       toast.error("Enter a file name.");
       return;
     }
-    setEditor({ path: joinPath(path, trimmed), name: trimmed, isNew: true });
+    setEditor({ path: joinPath(path, trimmed, isServer), name: trimmed, isNew: true });
   }
 
   async function onRename(entry: FileEntry) {
@@ -275,8 +298,8 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     setBusy(true);
     try {
       await apiPost<{ from: string; to: string }>(`${filesBase}/rename`, {
-        from: joinPath(path, entry.name),
-        to: joinPath(path, trimmed),
+        from: joinPath(path, entry.name, isServer),
+        to: joinPath(path, trimmed, isServer),
       });
       toast.success(`Renamed "${entry.name}" to "${trimmed}"`);
       refresh();
@@ -290,10 +313,14 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   async function onSubmitCopy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!copyEntry) return;
-    const from = joinPath(path, copyEntry.name);
+    const from = joinPath(path, copyEntry.name, isServer);
     const to = copyTarget.trim();
-    if (to === "" || !isValidWebrootPath(to)) {
-      toast.error("Enter a destination path inside the site webroot.");
+    if (to === "" || to === "/" || !isValidPath(to, isServer)) {
+      toast.error(
+        isServer
+          ? "Enter a valid destination path."
+          : "Enter a destination path inside the site webroot.",
+      );
       return;
     }
     if (to === from) {
@@ -317,8 +344,8 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
   async function onSubmitMove(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!moveEntry) return;
-    const from = joinPath(path, moveEntry.name);
-    const to = joinPath(moveDest, moveEntry.name);
+    const from = joinPath(path, moveEntry.name, isServer);
+    const to = joinPath(moveDest, moveEntry.name, isServer);
     if (to === from) {
       toast.error("Pick a different folder — the item is already there.");
       return;
@@ -326,7 +353,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     setMoveBusy(true);
     try {
       await apiPost<{ from: string; to: string }>(`${filesBase}/rename`, { from, to });
-      toast.success(`Moved "${moveEntry.name}" to "${moveDest || "the web root"}"`);
+      toast.success(`Moved "${moveEntry.name}" to "${moveDest || (isServer ? "/" : "the web root")}"`);
       setMoveEntry(null);
       refresh();
     } catch (err) {
@@ -340,7 +367,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     entry: FileEntry,
     recursive: boolean,
   ): Promise<"ok" | "not_empty" | "failed"> {
-    const params = new URLSearchParams({ path: joinPath(path, entry.name) });
+    const params = new URLSearchParams({ path: joinPath(path, entry.name, isServer) });
     if (recursive) params.set("recursive", "true");
 
     let res: Response;
@@ -456,7 +483,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
       for (const name of names) {
         const entry = entries?.find((candidate) => candidate.name === name);
         if (!entry) continue;
-        const params = new URLSearchParams({ path: joinPath(path, name) });
+        const params = new URLSearchParams({ path: joinPath(path, name, isServer) });
         if (entry.type === "dir") params.set("recursive", "true");
         try {
           const res = await fetch(`${filesBase}?${params}`, { method: "DELETE", cache: "no-store" });
@@ -481,7 +508,8 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
     }
   }
 
-  const segments = path === "" ? [] : path.split("/");
+  const isRoot = path === "" || (isServer && path === "/");
+  const segments = isRoot ? [] : path.replace(/^\/+/, "").split("/").filter(Boolean);
   const needle = query.trim().toLowerCase();
   const visible =
     entries === null
@@ -628,29 +656,63 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
             </p>
             <FolderTree
               filesBase={filesBase}
-              currentPath={moveEntry ? moveDest : path}
-              onSelect={moveEntry ? setMoveDest : setPath}
+              currentPath={(moveEntry ? moveDest : path).replace(/^\/+/, "")}
+              onSelect={(nextPath) => {
+                const normalized = isServer
+                  ? nextPath === ""
+                    ? "/"
+                    : `/${nextPath.replace(/^\/+/, "")}`
+                  : nextPath;
+                if (moveEntry) {
+                  setMoveDest(normalized);
+                } else {
+                  setPath(normalized);
+                }
+              }}
               refreshKey={treeRefreshKey}
             />
           </Card>
         ) : null}
 
         <div className="min-w-0 flex-1">
+          {isServer ? (
+            <div className="mb-3 flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-medium text-muted-foreground">Quick jump:</span>
+              {SERVER_QUICK_JUMPS.map((jumpPath) => {
+                const active = jumpPath === "/" ? isRoot : path === jumpPath;
+                return (
+                  <button
+                    key={jumpPath}
+                    type="button"
+                    onClick={() => setPath(jumpPath)}
+                    className={`cursor-pointer rounded-md border px-2 py-0.5 font-mono text-xs transition-colors ${
+                      active
+                        ? "border-brand/50 bg-brand/10 text-brand"
+                        : "border-border bg-card/60 text-muted-foreground hover:border-brand/30 hover:text-foreground"
+                    }`}
+                  >
+                    {jumpPath}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
           {/* Breadcrumb Navigation */}
           <nav aria-label="Breadcrumb" className="mb-4 flex flex-wrap items-center gap-1.5 text-sm">
-            {path === "" ? (
-              <span className="font-mono text-foreground">root</span>
+            {isRoot ? (
+              <span className="font-mono text-foreground">{isServer ? "/" : "root"}</span>
             ) : (
               <button
                 type="button"
-                onClick={() => setPath("")}
+                onClick={() => setPath(isServer ? "/" : "")}
                 className="cursor-pointer font-mono text-muted-foreground transition-colors hover:text-brand"
               >
-                root
+                {isServer ? "/" : "root"}
               </button>
             )}
             {segments.map((segment, index) => {
-              const target = segments.slice(0, index + 1).join("/");
+              const target = (isServer ? "/" : "") + segments.slice(0, index + 1).join("/");
               const isCurrent = index === segments.length - 1;
               return (
                 <span key={target} className="flex items-center gap-1.5">
@@ -698,7 +760,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                   size="sm"
                   onClick={() =>
                     setEditor({
-                      path: joinPath(path, singleSelected.name),
+                      path: joinPath(path, singleSelected.name, isServer),
                       name: singleSelected.name,
                       isNew: false,
                     })
@@ -779,6 +841,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
           {editor ? (
             <FileEditor
               domain={domain}
+              apiBase={filesBase}
               path={editor.path}
               name={editor.name}
               isNew={editor.isNew}
@@ -794,8 +857,15 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                     Move <span className="font-mono text-brand">{moveEntry.name}</span>
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    From {path === "" ? "the web root" : `/${path}`}. Pick a destination folder on
-                    the left, then move it there.
+                    From{" "}
+                    {isRoot
+                      ? isServer
+                        ? "/"
+                        : "the web root"
+                      : path.startsWith("/")
+                        ? path
+                        : `/${path}`}
+                    . Pick a destination folder on the left, then move it there.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -853,7 +923,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
             >
               <div className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
                 {visible.map((entry) => {
-                  const childPath = joinPath(path, entry.name);
+                  const childPath = joinPath(path, entry.name, isServer);
                   return (
                     <div
                       key={entry.name}
@@ -1063,7 +1133,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                   </thead>
                   <tbody>
                     {visible.map((entry) => {
-                      const childPath = joinPath(path, entry.name);
+                      const childPath = joinPath(path, entry.name, isServer);
                       return (
                         <tr key={entry.name} className="border-t border-border hover:bg-muted/40">
                           <td className="px-3 py-3">
@@ -1346,6 +1416,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         open={chmodOpen}
         onOpenChange={setChmodOpen}
         domain={domain}
+        apiBase={filesBase}
         entry={chmodEntry}
         currentPath={path}
         onSuccess={() => {
@@ -1358,6 +1429,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         open={compressOpen}
         onOpenChange={setCompressOpen}
         domain={domain}
+        apiBase={filesBase}
         items={compressItems}
         currentPath={path}
         onSuccess={() => {
@@ -1371,6 +1443,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         open={extractOpen}
         onOpenChange={setExtractOpen}
         domain={domain}
+        apiBase={filesBase}
         entry={extractEntry}
         currentPath={path}
         onSuccess={() => {
@@ -1398,7 +1471,7 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                       Copy {copyEntry.name}
                     </Dialog.Title>
                     <p id="copy-desc" className="text-xs text-muted-foreground">
-                      Duplicate this item to a new destination inside the site webroot.
+                      Duplicate this item to a new destination{isServer ? "." : " inside the site webroot."}
                     </p>
                   </div>
                 </div>
@@ -1420,14 +1493,14 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
                     id="copy-target"
                     value={copyTarget}
                     onChange={(e) => setCopyTarget(e.target.value)}
-                    placeholder="assets/my-copy"
+                    placeholder={isServer ? "/tmp/my-copy" : "assets/my-copy"}
                     disabled={copyBusy}
                     spellCheck={false}
                     autoComplete="off"
                     className="font-mono text-sm"
                   />
                   <p className="text-[11px] text-muted-foreground">
-                    Relative to site root.
+                    {isServer ? "Absolute server path." : "Relative to site root."}
                   </p>
                 </div>
 
@@ -1468,11 +1541,12 @@ export function FileBrowser({ domain, embedded = false }: { domain: string; embe
         open={viewerOpen}
         onOpenChange={setViewerOpen}
         domain={domain}
+        apiBase={filesBase}
         entry={viewerEntry}
         currentPath={path}
         onEditRequested={(entry) => {
           setEditor({
-            path: joinPath(path, entry.name),
+            path: joinPath(path, entry.name, isServer),
             name: entry.name,
             isNew: false,
           });

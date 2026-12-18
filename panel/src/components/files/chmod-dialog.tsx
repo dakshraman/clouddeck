@@ -32,7 +32,8 @@ interface Permissions {
 export interface ChmodDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  domain: string;
+  domain?: string;
+  apiBase?: string;
   entry: FileEntry | null;
   currentPath: string;
   onSuccess: () => void;
@@ -80,11 +81,13 @@ function permsToSymbolic(perms: Permissions, isDir: boolean): string {
 export function ChmodDialog({
   open,
   onOpenChange,
-  domain,
+  domain = "",
+  apiBase,
   entry,
   currentPath,
   onSuccess,
 }: ChmodDialogProps) {
+  const filesBase = apiBase ?? `/api/sites/${encodeURIComponent(domain)}/files`;
   const isDir = entry?.type === "dir";
   const defaultMode = isDir ? "0755" : "0644";
 
@@ -106,7 +109,12 @@ export function ChmodDialog({
 
   if (!entry) return null;
 
-  const targetPath = currentPath === "" ? entry.name : `${currentPath}/${entry.name}`;
+  const targetPath =
+    currentPath === ""
+      ? entry.name
+      : currentPath === "/"
+        ? `/${entry.name}`
+        : `${currentPath}/${entry.name}`;
 
   const updatePermission = (
     category: "owner" | "group" | "others",
@@ -152,7 +160,7 @@ export function ChmodDialog({
 
     try {
       await apiPost<{ path: string }>(
-        `/api/sites/${encodeURIComponent(domain)}/files/chmod`,
+        `${filesBase}/chmod`,
         {
           path: targetPath,
           mode: cleanMode,
@@ -218,7 +226,7 @@ export function ChmodDialog({
                   {entry.name}
                 </p>
                 <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  /{targetPath}
+                  {targetPath.startsWith("/") ? targetPath : `/${targetPath}`}
                 </p>
               </div>
               <Badge variant="neutral">{entry.type}</Badge>

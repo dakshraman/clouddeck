@@ -29,7 +29,8 @@ import {
 export interface FileViewerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  domain: string;
+  domain?: string;
+  apiBase?: string;
   entry: FileEntry | null;
   currentPath: string;
   onEditRequested?: (entry: FileEntry) => void;
@@ -92,7 +93,8 @@ function getViewerType(name: string): ViewerType {
 export function FileViewer({
   open,
   onOpenChange,
-  domain,
+  domain = "",
+  apiBase,
   entry,
   currentPath,
   onEditRequested,
@@ -105,9 +107,13 @@ export function FileViewer({
   const [zoom, setZoom] = useState(1);
   const [isFullWidth, setIsFullWidth] = useState(false);
 
+  const filesBase = apiBase ?? `/api/sites/${encodeURIComponent(domain)}/files`;
+
   const fullPath = useMemo(() => {
     if (!entry) return "";
-    return currentPath === "" ? entry.name : `${currentPath}/${entry.name}`;
+    if (currentPath === "") return entry.name;
+    if (currentPath === "/") return `/${entry.name}`;
+    return `${currentPath}/${entry.name}`;
   }, [entry, currentPath]);
 
   const viewerType = useMemo(() => {
@@ -116,13 +122,13 @@ export function FileViewer({
 
   const rawUrl = useMemo(() => {
     if (!entry) return "";
-    return `/api/sites/${encodeURIComponent(domain)}/files/download?path=${encodeURIComponent(fullPath)}&inline=true`;
-  }, [domain, entry, fullPath]);
+    return `${filesBase}/download?path=${encodeURIComponent(fullPath)}&inline=true`;
+  }, [filesBase, entry, fullPath]);
 
   const downloadUrl = useMemo(() => {
     if (!entry) return "";
-    return `/api/sites/${encodeURIComponent(domain)}/files/download?path=${encodeURIComponent(fullPath)}`;
-  }, [domain, entry, fullPath]);
+    return `${filesBase}/download?path=${encodeURIComponent(fullPath)}`;
+  }, [filesBase, entry, fullPath]);
 
   // Load text content when viewing text-based file
   useEffect(() => {
@@ -137,7 +143,7 @@ export function FileViewer({
     setTextLoading(true);
     setTextFailed(false);
 
-    const contentUrl = `/api/sites/${encodeURIComponent(domain)}/files/content?path=${encodeURIComponent(fullPath)}`;
+    const contentUrl = `${filesBase}/content?path=${encodeURIComponent(fullPath)}`;
     apiFetch<{ content: string }>(contentUrl)
       .then((data) => {
         if (active) {
@@ -160,7 +166,7 @@ export function FileViewer({
     return () => {
       active = false;
     };
-  }, [open, entry, viewerType, domain, fullPath]);
+  }, [open, entry, viewerType, filesBase, fullPath]);
 
   // Reset zoom on open
   useEffect(() => {
@@ -229,7 +235,7 @@ export function FileViewer({
                   </Badge>
                 </div>
                 <p id="file-viewer-description" className="truncate text-xs text-muted-foreground font-mono">
-                  /{fullPath} • {formatBytes(entry.sizeBytes)} • {shortDateTime(entry.modifiedAt)}
+                  {fullPath.startsWith("/") ? fullPath : `/${fullPath}`} • {formatBytes(entry.sizeBytes)} • {shortDateTime(entry.modifiedAt)}
                 </p>
               </div>
             </div>

@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 
 interface FileEditorProps {
-  domain: string;
+  domain?: string;
+  apiBase?: string;
   path: string;
   name: string;
   isNew: boolean;
@@ -120,7 +121,15 @@ function getLanguageInfo(filename: string): LanguageInfo {
   }
 }
 
-export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: FileEditorProps) {
+export function FileEditor({
+  domain = "",
+  apiBase,
+  path,
+  name,
+  isNew,
+  onClose,
+  onSaved,
+}: FileEditorProps) {
   const [content, setContent] = useState("");
   const [loading, setLoading] = useState(!isNew);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -135,7 +144,8 @@ export function FileEditor({ domain, path, name, isNew, onClose, onSaved }: File
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
 
-  const contentUrl = `/api/sites/${encodeURIComponent(domain)}/files/content?path=${encodeURIComponent(path)}`;
+  const filesBase = apiBase ?? `/api/sites/${encodeURIComponent(domain)}/files`;
+  const contentUrl = `${filesBase}/content?path=${encodeURIComponent(path)}`;
   const language = getLanguageInfo(name);
 
   const loadContent = useCallback(async () => {

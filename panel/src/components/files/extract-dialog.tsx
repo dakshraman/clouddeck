@@ -19,27 +19,40 @@ import { FileGlyph } from "@/components/files/file-icons";
 export interface ExtractDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  domain: string;
+  domain?: string;
+  apiBase?: string;
   entry: FileEntry | null;
   currentPath: string;
   onSuccess: () => void;
 }
 
-function isValidWebrootPath(value: string): boolean {
+function isValidExtractPath(value: string, allowAbsolute: boolean): boolean {
   if (value.length > 1024) return false;
-  if (value.includes("\\") || value.includes("\0") || value.startsWith("/")) return false;
+  if (value.includes("\\") || value.includes("\0")) return false;
   if (value === "") return true;
-  return value.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+  if (allowAbsolute && value === "/") return true;
+  if (!allowAbsolute && value.startsWith("/")) return false;
+  const normalized = allowAbsolute && value.startsWith("/") ? value.slice(1) : value;
+  return normalized.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
+function joinExtractPath(dir: string, name: string): string {
+  if (dir === "") return name;
+  if (dir === "/") return `/${name}`;
+  return `${dir}/${name}`;
 }
 
 export function ExtractDialog({
   open,
   onOpenChange,
-  domain,
+  domain = "",
+  apiBase,
   entry,
   currentPath,
   onSuccess,
 }: ExtractDialogProps) {
+  const filesBase = apiBase ?? `/api/sites/${encodeURIComponent(domain)}/files`;
+  const isServerMode = currentPath.startsWith("/") || Boolean(apiBase && !apiBase.startsWith("/api/sites/"));
   const [destination, setDestination] = useState(currentPath);
   const [busy, setBusy] = useState(false);
 
@@ -51,17 +64,21 @@ export function ExtractDialog({
 
   if (!entry) return null;
 
-  const archivePath = currentPath === "" ? entry.name : `${currentPath}/${entry.name}`;
+  const archivePath = joinExtractPath(currentPath, entry.name);
 
   // Suggest extracting to a subfolder named after the archive
   const cleanBaseName = entry.name.replace(/\.(tar\.gz|tgz|zip|tar)$/i, "");
-  const subfolderPath = currentPath === "" ? cleanBaseName : `${currentPath}/${cleanBaseName}`;
+  const subfolderPath = joinExtractPath(currentPath, cleanBaseName);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     const dest = destination.trim();
-    if (!isValidWebrootPath(dest)) {
-      toast.error("Please enter a valid destination path relative to the site root without '..' segments.");
+    if (!isValidExtractPath(dest, isServerMode)) {
+      toast.error(
+        isServerMode
+          ? "Please enter a valid destination path without '..' segments."
+          : "Please enter a valid destination path relative to the site root without '..' segments.",
+      );
       return;
     }
 
@@ -69,14 +86,15 @@ export function ExtractDialog({
 
     try {
       await apiPost<{ path: string }>(
-        `/api/sites/${encodeURIComponent(domain)}/files/extract`,
+        `${filesBase}/extract`,
         {
           archive: archivePath,
           dest,
         },
       );
 
-      const destDisplay = dest === "" ? "the site root" : `"${dest}"`;
+      const destDisplay =
+        dest === "" || dest === "/" ? (isServerMode ? "the server root (/)" : "the site root") : `"${dest}"`;
       toast.success(`Extracted "${entry.name}" into ${destDisplay}`);
       onSuccess();
       onOpenChange(false);
@@ -129,7 +147,7 @@ export function ExtractDialog({
                   {entry.name}
                 </p>
                 <p className="truncate font-mono text-[11px] text-muted-foreground">
-                  /{archivePath} · {formatBytes(entry.sizeBytes)}
+                  {archivePath.startsWith("/") ? archivePath : `/${archivePath}`} · {formatBytes(entry.sizeBytes)}
                 </p>
               </div>
               <Badge variant="indigo">Archive</Badge>
@@ -142,14 +160,16 @@ export function ExtractDialog({
                 id="extract-dest"
                 value={destination}
                 onChange={(e) => setDestination(e.target.value)}
-                placeholder="public_html (or leave blank for site root)"
+                placeholder={isServerMode ? "/var/www (or / for server root)" : "public_html (or leave blank for site root)"}
                 disabled={busy}
                 spellCheck={false}
                 autoComplete="off"
                 className="font-mono text-sm"
               />
               <p className="text-[11px] text-muted-foreground">
-                Path relative to the site root. Leave empty to unpack directly into site root.
+                {isServerMode
+                  ? "Absolute server path. Use / to unpack directly into server root."
+                  : "Path relative to the site root. Leave empty to unpack directly into site root."}
               </p>
             </div>
 
@@ -163,16 +183,20 @@ export function ExtractDialog({
                 className={destination === currentPath ? "border-brand bg-brand/10 text-brand" : ""}
               >
                 <FolderOpen size={13} aria-hidden="true" />
-                Current folder ({currentPath || "root"})
+                Current folder ({currentPath || (isServerMode ? "/" : "root")})
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setDestination("")}
-                className={destination === "" ? "border-brand bg-brand/10 text-brand" : ""}
+                onClick={() => setDestination(isServerMode ? "/" : "")}
+                className={
+                  destination === "" || (isServerMode && destination === "/")
+                    ? "border-brand bg-brand/10 text-brand"
+                    : ""
+                }
               >
-                Site root (/)
+                {isServerMode ? "Server root (/)" : "Site root (/)"}
               </Button>
               {cleanBaseName && cleanBaseName !== currentPath ? (
                 <Button
@@ -182,7 +206,7 @@ export function ExtractDialog({
                   onClick={() => setDestination(subfolderPath)}
                   className={destination === subfolderPath ? "border-brand bg-brand/10 text-brand" : ""}
                 >
-                  New folder /{subfolderPath}
+                  New folder {subfolderPath.startsWith("/") ? subfolderPath : `/${subfolderPath}`}
                 </Button>
               ) : null}
             </div>

@@ -13,11 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
 import { FileBrowser } from "@/components/files/file-browser";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, Globe, HardDrive } from "lucide-react";
 
 type LoadState = "loading" | "ready" | "error";
+type ScopeMode = "server" | "site";
 
 export default function FilesPage() {
+  const [scope, setScope] = useState<ScopeMode>("server");
   const [sites, setSites] = useState<Site[] | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -58,48 +60,49 @@ export default function FilesPage() {
     <>
       <PageHeader
         title="Files"
-        description="Browse and manage files inside any site webroot."
+        description="Browse and manage files across the server or inside any site webroot."
       />
 
-      {state === "error" ? (
-        <EmptyState
-          icon={FolderOpen}
-          title="Unable to load sites"
-          description={errorMessage ?? "Failed to load sites"}
-          action={
-            <Button variant="secondary" size="md" onClick={() => void load()}>
-              Retry
-            </Button>
-          }
-        />
-      ) : null}
-
-      {state === "loading" ? (
-        <Card className="p-5">
-          <div className="grid gap-3">
-            <Skeleton className="h-8" />
-            <Skeleton className="h-8" />
-            <Skeleton className="h-8" />
+      {/* Scope Toggle & Site Selector */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="grid gap-1.5">
+          <span className="text-xs font-medium text-muted-foreground">Scope</span>
+          <div
+            role="group"
+            aria-label="File manager scope"
+            className="inline-flex rounded-lg border border-border bg-card p-1"
+          >
+            <button
+              type="button"
+              aria-pressed={scope === "server"}
+              onClick={() => setScope("server")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                scope === "server"
+                  ? "bg-brand/15 text-brand"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <HardDrive size={14} aria-hidden="true" />
+              Server Root (<span className="font-mono">/</span>)
+            </button>
+            <button
+              type="button"
+              aria-pressed={scope === "site"}
+              onClick={() => setScope("site")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                scope === "site"
+                  ? "bg-brand/15 text-brand"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Globe size={14} aria-hidden="true" />
+              Site Webroot
+            </button>
           </div>
-        </Card>
-      ) : null}
+        </div>
 
-      {state === "ready" && sites && sites.length === 0 ? (
-        <EmptyState
-          icon={FolderOpen}
-          title="No sites yet"
-          description="Create a site first, then browse and manage its files here."
-          action={
-            <Link href="/sites" className={buttonClass("secondary", "md")}>
-              Go to sites
-            </Link>
-          }
-        />
-      ) : null}
-
-      {state === "ready" && activeSite ? (
-        <>
-          <div className="mb-6 grid gap-1.5 sm:max-w-md">
+        {scope === "site" && state === "ready" && activeSite ? (
+          <div className="grid min-w-[240px] flex-1 gap-1.5 sm:max-w-xs">
             <Label htmlFor="files-site">Site</Label>
             <Select
               id="files-site"
@@ -112,12 +115,44 @@ export default function FilesPage() {
                 </option>
               ))}
             </Select>
-            <p className="text-xs text-muted-foreground">
-              The file manager operates inside this site&apos;s webroot.
-            </p>
           </div>
-          <FileBrowser key={activeSite} domain={activeSite} embedded />
-        </>
+        ) : null}
+      </div>
+
+      {scope === "server" ? (
+        <FileBrowser key="server-root" mode="server" embedded />
+      ) : state === "error" ? (
+        <EmptyState
+          icon={FolderOpen}
+          title="Unable to load sites"
+          description={errorMessage ?? "Failed to load sites"}
+          action={
+            <Button variant="secondary" size="md" onClick={() => void load()}>
+              Retry
+            </Button>
+          }
+        />
+      ) : state === "loading" ? (
+        <Card className="p-5">
+          <div className="grid gap-3">
+            <Skeleton className="h-8" />
+            <Skeleton className="h-8" />
+            <Skeleton className="h-8" />
+          </div>
+        </Card>
+      ) : sites && sites.length === 0 ? (
+        <EmptyState
+          icon={FolderOpen}
+          title="No sites yet"
+          description="Create a site first, or switch to Server Root (/) to browse the server."
+          action={
+            <Link href="/sites" className={buttonClass("secondary", "md")}>
+              Go to sites
+            </Link>
+          }
+        />
+      ) : activeSite ? (
+        <FileBrowser key={activeSite} domain={activeSite} mode="site" embedded />
       ) : null}
     </>
   );
