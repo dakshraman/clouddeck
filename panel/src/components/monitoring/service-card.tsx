@@ -45,7 +45,7 @@ export function ServiceCard({
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
           <div>
             <dt className="text-xs text-muted-foreground">PID</dt>
-            <dd className="mt-1 font-mono text-sm text-foreground">{service.pid ?? "—"}</dd>
+            <dd className="mt-1 font-mono text-sm tabular-nums text-foreground">{service.pid ?? "—"}</dd>
           </div>
           <div>
             <dt className="text-xs text-muted-foreground">Version</dt>

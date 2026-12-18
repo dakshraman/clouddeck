@@ -1749,6 +1749,174 @@ export interface AppStoreLogsResponse {
   logs: string;
 }
 
+// ---- v0.7: Netdata-style monitoring & diagnostics ----
+
+export type MonitoringTimeRange = "1h" | "6h" | "24h" | "7d" | "30d";
+
+export interface MonitoringMetricPoint {
+  timestamp: string;
+  cpuPercent: number;
+  memPercent: number;
+  swapPercent: number;
+  netRxBps: number;
+  netTxBps: number;
+  diskReadBps: number;
+  diskWriteBps: number;
+  load1: number;
+  gpuPercent?: number;
+}
+
+export interface CpuCoreStat {
+  core: number;
+  usagePercent: number;
+}
+
+export interface MemoryBreakdown {
+  totalBytes: number;
+  usedBytes: number;
+  freeBytes: number;
+  availableBytes: number;
+  buffersBytes: number;
+  cachedBytes: number;
+  swapTotalBytes: number;
+  swapUsedBytes: number;
+}
+
+export interface NetworkInterfaceStat {
+  name: string;
+  rxBps: number;
+  txBps: number;
+  rxTotalBytes: number;
+  txTotalBytes: number;
+  rxPacketsPerSec: number;
+  txPacketsPerSec: number;
+}
+
+export interface DiskIoStat {
+  device: string;
+  readBps: number;
+  writeBps: number;
+  readIops: number;
+  writeIops: number;
+  latencyMs: number;
+}
+
+export interface HardwareSensor {
+  name: string;
+  type: string;
+  value: number;
+  unit: string;
+  status: "ok" | "warn" | "critical" | string;
+}
+
+export interface GpuStat {
+  index: number;
+  name: string;
+  vendor: string;
+  utilPercent: number;
+  memoryUsedBytes: number;
+  memoryTotalBytes: number;
+  tempCelsius: number;
+}
+
+export interface MonitoringSnapshot {
+  range: MonitoringTimeRange;
+  collectedAt: string;
+  hostname: string;
+  os: string;
+  kernel: string;
+  uptimeSeconds: number;
+  cpu: {
+    cores: number;
+    usagePercent: number;
+    userPercent: number;
+    systemPercent: number;
+    iowaitPercent: number;
+    load1: number;
+    load5: number;
+    load15: number;
+    perCore: CpuCoreStat[];
+  };
+  memory: MemoryBreakdown;
+  network: {
+    totalRxBps: number;
+    totalTxBps: number;
+    interfaces: NetworkInterfaceStat[];
+  };
+  diskIo: {
+    totalReadBps: number;
+    totalWriteBps: number;
+    totalIops: number;
+    avgLatencyMs: number;
+    devices: DiskIoStat[];
+  };
+  gpus?: GpuStat[];
+  hardware: HardwareSensor[];
+  history: MonitoringMetricPoint[];
+}
+
+export interface SiteResourceStat {
+  domain: string;
+  status: SiteStatus | string;
+  cpuPercent: number;
+  memoryBytes: number;
+  diskBytes: number;
+  uptimePercent: number;
+  avgResponseMs: number;
+  httpErrors: number;
+  lastCheckedAt: string;
+}
+
+export interface ServiceHistoryEvent {
+  id: string;
+  service: string;
+  event: string;
+  detail: string;
+  downtimeSeconds: number;
+  timestamp: string;
+}
+
+export interface MonitoringDiagnosisFinding {
+  title: string;
+  detail: string;
+  metric: string;
+}
+
+export interface MonitoringDiagnosis {
+  severity: "healthy" | "warning" | "critical" | string;
+  summary: string;
+  findings: MonitoringDiagnosisFinding[];
+  recommendations: string[];
+  generatedAt: string;
+}
+
+export interface SwapDevice {
+  name: string;
+  type: string;
+  size: string;
+  used: string;
+}
+
+export interface MemoryOptStatus {
+  swappiness: number;
+  cgroupV2: boolean;
+  zramEnabled: boolean;
+  zramSizeMb: number;
+  swapTotalBytes: number;
+  swapUsedBytes: number;
+  swapDevices: SwapDevice[];
+  systemdRun: boolean;
+  recommendations: string[];
+}
+
+export interface MemoryOptResult {
+  success: boolean;
+  message: string;
+  command?: string;
+  status: MemoryOptStatus;
+}
+
+
 
 
 

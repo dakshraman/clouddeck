@@ -55,7 +55,7 @@ import (
 )
 
 // Version is the agent version reported by /v1/health.
-const Version = "0.6.92"
+const Version = "0.6.93"
 
 const maxBodyBytes = 1 << 20
 
@@ -138,6 +138,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	}
 	s.alerts.Start()
 	s.startUptimeMonitor()
+	s.startMonitoring()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v1/health", s.handleHealth)
@@ -146,6 +147,7 @@ func New(cfg config.Config, eng *tasks.Engine, siteSvc *sites.Service, sslIssuer
 	mux.HandleFunc("POST /v1/update", s.handleUpdate)
 	mux.HandleFunc("GET /v1/processes", s.handleProcesses)
 	mux.HandleFunc("POST /v1/processes/{pid}/kill", s.handleKillProcess)
+	s.registerMonitoringRoutes(mux)
 	mux.HandleFunc("GET /v1/php/versions", s.handlePHPVersions)
 	mux.HandleFunc("GET /v1/sites", s.handleListSites)
 	mux.HandleFunc("POST /v1/sites", s.handleCreateSite)

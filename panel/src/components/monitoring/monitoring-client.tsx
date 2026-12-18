@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   AgentService,
-  AlertCheckResponse,
   KillProcessResponse,
+  MonitoringDiagnosis,
+  MonitoringSnapshot,
+  MonitoringTimeRange,
   ProcessInfo,
   ProcessListResponse,
   RebootResponse,
@@ -12,22 +14,62 @@ import type {
   SystemInfo,
 } from "@/lib/types";
 import { apiFetch, apiPost } from "@/components/api";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/components/ui/toaster";
-import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { ResourceTrend } from "./resource-trend";
 import { ProcessesCard, type ProcessSort } from "@/components/monitoring/processes-card";
-import { ServiceCard } from "@/components/monitoring/service-card";
-import { formatBytes, percentOf } from "@/components/format";
-import { Activity, Cpu, HardDrive, MemoryStick, Power, Server, RefreshCw, Pause, Play } from "lucide-react";
+import { TabsOverview } from "@/components/monitoring/tabs-overview";
+import { TabsResources } from "@/components/monitoring/tabs-resources";
+import { TabsNetwork } from "@/components/monitoring/tabs-network";
+import { TabsWebsites } from "@/components/monitoring/tabs-websites";
+import { TabsServices } from "@/components/monitoring/tabs-services";
+import { TabsAlerts } from "@/components/monitoring/tabs-alerts";
+import { percentOf, relativeTime } from "@/components/format";
+import { cn } from "@/components/ui/cn";
+import {
+  Activity,
+  Bell,
+  ChevronDown,
+  ChevronUp,
+  Cpu,
+  Globe,
+  Layers,
+  Network,
+  Pause,
+  Play,
+  Power,
+  RefreshCw,
+  Server,
+  Sparkles,
+  X,
+} from "lucide-react";
 
-const POLL_INTERVAL_MS = 5000;
+type MonitoringTab =
+  | "overview"
+  | "resources"
+  | "network"
+  | "websites"
+  | "processes"
+  | "services"
+  | "alerts";
 
+type PollIntervalSeconds = 5 | 15 | 30;
 type LoadState = "loading" | "ready" | "error";
+
+const TABS: { id: MonitoringTab; label: string; icon: typeof Activity }[] = [
+  { id: "overview", label: "Overview", icon: Activity },
+  { id: "resources", label: "Resources", icon: Cpu },
+  { id: "network", label: "Network", icon: Network },
+  { id: "websites", label: "Websites", icon: Globe },
+  { id: "processes", label: "Processes", icon: Layers },
+  { id: "services", label: "Services", icon: Server },
+  { id: "alerts", label: "Alerts", icon: Bell },
+];
+
+const TIME_RANGES: MonitoringTimeRange[] = ["1h", "6h", "24h", "7d", "30d"];
+const INTERVAL_OPTIONS: PollIntervalSeconds[] = [5, 15, 30];
 
 function formatUptime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -39,65 +81,72 @@ function formatUptime(seconds: number): string {
   return `${minutes}m`;
 }
 
+function diagnosisVariant(severity: string): BadgeVariant {
+  const s = severity.toLowerCase();
+  if (s === "critical" || s === "high" || s === "error") return "red";
+  if (s === "warning" || s === "warn" || s === "medium") return "amber";
+  if (s === "healthy" || s === "ok" || s === "low") return "green";
+  return "neutral";
+}
+
 export function MonitoringClient() {
-  const [samples, setSamples] = useState<{ time: number; system: SystemInfo }[]>([]);
-  const latest = samples.at(-1);
-  const system = latest?.system;
-  const [minutes, setMinutes] = useState(1);
-  const history = samples.filter((s) => latest && latest.time - s.time <= minutes * 60000);
+  const [activeTab, setActiveTab] = useState<MonitoringTab>("overview");
+  const [timeRange, setTimeRange] = useState<MonitoringTimeRange>("1h");
+  const [pollSeconds, setPollSeconds] = useState<PollIntervalSeconds>(5);
   const [paused, setPaused] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [servicesFailed, setServicesFailed] = useState(false);
-  const [processFailed, setProcessFailed] = useState(false);
-  const [stoppedOnly, setStoppedOnly] = useState(false);
-  const systemRequest = useRef(0);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const [snapshot, setSnapshot] = useState<MonitoringSnapshot | null>(null);
+  const [snapshotState, setSnapshotState] = useState<LoadState>("loading");
+
   const [services, setServices] = useState<AgentService[] | null>(null);
-  const [state, setState] = useState<LoadState>("loading");
-  const [processes, setProcesses] = useState<ProcessListResponse | null>(null);
-  const [processLoading, setProcessLoading] = useState(true);
-  const [processSort, setProcessSort] = useState<ProcessSort>("cpu");
+  const [servicesFailed, setServicesFailed] = useState(false);
   const [actionService, setActionService] = useState<{
     name: string;
     action: "restart" | "stop" | "start" | "repair";
   } | null>(null);
+
+  const [processes, setProcesses] = useState<ProcessListResponse | null>(null);
+  const [processLoading, setProcessLoading] = useState(true);
+  const [processFailed, setProcessFailed] = useState(false);
+  const [processSort, setProcessSort] = useState<ProcessSort>("cpu");
   const [killing, setKilling] = useState<number | null>(null);
+
   const [rebooting, setRebooting] = useState(false);
   const [waitingBack, setWaitingBack] = useState(false);
-  const [healthCheck, setHealthCheck] = useState<AlertCheckResponse | null>(null);
-  const [healthChecking, setHealthChecking] = useState(false);
-  const pollInFlight = useRef(false);
+
+  const [diagnosis, setDiagnosis] = useState<MonitoringDiagnosis | null>(null);
+  const [diagnosing, setDiagnosing] = useState(false);
+  const [diagPanelOpen, setDiagPanelOpen] = useState(true);
+
+  const snapshotRequest = useRef(0);
   const processRequest = useRef(0);
+  const pollInFlight = useRef(false);
 
-  const load = useCallback(async () => {
-    const request = ++systemRequest.current;
-
-    const [systemResult, servicesResult] = await Promise.allSettled([
-      apiFetch<SystemInfo>("/api/system"),
+  const loadSnapshotAndServices = useCallback(async (range: MonitoringTimeRange) => {
+    const requestId = ++snapshotRequest.current;
+    const [snapResult, servicesResult] = await Promise.allSettled([
+      apiFetch<MonitoringSnapshot>(`/api/monitoring/snapshot?range=${encodeURIComponent(range)}`),
       apiFetch<ServiceListResponse>("/api/services"),
     ]);
 
-    if (request !== systemRequest.current) return;
-    if (systemResult.status === "fulfilled") {
-      const time = Date.now();
-      const system = systemResult.value;
-      setSamples((prev) => [
-        ...prev.filter(
-          (s) => s.system.hostname === system.hostname && time - s.time <= 300000 && time > s.time,
-        ),
-        { time, system },
-      ]);
-      setState("ready");
-      toast.dismiss("monitoring-system-error");
+    if (requestId !== snapshotRequest.current) return;
+
+    if (snapResult.status === "fulfilled") {
+      setSnapshot(snapResult.value);
+      setSnapshotState("ready");
+      toast.dismiss("monitoring-snapshot-error");
     } else {
       const msg =
-        systemResult.reason instanceof Error
-          ? systemResult.reason.message
+        snapResult.reason instanceof Error
+          ? snapResult.reason.message
           : "Cannot reach the CloudDeck agent";
       toast.error(msg, {
-        id: "monitoring-system-error",
-        action: { label: "Retry", onClick: () => void load() },
+        id: "monitoring-snapshot-error",
+        action: { label: "Retry", onClick: () => void loadSnapshotAndServices(range) },
       });
-      setState("error");
+      setSnapshotState("error");
     }
 
     setServicesFailed(servicesResult.status === "rejected");
@@ -109,7 +158,7 @@ export function MonitoringClient() {
         servicesResult.reason instanceof Error ? servicesResult.reason.message : "Failed to load services";
       toast.error(msg, {
         id: "monitoring-services-error",
-        action: { label: "Retry", onClick: () => void load() },
+        action: { label: "Retry", onClick: () => void loadSnapshotAndServices(range) },
       });
     }
   }, []);
@@ -120,8 +169,9 @@ export function MonitoringClient() {
       setProcessLoading(true);
     }
 
+    const apiSort = sort === "pid" ? "cpu" : sort;
     try {
-      const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${sort}`);
+      const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${apiSort}`);
       if (requestId !== processRequest.current) return;
       setProcessFailed(false);
       setProcesses(result);
@@ -144,8 +194,8 @@ export function MonitoringClient() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadSnapshotAndServices(timeRange);
+  }, [loadSnapshotAndServices, timeRange]);
 
   useEffect(() => {
     void loadProcesses(processSort);
@@ -156,32 +206,77 @@ export function MonitoringClient() {
     pollInFlight.current = true;
     setRefreshing(true);
     try {
-      await Promise.allSettled([load(), loadProcesses(processSort, { silent: true })]);
+      await Promise.allSettled([
+        loadSnapshotAndServices(timeRange),
+        loadProcesses(processSort, { silent: true }),
+      ]);
+      setRefreshTick((t) => t + 1);
     } finally {
       pollInFlight.current = false;
       setRefreshing(false);
     }
-  }, [actionService, load, loadProcesses, processSort]);
+  }, [actionService, loadSnapshotAndServices, loadProcesses, processSort, timeRange]);
 
   useEffect(() => {
     if (paused || actionService) return;
-    const timer = setInterval(refresh, POLL_INTERVAL_MS);
+    const timer = setInterval(() => {
+      void refresh();
+    }, pollSeconds * 1000);
     return () => clearInterval(timer);
-  }, [paused, refresh, actionService]);
+  }, [paused, actionService, pollSeconds, refresh]);
+
+  // Poll /api/system while a reboot is in progress until the host comes back online
+  useEffect(() => {
+    if (!waitingBack) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      void apiFetch<SystemInfo>("/api/system")
+        .then(() => {
+          setWaitingBack(false);
+          toast.success("Server is back up.", { id: "monitoring-reboot" });
+          void refresh();
+        })
+        .catch(() => {
+          if (tries >= 90) {
+            setWaitingBack(false);
+            toast.error("The server hasn't come back after 15 minutes. Check it directly.", {
+              id: "monitoring-reboot",
+            });
+          }
+        });
+    }, 10_000);
+    return () => clearInterval(timer);
+  }, [waitingBack, refresh]);
+
+  async function onDiagnose() {
+    setDiagnosing(true);
+    setDiagPanelOpen(true);
+    try {
+      const result = await apiPost<MonitoringDiagnosis>("/api/monitoring/diagnose", {
+        range: timeRange,
+      });
+      setDiagnosis(result);
+      toast.success("AI diagnostics complete");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "AI diagnostics failed");
+    } finally {
+      setDiagnosing(false);
+    }
+  }
 
   async function onRestart(service: AgentService) {
     if (!window.confirm(`Restart ${service.label}? The service may be briefly unavailable.`)) {
       return;
     }
-
     setActionService({ name: service.name, action: "restart" });
-
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/restart`, {
         method: "POST",
       });
       toast.success(`${service.label} restarted`);
-      await load();
+      await loadSnapshotAndServices(timeRange);
+      setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Restart failed", {
         id: `service-action-${service.name}`,
@@ -200,15 +295,14 @@ export function MonitoringClient() {
     ) {
       return;
     }
-
     setActionService({ name: service.name, action: "stop" });
-
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/stop`, {
         method: "POST",
       });
       toast.success(`${service.label} stopped`);
-      await load();
+      await loadSnapshotAndServices(timeRange);
+      setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Stop failed");
     } finally {
@@ -218,13 +312,13 @@ export function MonitoringClient() {
 
   async function onStart(service: AgentService) {
     setActionService({ name: service.name, action: "start" });
-
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/start`, {
         method: "POST",
       });
       toast.success(`${service.label} started`);
-      await load();
+      await loadSnapshotAndServices(timeRange);
+      setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Start failed", {
         id: `service-action-${service.name}`,
@@ -237,13 +331,13 @@ export function MonitoringClient() {
 
   async function onRepair(service: AgentService) {
     setActionService({ name: service.name, action: "repair" });
-
     try {
       await apiFetch<AgentService>(`/api/services/${encodeURIComponent(service.name)}/repair`, {
         method: "POST",
       });
       toast.success(`${service.label} repaired and started`);
-      await load();
+      await loadSnapshotAndServices(timeRange);
+      setRefreshTick((t) => t + 1);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Auto-fix failed");
     } finally {
@@ -271,31 +365,6 @@ export function MonitoringClient() {
     }
   }
 
-  // While a reboot is in flight the panel is down with the machine; poll
-  // until it answers again (up to 15 minutes), then refresh the dashboard.
-  useEffect(() => {
-    if (!waitingBack) return;
-    let tries = 0;
-    const timer = setInterval(() => {
-      tries += 1;
-      void apiFetch<SystemInfo>("/api/system")
-        .then(() => {
-          setWaitingBack(false);
-          toast.success("Server is back up.", { id: "monitoring-reboot" });
-          void load();
-        })
-        .catch(() => {
-          if (tries >= 90) {
-            setWaitingBack(false);
-            toast.error("The server hasn't come back after 15 minutes. Check it directly.", {
-              id: "monitoring-reboot",
-            });
-          }
-        });
-    }, 10_000);
-    return () => clearInterval(timer);
-  }, [waitingBack, load]);
-
   async function onRebootServer() {
     if (
       !window.confirm(
@@ -320,30 +389,19 @@ export function MonitoringClient() {
     }
   }
 
-  async function onRunHealthCheck() {
-    setHealthChecking(true);
-    try {
-      const result = await apiPost<AlertCheckResponse>("/api/alerts/check", {});
-      setHealthCheck(result);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Health check failed");
-    } finally {
-      setHealthChecking(false);
-    }
-  }
+  const memoryPercent = snapshot
+    ? percentOf(snapshot.memory.usedBytes, snapshot.memory.totalBytes)
+    : 0;
 
-  const memoryPercent = system ? percentOf(system.memory.usedBytes, system.memory.totalBytes) : 0;
-  const diskPercent = system ? percentOf(system.disk.usedBytes, system.disk.totalBytes) : 0;
-  const stopped = services?.filter((service) => service.state === "stopped") ?? [];
   const failed = [
-    state === "error" && "Host",
+    snapshotState === "error" && "Telemetry",
     servicesFailed && "Services",
     processFailed && "Processes",
   ].filter(Boolean);
+
   const healthWarnings = [
-    system && system.cpu.usagePercent >= 90 ? "CPU usage is above 90%." : null,
-    system && memoryPercent >= 90 ? "Memory usage is above 90%." : null,
-    system && diskPercent >= 90 ? `Disk usage is above 90% on ${system.disk.mount}.` : null,
+    snapshot && snapshot.cpu.usagePercent >= 90 ? "CPU usage is above 90%." : null,
+    snapshot && memoryPercent >= 90 ? "Memory usage is above 90%." : null,
     ...(services ?? [])
       .filter((service) => service.state === "stopped")
       .map((service) => `${service.label} is stopped.`),
@@ -361,135 +419,147 @@ export function MonitoringClient() {
     }
   }, [healthWarningText]);
 
+  const stoppedCount = services?.filter((s) => s.state === "stopped").length ?? 0;
+
   return (
-    <>
+    <div className="space-y-4">
       <PageHeader
         title="Monitoring"
+        description={
+          snapshot
+            ? `${snapshot.hostname} · ${snapshot.os}${snapshot.kernel ? ` (${snapshot.kernel})` : ""} · Up ${formatUptime(snapshot.uptimeSeconds)}`
+            : "Real-time host telemetry, per-site metrics, processes, services, and alerts."
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="sm"
-              disabled={healthChecking}
-              onClick={() => void onRunHealthCheck()}
+              loading={diagnosing}
+              onClick={() => void onDiagnose()}
             >
-              <Activity size={13} aria-hidden="true" />
-              {healthChecking ? "Checking…" : "Health check"}
+              <Sparkles size={13} aria-hidden="true" />
+              AI Diagnose
             </Button>
-            {system && !system.dryRun ? (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={rebooting || waitingBack}
-                onClick={() => void onRebootServer()}
-              >
-                <Power size={13} aria-hidden="true" />
-                Reboot server
-              </Button>
-            ) : null}
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={rebooting || waitingBack}
+              onClick={() => void onRebootServer()}
+            >
+              <Power size={13} aria-hidden="true" />
+              Reboot server
+            </Button>
           </div>
         }
       />
 
-      {healthCheck ? (
-        <Card className="mb-6 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <CardTitle>Proactive Health Check</CardTitle>
-                <Badge variant={healthCheck.healthy ? "green" : "amber"}>
-                  {healthCheck.healthy
-                    ? "Healthy"
-                    : `${healthCheck.findings.length} issue${healthCheck.findings.length === 1 ? "" : "s"}`}
-                </Badge>
-              </div>
-              <CardDescription className="mt-1">
-                Disk {healthCheck.diskPercent.toFixed(1)}% · Memory {healthCheck.memoryPercent.toFixed(1)}% ·
-                Swap {healthCheck.swapPercent.toFixed(1)}% · Checked{" "}
-                {new Date(healthCheck.checkedAt).toLocaleTimeString()}
-              </CardDescription>
-            </div>
-            {healthCheck.alertsDispatched > 0 ? (
-              <Badge variant="neutral">
-                {healthCheck.alertsDispatched} alert{healthCheck.alertsDispatched === 1 ? "" : "s"} dispatched
-              </Badge>
-            ) : null}
-          </div>
-
-          {healthCheck.findings.length > 0 ? (
-            <ul className="mt-4 space-y-2">
-              {healthCheck.findings.map((finding) => (
-                <li
-                  key={finding.key}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
-                >
-                  <div className="flex items-center gap-2">
-                    <Badge variant={finding.severity === "critical" ? "red" : "amber"}>
-                      {finding.severity}
-                    </Badge>
-                    <span className="font-medium text-foreground">{finding.title}:</span>
-                    <span className="text-muted-foreground">{finding.message}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {finding.alertSent ? <Badge variant="neutral">Alert sent</Badge> : null}
-                    {finding.cooldown ? <Badge variant="neutral">In cooldown</Badge> : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-3 text-sm text-muted-foreground">
-              All disk, memory, swap, core service, and SSL certificate checks passed.
-            </p>
-          )}
-        </Card>
-      ) : null}
-
+      {/* Shared Console Toolbar: Tabs + Time Range + Live Refresh Controls */}
       <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-sm font-medium">
-              <Server size={16} aria-hidden />
-              <span className="truncate">{system?.hostname ?? "Host resources"}</span>
-              {system?.dryRun && <Badge variant="amber">Dry run</Badge>}
-            </div>
-            {system && (
-              <CardDescription className="break-words">
-                {system.os}
-                {system.agentVersion && ` · v${system.agentVersion}`}
-                {typeof system.uptimeSeconds === "number" && ` · Up ${formatUptime(system.uptimeSeconds)}`}
-              </CardDescription>
-            )}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+          <nav
+            aria-label="Monitoring sections"
+            className="flex flex-wrap items-center gap-1"
+            role="tablist"
+          >
+            {TABS.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                    isActive
+                      ? "bg-secondary text-secondary-foreground shadow-sm"
+                      : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                  )}
+                >
+                  <Icon size={13} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                  {tab.id === "services" && stoppedCount > 0 ? (
+                    <span className="ml-0.5 rounded-full bg-red-500/15 px-1.5 py-0.2 text-[10px] font-medium tabular-nums text-red-700 dark:text-red-400">
+                      {stoppedCount}
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </nav>
+
           <div className="flex flex-wrap items-center gap-2">
-            <span className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="mr-1 flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
               <span
-                className={`size-2 rounded-full ${paused || actionService || failed.length ? "bg-amber-500" : state === "loading" ? "bg-muted-foreground" : "bg-emerald-500"}`}
+                className={cn(
+                  "size-2 rounded-full",
+                  paused || actionService || failed.length
+                    ? "bg-amber-500"
+                    : snapshotState === "loading"
+                      ? "bg-muted-foreground"
+                      : "bg-emerald-500",
+                )}
               />
               {paused || actionService
                 ? "Paused"
                 : failed.length
-                  ? "Partial data"
-                  : state === "loading"
+                  ? "Partial"
+                  : snapshotState === "loading"
                     ? "Connecting…"
-                    : "Live · 5s"}
+                    : `Live · ${pollSeconds}s`}
             </span>
+
+            {/* Time-range selector */}
             <div
-              className="flex rounded-lg border border-border p-0.5"
+              className="inline-flex rounded-lg border border-border bg-background/50 p-0.5"
               role="group"
-              aria-label="Chart window"
+              aria-label="Time range"
             >
-              {[1, 5].map((n) => (
+              {TIME_RANGES.map((range) => (
                 <button
-                  key={n}
-                  aria-pressed={minutes === n}
-                  onClick={() => setMinutes(n)}
-                  className={`rounded-md px-2 py-1 text-xs font-medium ${minutes === n ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                  key={range}
+                  type="button"
+                  aria-pressed={timeRange === range}
+                  onClick={() => setTimeRange(range)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs font-medium tabular-nums transition-colors",
+                    timeRange === range
+                      ? "bg-secondary text-secondary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
                 >
-                  {n}m
+                  {range}
                 </button>
               ))}
             </div>
+
+            {/* Interval selector */}
+            <div
+              className="inline-flex rounded-lg border border-border bg-background/50 p-0.5"
+              role="group"
+              aria-label="Refresh interval"
+            >
+              {INTERVAL_OPTIONS.map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  aria-pressed={pollSeconds === sec}
+                  onClick={() => setPollSeconds(sec)}
+                  className={cn(
+                    "rounded-md px-2 py-1 text-xs font-medium tabular-nums transition-colors",
+                    pollSeconds === sec
+                      ? "bg-secondary text-secondary-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {sec}s
+                </button>
+              ))}
+            </div>
+
             <Button
               size="icon-sm"
               variant="outline"
@@ -497,16 +567,18 @@ export function MonitoringClient() {
               aria-label={paused ? "Resume updates" : "Pause updates"}
               title={paused ? "Resume updates" : "Pause updates"}
               onClick={() => {
-                setPaused(!paused);
-                if (paused) void refresh();
+                const next = !paused;
+                setPaused(next);
+                if (!next) void refresh();
               }}
             >
               {paused ? <Play size={14} /> : <Pause size={14} />}
             </Button>
+
             <Button
               size="icon-sm"
               variant="outline"
-              disabled={refreshing || !!actionService || state === "loading"}
+              disabled={refreshing || !!actionService}
               aria-label="Refresh now"
               title="Refresh now"
               onClick={() => void refresh()}
@@ -515,118 +587,140 @@ export function MonitoringClient() {
             </Button>
           </div>
         </div>
-        {failed.length > 0 && (
-          <p role="status" className="border-t border-border bg-amber-500/10 px-5 py-3 text-sm">
+
+        {failed.length > 0 ? (
+          <p role="status" className="border-t border-border bg-amber-500/10 px-4 py-2.5 text-xs text-foreground">
             Updates failed for {failed.join(", ")}. Previously loaded values may be stale.
           </p>
-        )}
-        {state === "loading" && <Skeleton className="m-5 h-44" />}
-        {system && (
-          <div className="grid divide-y divide-border border-t border-border md:grid-cols-3 md:divide-x md:divide-y-0">
-            <ResourceTrend
-              label="CPU"
-              icon={Cpu}
-              color="text-blue-600 dark:text-blue-400"
-              detail={`${system.cpu.cores} ${system.cpu.cores === 1 ? "core" : "cores"}`}
-              samples={history.map(({ time, system }) => ({ time, value: system.cpu.usagePercent }))}
-            />
-            <ResourceTrend
-              label="Memory"
-              icon={MemoryStick}
-              color="text-violet-600 dark:text-violet-400"
-              detail={`${formatBytes(system.memory.usedBytes)} of ${formatBytes(system.memory.totalBytes)}`}
-              samples={history.map(({ time, system: { memory } }) => ({
-                time,
-                value: percentOf(memory.usedBytes, memory.totalBytes),
-              }))}
-            />
-            <ResourceTrend
-              label="Disk"
-              icon={HardDrive}
-              color="text-teal-600 dark:text-teal-400"
-              detail={`${formatBytes(system.disk.usedBytes)} of ${formatBytes(system.disk.totalBytes)} · ${system.disk.mount}`}
-              samples={history.map(({ time, system: { disk } }) => ({
-                time,
-                value: percentOf(disk.usedBytes, disk.totalBytes),
-              }))}
-            />
-          </div>
-        )}
+        ) : null}
       </Card>
 
-      <div className="mt-6">
+      {/* Inline / Collapsible AI Diagnostics Panel */}
+      {(diagnosis || diagnosing) ? (
+        <Card>
+          <CardHeader className="flex-wrap items-center gap-3 pb-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <Sparkles size={15} className="text-brand" aria-hidden="true" />
+                <CardTitle>AI diagnostics</CardTitle>
+                {diagnosis ? (
+                  <Badge variant={diagnosisVariant(diagnosis.severity)}>{diagnosis.severity}</Badge>
+                ) : null}
+              </div>
+              <CardDescription>
+                {diagnosing
+                  ? "Inspecting host telemetry, historical spikes, and service health…"
+                  : diagnosis
+                    ? `Generated ${relativeTime(diagnosis.generatedAt)} · Window ${timeRange}`
+                    : null}
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={diagPanelOpen ? "Collapse diagnostics" : "Expand diagnostics"}
+                onClick={() => setDiagPanelOpen((open) => !open)}
+              >
+                {diagPanelOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </Button>
+              {diagnosis ? (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Dismiss diagnostics"
+                  onClick={() => setDiagnosis(null)}
+                >
+                  <X size={14} />
+                </Button>
+              ) : null}
+            </div>
+          </CardHeader>
+          {diagPanelOpen && diagnosis ? (
+            <CardBody className="space-y-4 border-t border-border pt-4">
+              <p className="text-sm text-foreground">{diagnosis.summary}</p>
+              {diagnosis.findings.length > 0 ? (
+                <div className="space-y-2">
+                  <h3 className="text-xs font-medium text-muted-foreground">Findings</h3>
+                  <ul className="space-y-2">
+                    {diagnosis.findings.map((finding, idx) => (
+                      <li
+                        key={`${finding.title}-${idx}`}
+                        className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-medium text-foreground">{finding.title}</p>
+                          <p className="mt-0.5 text-muted-foreground">{finding.detail}</p>
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                          {finding.metric}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+              {diagnosis.recommendations.length > 0 ? (
+                <div className="space-y-1.5">
+                  <h3 className="text-xs font-medium text-muted-foreground">Recommended fixes</h3>
+                  <ul className="list-disc space-y-1 pl-4 text-xs text-foreground">
+                    {diagnosis.recommendations.map((rec, idx) => (
+                      <li key={idx}>{rec}</li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </CardBody>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {/* Active Tab Content */}
+      {activeTab === "overview" ? (
+        <TabsOverview
+          snapshot={snapshot}
+          loading={snapshotState === "loading"}
+          diagnosis={diagnosis}
+          diagnosing={diagnosing}
+          onDiagnose={() => void onDiagnose()}
+        />
+      ) : null}
+
+      {activeTab === "resources" ? (
+        <TabsResources snapshot={snapshot} loading={snapshotState === "loading"} />
+      ) : null}
+
+      {activeTab === "network" ? (
+        <TabsNetwork snapshot={snapshot} loading={snapshotState === "loading"} />
+      ) : null}
+
+      {activeTab === "websites" ? <TabsWebsites refreshTick={refreshTick} /> : null}
+
+      {activeTab === "processes" ? (
         <ProcessesCard
           data={processes}
           loading={processLoading}
           sort={processSort}
           onSortChange={setProcessSort}
           killingPid={killing}
-          onKill={onKill}
-        />
-      </div>
-
-      <div className="mb-4 mt-8 flex flex-wrap items-center justify-between gap-3" id="services">
-        <div>
-          <CardTitle>Services</CardTitle>
-          <CardDescription>Service restarts are audited.</CardDescription>
-        </div>
-        {!!services?.length && (
-          <div className="flex gap-1">
-            <Button
-              size="sm"
-              variant={stoppedOnly ? "ghost" : "secondary"}
-              aria-pressed={!stoppedOnly}
-              onClick={() => setStoppedOnly(false)}
-            >
-              All ({services.length})
-            </Button>
-            <Button
-              size="sm"
-              variant={stoppedOnly ? "secondary" : "ghost"}
-              aria-pressed={stoppedOnly}
-              onClick={() => setStoppedOnly(true)}
-            >
-              Stopped ({stopped.length})
-            </Button>
-          </div>
-        )}
-      </div>
-      {stoppedOnly && !stopped.length && !!services?.length && (
-        <p className="text-sm text-muted-foreground">No stopped services reported.</p>
-      )}
-
-      {services === null && !servicesFailed ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Skeleton className="h-48" />
-          <Skeleton className="h-48" />
-          <Skeleton className="h-48" />
-        </div>
-      ) : null}
-
-      {services && services.length === 0 ? (
-        <EmptyState
-          icon={Server}
-          title="No services reported"
-          description="The agent did not report any web-stack services."
+          onKill={(proc) => void onKill(proc)}
         />
       ) : null}
 
-      {services && services.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {(stoppedOnly ? stopped : services).map((service) => (
-            <ServiceCard
-              key={service.name}
-              service={service}
-              actionInFlight={actionService?.name === service.name ? actionService.action : null}
-              disabled={actionService !== null}
-              onRestart={() => void onRestart(service)}
-              onStop={() => void onStop(service)}
-              onStart={() => void onStart(service)}
-              onRepair={() => void onRepair(service)}
-            />
-          ))}
-        </div>
+      {activeTab === "services" ? (
+        <TabsServices
+          services={services}
+          servicesFailed={servicesFailed}
+          actionService={actionService}
+          onRestart={(svc) => void onRestart(svc)}
+          onStop={(svc) => void onStop(svc)}
+          onStart={(svc) => void onStart(svc)}
+          onRepair={(svc) => void onRepair(svc)}
+          refreshTick={refreshTick}
+        />
       ) : null}
-    </>
+
+      {activeTab === "alerts" ? <TabsAlerts /> : null}
+    </div>
   );
 }
