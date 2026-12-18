@@ -1,6 +1,8 @@
 import React from "react";
 import {
   AbsoluteFill,
+  Img,
+  staticFile,
   interpolate,
   Series,
   spring,
@@ -44,24 +46,7 @@ const FONT_FAMILY =
 const FAST_SPRING = { damping: 28, stiffness: 300, mass: 0.85 };
 
 const CloudDeckLogo: React.FC<{ size?: number }> = ({ size = 128 }) => (
-  <div
-    style={{
-      width: size,
-      height: size,
-      borderRadius: size * 0.24,
-      background: "#141413",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      boxShadow: "0 20px 48px rgba(20, 20, 19, 0.16)",
-    }}
-  >
-    <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 32 32" fill="none">
-      <path d="M16 5L27 11L16 17L5 11L16 5Z" fill="#0F766E" />
-      <path d="M16 12L27 18L16 24L5 18L16 12Z" fill="#5EEAD4" fillOpacity="0.88" />
-      <path d="M16 19L27 25L16 31L5 25L16 19Z" fill="#F59E0B" fillOpacity="0.92" />
-    </svg>
-  </div>
+  <Img src={staticFile("clouddeck.png")} width={size} height={size} alt="CloudDeck" />
 );
 
 const SceneWrapper: React.FC<{

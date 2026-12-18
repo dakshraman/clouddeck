@@ -1,51 +1,49 @@
-"use client";
-
 import { Check } from "lucide-react";
 
 export function Comparison() {
   const rows = [
     {
-      feature: "Monthly License Cost",
-      benefit: "Keep 100% of your earnings",
+      feature: "Licensing",
+      benefit: "Panel license",
       clouddeck: "$0 Free & Open Source (MIT)",
-      cpanel: "$30–$60+/mo per server",
-      aapanel: "Freemium ($20/mo Pro)",
-      coolify: "Free / $5/mo cloud",
+      cpanel: "Paid license",
+      aapanel: "Free and paid plans",
+      coolify: "Self-hosted or paid cloud",
     },
     {
-      feature: "Server RAM Needed to Idle",
-      benefit: "Host more sites on smaller servers",
-      clouddeck: "< 50 MB (runs on $4 VPS)",
-      cpanel: "1.5 – 2.0+ GB idle",
-      aapanel: "500 – 800 MB idle",
-      coolify: "500 MB – 1.0+ GB idle",
+      feature: "Memory planning",
+      benefit: "Check your workload",
+      clouddeck: "512 MB minimum for Linux",
+      cpanel: "Check OS requirements",
+      aapanel: "Depends on services",
+      coolify: "Depends on containers",
     },
     {
-      feature: "Ease of Use & Interface",
-      benefit: "No technical headaches",
-      clouddeck: "Clean 1-click dashboard",
-      cpanel: "Legacy 1990s menus",
+      feature: "Interface",
+      benefit: "Management interface",
+      clouddeck: "Web dashboard",
+      cpanel: "Hosting dashboard",
       aapanel: "Nested configs",
       coolify: "Container-focused",
     },
     {
-      feature: "Runtimes & Languages",
-      benefit: "Run any modern stack",
+      feature: "Runtimes",
+      benefit: "Application support",
       clouddeck: "PHP, Node, Python, Go, Rust",
       cpanel: "PHP / Apache",
       aapanel: "PHP / Node / Python",
       coolify: "Docker containers",
     },
     {
-      feature: "Self-Healing Site Doctor",
-      benefit: "Fixes errors automatically",
+      feature: "Site Doctor",
+      benefit: "Diagnostics and repairs",
       clouddeck: "Built-in 1-click auto-fix",
       cpanel: "Manual debugging",
       aapanel: "None",
       coolify: "None",
     },
     {
-      feature: "Works on Mac & Windows",
+      feature: "Local development",
       benefit: "Develop locally before deploying",
       clouddeck: "Native WSL 2 & macOS suite",
       cpanel: "Linux only",
@@ -56,28 +54,21 @@ export function Comparison() {
 
   return (
     <section id="comparison" className="border-t border-black/10 bg-[#FAF9F6] py-16 sm:py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="text-center">
-          <span className="inline-block rounded-full border border-black/10 bg-white px-3 py-1 text-xs font-medium text-[#0F766E]">
-            Comparison
-          </span>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
-            Why people are switching to CloudDeck
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#57534E]">
-            Save hundreds of dollars every year while getting faster performance and simpler controls.
-          </p>
+      <div className="site-wrap">
+        <div className="section-intro">
+          <h2>Compare hosting panels</h2>
+          <p>Explore differences in licensing, runtime support and local development. Check each provider for current plans and system requirements.</p>
         </div>
 
         <div className="mt-10 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm">
+          <div className="overflow-x-auto" role="region" aria-label="Hosting panel comparison" tabIndex={0}>
+            <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
-                <tr className="border-b border-black/10 bg-[#F3F1EC] text-[#57534E]">
-                  <th className="py-4 px-4 sm:px-6 font-semibold text-[#141413]">Capability</th>
+                <tr className="border-b border-black/10 bg-[#f1f3ed] text-[#475854]">
+                  <th className="py-4 px-4 sm:px-6 font-semibold text-[#15332f]">Capability</th>
                   <th className="py-4 px-4 sm:px-6 font-semibold text-[#0F766E] bg-[#0F766E]/5">
                     <div className="flex items-center gap-2">
-                      <img src="/assets/favicon.svg" alt="CloudDeck" className="h-4 w-4 rounded" />
+                      <img src="/assets/favicon.svg" alt="" className="h-4 w-4 rounded" />
                       <span>CloudDeck</span>
                     </div>
                   </th>
@@ -89,19 +80,19 @@ export function Comparison() {
               <tbody className="divide-y divide-black/5">
                 {rows.map((row, idx) => (
                   <tr key={idx} className="hover:bg-[#FAF9F6] transition-colors">
-                    <td className="py-3.5 px-4 sm:px-6">
-                      <div className="font-semibold text-[#141413]">{row.feature}</div>
-                      <div className="text-[11px] text-[#57534E] mt-0.5">{row.benefit}</div>
+                    <td className="py-4 px-4 sm:px-6">
+                      <div className="font-semibold text-[#15332f]">{row.feature}</div>
+                      <div className="text-xs text-[#475854] mt-0.5">{row.benefit}</div>
                     </td>
-                    <td className="py-3.5 px-4 sm:px-6 font-medium text-[#141413] bg-[#0F766E]/[0.03]">
+                    <td className="py-4 px-4 sm:px-6 font-medium text-[#15332f] bg-[#0F766E]/[0.03]">
                       <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 shrink-0 text-[#059669]" />
+                        <Check className="h-4 w-4 shrink-0 text-[#09695f]" />
                         <span>{row.clouddeck}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 sm:px-6 text-[#57534E]">{row.cpanel}</td>
-                    <td className="py-3.5 px-4 sm:px-6 text-[#57534E]">{row.aapanel}</td>
-                    <td className="py-3.5 px-4 sm:px-6 text-[#57534E]">{row.coolify}</td>
+                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.cpanel}</td>
+                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.aapanel}</td>
+                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.coolify}</td>
                   </tr>
                 ))}
               </tbody>

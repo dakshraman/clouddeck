@@ -12,7 +12,7 @@ import { Footer } from "@/components/Footer";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#141413] antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]">
+    <div className="min-h-screen bg-[#FAF9F6] text-[#15332f] antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]">
       <Navbar />
       <main>
         <Hero />

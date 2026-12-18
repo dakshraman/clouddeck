@@ -86,9 +86,7 @@ export function LoginForm() {
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center gap-2.5">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sidebar-primary-foreground shadow-lg shadow-brand/20">
-            <CloudDeckLogo size={18} aria-hidden="true" />
-          </span>
+          <CloudDeckLogo size={32} aria-hidden="true" />
           <span className="text-lg font-medium  text-foreground">CloudDeck</span>
         </div>
 

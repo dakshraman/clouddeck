@@ -19,17 +19,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#080C10",
+  themeColor: "#FAF9F6",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://clouddeck.dakshraman.in"),
   title: {
-    default: "CloudDeck — Modern, AI-Native cPanel Alternative (<50MB RAM, 8 AI Agents, Zero-Root)",
+    default: "CloudDeck — Open-source hosting panel",
     template: "%s | CloudDeck",
   },
   description:
-    "Open-source Linux hosting deck and modern cPanel alternative. 8 native AI coding agents (Claude Code, Codex, Ollama, Hermes), autonomous Site Doctor auto-fix, visual Cron manager, PHP extensions & visual php.ini, multi-PHP (8.1–8.4), MariaDB, Postfix/Dovecot email, and PowerDNS in <50MB RAM with zero root web processes.",
+    "Host websites, databases and email on your own Linux server. Try CloudDeck locally on macOS and Windows.",
   applicationName: "CloudDeck",
   authors: [{ name: "Daksh Raman", url: "https://github.com/dakshraman" }],
   creator: "Daksh Raman",
@@ -75,19 +75,15 @@ export const metadata: Metadata = {
   },
   manifest: "/site.webmanifest",
   icons: {
-    icon: [
-      { url: "/assets/favicon.svg", type: "image/svg+xml" },
-      { url: "/assets/icon.svg", type: "image/svg+xml" },
-      { url: "/assets/logo.svg", type: "image/svg+xml" },
-    ],
+    icon: [{ url: "/assets/favicon.svg", type: "image/svg+xml" }],
     apple: [
       { url: "/assets/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],
   },
   openGraph: {
-    title: "CloudDeck — Modern, AI-Native cPanel Alternative (<50MB RAM, 8 AI Agents, Zero-Root)",
+    title: "CloudDeck — Open-source hosting panel",
     description:
-      "8 native AI coding agents (Claude Code, Codex, Ollama, Hermes), autonomous Site Doctor auto-fix, visual Cron manager, PHP extensions, multi-PHP (8.1–8.4), MariaDB, and PowerDNS in <50MB RAM.",
+      "Manage websites, databases and email on your own server with CloudDeck.",
     url: "https://clouddeck.dakshraman.in",
     siteName: "CloudDeck",
     images: [
@@ -95,7 +91,7 @@ export const metadata: Metadata = {
         url: "/assets/og.png",
         width: 1200,
         height: 630,
-        alt: "CloudDeck AI-Native Modern Hosting Control Panel",
+        alt: "CloudDeck hosting panel",
       },
     ],
     locale: "en_US",
@@ -103,9 +99,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CloudDeck — Modern, AI-Native cPanel Alternative",
+    title: "CloudDeck — Open-source hosting panel",
     description:
-      "Modern hosting deck with 8 AI coding agents, autonomous Site Doctor, Cron manager, and multi-PHP consuming under 50MB idle RAM with zero root web processes.",
+      "Manage websites, databases and email on your own server with CloudDeck.",
     images: ["/assets/og.png"],
     creator: "@dakshraman",
   },
@@ -131,7 +127,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} scroll-smooth dark`}
+      className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <JsonLd />
@@ -155,7 +151,7 @@ export default function RootLayout({
           title="CloudDeck AI Agent Guide"
         />
       </head>
-      <body className="min-h-screen bg-[#080C10] font-sans text-[#F8FAFC] antialiased selection:bg-[#38BDF8]/25 selection:text-white">
+      <body className="min-h-screen bg-[#FAF9F6] font-sans text-[#15332f] antialiased selection:bg-[#0F766E]/15">
         {children}
       </body>
     </html>

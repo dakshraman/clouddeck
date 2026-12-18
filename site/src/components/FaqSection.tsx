@@ -3,20 +3,20 @@ import { ChevronDown } from "lucide-react";
 export function FaqSection() {
   const faqs = [
     {
-      q: "How can CloudDeck consume under 50MB RAM when cPanel uses 1.5GB+?",
-      a: "CloudDeck uses a compiled Go binary (stdlib only) for its system agent and an unprivileged Next.js server for the web panel. Unlike cPanel's legacy Perl/CGI monolith, CloudDeck does not run persistent interpreter daemons or duplicate services. It directly interfaces with native Linux binaries (Nginx, MariaDB, PowerDNS, Postfix) with zero virtualization overhead.",
+      q: "How much memory does CloudDeck need?",
+      a: "Start with at least 512 MB of RAM on Linux. Allow extra memory for databases, PHP workers, mail and the applications you host. Check actual usage in Monitoring before adding more sites.",
     },
     {
       q: "How does the Zero-Root security model protect my server?",
-      a: "The web panel runs as an unprivileged system user ('clouddeck'). It never executes root commands directly. Instead, it sends token-authenticated typed requests over 127.0.0.1:9090 to the privileged Go daemon. The agent executes external commands using explicit, typed argument arrays with strictly validated regex patterns. Shell string interpolation ('sh -c') is impossible.",
+      a: "The web panel runs as an unprivileged system user ('clouddeck'). It never executes root commands directly. Instead, it sends token-authenticated typed requests over 127.0.0.1:9090 to the privileged Go daemon. The agent executes external commands using explicit, typed argument arrays with strictly validated regex patterns. ",
     },
     {
       q: "Can I replace XAMPP / WAMP / MAMP on my Windows or Mac workstation?",
-      a: "Yes. CloudDeck's Local Development Suite installs cleanly on Windows 10/11 (via WSL 2) and macOS (via Homebrew). You get true Nginx production parity, multi-PHP (8.1–8.4) socket switching, deep-linked phpMyAdmin, and automated Local Root CA green padlocks on https://*.local without Apache rewrite quirks.",
+      a: "Yes. CloudDeck's Local Development Suite installs cleanly on Windows 10/11 (via WSL 2) and macOS (via Homebrew). You get true Nginx production parity, multi-PHP (8.1–8.4) socket switching, deep-linked phpMyAdmin, and trusted HTTPS on https://*.local without Apache rewrite quirks.",
     },
     {
       q: "How does multi-PHP coexistence work without Docker?",
-      a: "CloudDeck provisions separate PHP-FPM pools for each supported PHP version (8.1, 8.2, 8.3, 8.4) listening on dedicated Unix domain sockets (/run/php/php8.x-fpm.sock). When you select a PHP version in a site's settings, CloudDeck renders the Nginx fastcgi_pass directive to point directly to that socket, achieving zero-overhead native execution.",
+      a: "CloudDeck provisions separate PHP-FPM pools for each supported PHP version (8.1, 8.2, 8.3, 8.4) listening on dedicated Unix domain sockets (/run/php/php8.x-fpm.sock). When you select a PHP version in a site's settings, CloudDeck renders the Nginx fastcgi_pass directive to point directly to that socket, achieving native execution.",
     },
     {
       q: "What developer AI tooling is integrated into CloudDeck?",
@@ -40,7 +40,7 @@ export function FaqSection() {
     },
     {
       q: "Is CloudDeck truly 100% free and open-source?",
-      a: "Yes. CloudDeck is free and open-source software under the MIT license. There are no monthly per-server fees ($30–$60+/month like cPanel), no per-domain caps, and no paywalled 'Pro' or 'Enterprise' feature restrictions.",
+      a: "Yes. CloudDeck is free and open-source software under the MIT license. There are no monthly per-server fees, no per-domain caps, and no paywalled 'Pro' or 'Enterprise' feature restrictions.",
     },
     {
       q: "What Linux distributions are supported in production?",
@@ -50,22 +50,15 @@ export function FaqSection() {
 
   return (
     <section id="faq" className="border-t border-black/10 bg-[#FAF9F6] py-16 sm:py-24" aria-labelledby="faq-heading">
-      <div className="mx-auto max-w-4xl px-4 sm:px-6">
+      <div className="site-wrap">
         {/* Section Header */}
-        <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-black/10 bg-[#F3F1EC] px-2.5 py-1 text-xs font-mono font-medium text-[#0F766E]">
-            <span>Frequently Asked Questions</span>
-          </div>
-          <h2 id="faq-heading" className="mt-4 text-2xl font-semibold  text-[#141413] sm:text-4xl">
-            Questions and technical details
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#57534E]">
-            Everything you need to know about switching to CloudDeck and managing servers.
-          </p>
+        <div className="section-intro">
+          <h2 id="faq-heading">Common questions</h2>
+          <p>Find answers about installation, security, backups and everyday site management.</p>
         </div>
 
         {/* Native HTML Details Accordion per Modern Web Guidance */}
-        <div className="mt-10 space-y-2.5">
+        <div className="mt-10 divide-y divide-black/10 border-y border-black/10">
           {faqs.map((faq, idx) => (
             <details
               key={faq.q}
@@ -73,11 +66,11 @@ export function FaqSection() {
               className="faq-item group"
               open={idx === 0}
             >
-              <summary className="text-sm font-medium text-[#141413] hover:text-[#0F766E] transition-colors">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-medium text-[#15332f] hover:text-[#0F766E] transition-colors">
                 <span>{faq.q}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#57534E] transition-transform duration-200 group-open:rotate-180 group-open:text-[#0F766E]" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#475854] transition-transform duration-200 group-open:rotate-180 group-open:text-[#0F766E]" />
               </summary>
-              <div className="faq-content">
+              <div className="max-w-3xl break-words pb-6 leading-relaxed text-[#475854]">
                 <p>{faq.a}</p>
               </div>
             </details>

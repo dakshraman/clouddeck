@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
 import {
   Globe,
   LayoutGrid,
@@ -41,9 +40,9 @@ export function TourGallery() {
     {
       id: "sites",
       tag: "Hosting",
-      label: "Websites & Workers",
+      label: "Websites",
       icon: Globe,
-      title: "Host fast websites and background queue workers",
+      title: "Run websites and background jobs",
       userStory:
         "Launch WordPress, PHP, Node.js, Python, Go, or Rust apps alongside managed systemd queue daemons per site—no raw Nginx or supervisor configs.",
       specs: [
@@ -62,7 +61,7 @@ export function TourGallery() {
     {
       id: "db",
       tag: "Databases",
-      label: "Unified DB Studio",
+      label: "Databases",
       icon: Database,
       title: "Built-in studio for MySQL, Postgres, and Redis",
       userStory:
@@ -83,7 +82,7 @@ export function TourGallery() {
     {
       id: "observability",
       tag: "Telemetry",
-      label: "Traffic & Uptime",
+      label: "Traffic and uptime",
       icon: Activity,
       title: "Live HTTP traffic, slow endpoints, and 60s uptime",
       userStory:
@@ -104,7 +103,7 @@ export function TourGallery() {
     {
       id: "git",
       tag: "Deployments",
-      label: "Git Previews & .env",
+      label: "Git previews",
       icon: GitBranch,
       title: "Branch previews, .env vault, and 1-click rollback",
       userStory:
@@ -125,7 +124,7 @@ export function TourGallery() {
     {
       id: "ai",
       tag: "Diagnostics",
-      label: "Site Doctor & Logs",
+      label: "Site Doctor",
       icon: Bot,
       title: "Automated diagnostics with DB check and live logs",
       userStory:
@@ -146,7 +145,7 @@ export function TourGallery() {
     {
       id: "appstore",
       tag: "Apps",
-      label: "App Store & Docker",
+      label: "Apps and Docker",
       icon: LayoutGrid,
       title: "Deploy popular web apps in 1 click",
       userStory:
@@ -167,7 +166,7 @@ export function TourGallery() {
     {
       id: "fleet",
       tag: "Multi-server",
-      label: "Fleet Control",
+      label: "Server fleet",
       icon: Server,
       title: "Multi-server fleet control from one dashboard",
       userStory:
@@ -179,7 +178,7 @@ export function TourGallery() {
         { label: "Switching", value: "Instant" },
       ],
       highlights: [
-        "Multi-Server Fleet Control across all your Linux nodes",
+        "Multi-Server Server fleet across all your Linux nodes",
         "Live CPU, memory, and disk usage for every server",
         "Switch between servers and deploy updates instantly",
         "No per-server licensing fees",
@@ -188,7 +187,7 @@ export function TourGallery() {
     {
       id: "sec",
       tag: "Protection",
-      label: "Mail, Backups & Audit",
+      label: "Mail and security",
       icon: Shield,
       title: "Mail deliverability, S3 backups, and audit logs",
       userStory:
@@ -234,90 +233,46 @@ export function TourGallery() {
 
   return (
     <section id="tour" className="bg-[#FAF9F6] py-16 sm:py-24">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <div className="text-center">
-          <span className="inline-block rounded-full border border-black/10 bg-white px-3 py-1 text-xs font-medium text-[#0F766E]">
-            Feature tour
-          </span>
-          <h2 className="mt-4 text-2xl font-semibold tracking-tight text-[#141413] sm:text-4xl">
-            Everything made simple, fast, and visual
-          </h2>
-          <p className="mx-auto mt-3 max-w-2xl text-sm sm:text-base text-[#57534E]">
-            See how CloudDeck turns server administration into clear, 1-click visual workflows.
-          </p>
+      <div className="site-wrap">
+        <div className="section-intro">
+          <h2>Try the hosting panel</h2>
+          <p>Switch PHP versions, explore a database or run a site check. These examples use sample data and won’t change your server.</p>
         </div>
 
-        <div className="mt-9 grid grid-cols-2 gap-2.5 sm:grid-cols-4" role="tablist">
-          {subsystems.map((sub) => {
-            const SubIcon = sub.icon;
-            const isActive = activeTab === sub.id;
-            return (
-              <motion.button
-                key={sub.id}
-                role="tab"
-                aria-selected={isActive}
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setActiveTab(sub.id)}
-                className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
-                  isActive
-                    ? "border-[#0F766E] bg-white shadow-sm ring-1 ring-[#0F766E]/20"
-                    : "border-black/10 bg-white/70 hover:bg-white hover:border-black/20"
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg border ${
-                      isActive
-                        ? "border-[#0F766E]/30 bg-[#0F766E]/10 text-[#0F766E]"
-                        : "border-black/10 bg-[#FAF9F6] text-[#57534E]"
-                    }`}
-                  >
-                    <SubIcon className="h-4 w-4" />
-                  </div>
-                  <span className="text-[11px] font-medium text-[#78716C]">{sub.tag}</span>
-                </div>
-                <span
-                  className={`mt-3 text-xs font-medium ${
-                    isActive ? "text-[#141413] font-semibold" : "text-[#57534E]"
-                  }`}
-                >
-                  {sub.label}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
+        <div className="mt-10 grid gap-6 lg:grid-cols-[224px_minmax(0,1fr)]">
+          <div className="grid grid-cols-2 content-start gap-1 sm:grid-cols-4 lg:grid-cols-1" role="group" aria-label="Tour topic">
+            {subsystems.map(({ id, icon: Icon, label }) => (
+              <button key={id} type="button" aria-pressed={activeTab === id} onClick={() => setActiveTab(id)}
+                className="flex min-h-12 items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#475854] hover:bg-black/5 aria-pressed:bg-[#e0efe9] aria-pressed:text-[#09554e] sm:text-sm">
+                <Icon className="shrink-0" />{label}
+              </button>
+            ))}
+          </div>
 
-        <div className="mt-6 rounded-2xl border border-black/10 bg-white p-5 sm:p-8 shadow-sm">
-          <AnimatePresence mode="wait">
-            <motion.div
+        <div className="min-w-0 rounded-2xl border border-black/10 bg-white p-4 sm:p-6">
+            <div
               key={current.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start"
+              className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
             >
-              <div className="lg:col-span-6 flex flex-col justify-between h-full">
+              <div className="xl:col-span-6 min-w-0 flex flex-col justify-between h-full">
                 <div>
                   <div className="inline-flex items-center gap-2 rounded-md bg-[#0F766E]/10 px-2.5 py-1 text-xs font-semibold text-[#0F766E]">
                     <current.icon className="h-3.5 w-3.5" />
                     <span>{current.label}</span>
                   </div>
 
-                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-[#141413]">
+                  <h3 className="mt-3 text-xl sm:text-2xl font-semibold tracking-tight text-[#15332f]">
                     {current.title}
                   </h3>
 
-                  <p className="mt-3 text-sm text-[#57534E] leading-relaxed">
+                  <p className="mt-3 text-sm text-[#475854] leading-relaxed">
                     {current.userStory}
                   </p>
 
                   <div className="mt-6 space-y-2.5">
                     {current.highlights.map((item, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#141413]">
-                        <Check className="h-4 w-4 shrink-0 text-[#059669] mt-0.5" />
+                      <div key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#15332f]">
+                        <Check className="h-4 w-4 shrink-0 text-[#09695f] mt-0.5" />
                         <span>{item}</span>
                       </div>
                     ))}
@@ -327,19 +282,19 @@ export function TourGallery() {
                 <div className="mt-8 grid grid-cols-2 gap-3 pt-6 border-t border-black/10">
                   {current.specs.map((spec, idx) => (
                     <div key={idx} className="rounded-lg bg-[#FAF9F6] border border-black/5 p-2.5">
-                      <div className="text-[11px] text-[#57534E]">{spec.label}</div>
-                      <div className="mt-0.5 text-xs sm:text-sm font-semibold text-[#141413]">{spec.value}</div>
+                      <div className="text-xs text-[#475854]">{spec.label}</div>
+                      <div className="mt-0.5 text-xs sm:text-sm font-semibold text-[#15332f]">{spec.value}</div>
                     </div>
                   ))}
                 </div>
               </div>
 
-              <div className="lg:col-span-6 rounded-xl border border-black/10 bg-[#FAF9F6] p-4 sm:p-6">
+              <div className="xl:col-span-6 min-w-0 rounded-xl border border-black/10 bg-[#FAF9F6] p-4 sm:p-6">
                 {current.id === "sites" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Live Website Preview</span>
-                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-[#15332f]">Example websites</span>
+                      <span className="text-xs font-medium text-[#09695f] bg-[#09695f]/10 px-2 py-0.5 rounded-full">
                         Online
                       </span>
                     </div>
@@ -347,15 +302,15 @@ export function TourGallery() {
                     <div className="mt-4 space-y-3">
                       <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#141413]">example-blog.com</div>
-                          <div className="text-[11px] text-[#57534E]">WordPress • Nginx FastCGI</div>
+                          <div className="text-xs font-semibold text-[#15332f]">island.example</div>
+                          <div className="text-xs text-[#475854]">WordPress · HTTPS</div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-[#57534E]">PHP:</span>
+                          <span className="text-xs text-[#475854]">PHP:</span>
                           <select
-                            value={selectedPhp}
+                            aria-label="PHP version" value={selectedPhp}
                             onChange={(e) => setSelectedPhp(e.target.value)}
-                            className="rounded-md border border-black/15 bg-[#FAF9F6] px-2 py-1 text-xs text-[#0F766E] font-mono focus:outline-none"
+                            className="rounded-md border border-black/15 bg-[#FAF9F6] px-2 py-1 text-xs text-[#0F766E] tabular-nums"
                           >
                             <option value="8.4">8.4</option>
                             <option value="8.3">8.3</option>
@@ -367,18 +322,18 @@ export function TourGallery() {
 
                       <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#141413]">client-app.io</div>
-                          <div className="text-[11px] text-[#57534E]">Next.js • Node.js 22</div>
+                          <div className="text-xs font-semibold text-[#15332f]">client-app.io</div>
+                          <div className="text-xs text-[#475854]">Next.js • Node.js 22</div>
                         </div>
-                        <span className="text-xs font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded">
+                        <span className="text-xs font-medium text-[#09695f] bg-[#09695f]/10 px-2 py-0.5 rounded">
                           SSL Active
                         </span>
                       </div>
 
                       <div className="rounded-lg border border-black/10 bg-white p-3 flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-[#141413]">api.rust-service.dev</div>
-                          <div className="text-[11px] text-[#57534E]">Rust • Axum Binary</div>
+                          <div className="text-xs font-semibold text-[#15332f]">api.rust-service.dev</div>
+                          <div className="text-xs text-[#475854]">Rust • Axum Binary</div>
                         </div>
                         <span className="text-xs font-medium text-[#0F766E] bg-[#0F766E]/10 px-2 py-0.5 rounded">
                           Proxied
@@ -391,7 +346,7 @@ export function TourGallery() {
                 {current.id === "db" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Unified Database Studio</span>
+                      <span className="text-xs font-semibold text-[#15332f]">Unified Database Studio</span>
                       <div className="flex items-center gap-1">
                         {(
                           [
@@ -404,10 +359,10 @@ export function TourGallery() {
                             key={eng.id}
                             type="button"
                             onClick={() => setSelectedDbEngine(eng.id)}
-                            className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                            className={`rounded-md px-2 py-0.5 text-xs font-medium transition-colors ${
                               selectedDbEngine === eng.id
                                 ? "bg-[#0F766E] text-white"
-                                : "bg-white text-[#57534E] border border-black/10 hover:text-[#141413]"
+                                : "bg-white text-[#475854] border border-black/10 hover:text-[#15332f]"
                             }`}
                           >
                             {eng.label}
@@ -419,55 +374,54 @@ export function TourGallery() {
                     <div className="mt-4 space-y-2 text-xs">
                       {selectedDbEngine === "redis" ? (
                         <>
-                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between font-mono">
-                            <span className="text-[#141413]">session:usr_8492</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between tabular-nums">
+                            <span className="text-[#15332f]">session:usr_8492</span>
                             <span className="text-[#0F766E]">TTL 3540s</span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between font-mono">
-                            <span className="text-[#141413]">queue:emails:pending</span>
-                            <span className="text-[#059669]">List (14)</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between tabular-nums">
+                            <span className="text-[#15332f]">queue:emails:pending</span>
+                            <span className="text-[#09695f]">List (14)</span>
                           </div>
-                          <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between font-mono">
-                            <span className="text-[#57534E]">rate_limit:api:10.0.1</span>
-                            <span className="text-[#78716C]">String</span>
+                          <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between tabular-nums">
+                            <span className="text-[#475854]">rate_limit:api:10.0.1</span>
+                            <span className="text-[#536460]">String</span>
                           </div>
                         </>
                       ) : (
                         <>
                           <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between">
                             <div>
-                              <span className="font-mono font-semibold text-[#141413]">
+                              <span className="tabular-nums font-semibold text-[#15332f]">
                                 {selectedDbEngine === "mysql" ? "app_prod.users" : "public.accounts"}
                               </span>
-                              <div className="text-[11px] text-[#57534E]">Inline CRUD • DDL Builder</div>
+                              <div className="text-xs text-[#475854]">Inline CRUD • DDL Builder</div>
                             </div>
-                            <span className="text-[#059669] font-mono">12,480 rows</span>
+                            <span className="text-[#09695f] tabular-nums">12,480 rows</span>
                           </div>
                           <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
-                            <span className="font-mono text-[#57534E]">
+                            <span className="tabular-nums text-[#475854]">
                               {selectedDbEngine === "mysql" ? "app_prod.orders" : "public.invoices"}
                             </span>
-                            <span className="text-[#78716C] font-mono">48,910 rows</span>
+                            <span className="text-[#536460] tabular-nums">48,910 rows</span>
                           </div>
                         </>
                       )}
                     </div>
 
                     <div className="mt-4 pt-3 border-t border-black/10 flex items-center justify-between">
-                      <span className="text-xs text-[#57534E]">Need a staging copy?</span>
-                      <motion.button
-                        whileTap={{ scale: 0.96 }}
+                      <span className="text-xs text-[#475854]">Need a staging copy?</span>
+                      <button
                         type="button"
                         onClick={handleCloneDb}
                         className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           dbCloned
-                            ? "border-[#059669] bg-[#059669]/10 text-[#059669]"
-                            : "border-black/15 bg-white text-[#141413] hover:bg-[#FAF9F6]"
+                            ? "border-[#09695f] bg-[#09695f]/10 text-[#09695f]"
+                            : "border-black/15 bg-white text-[#15332f] hover:bg-[#FAF9F6]"
                         }`}
                       >
                         <Copy className="h-3.5 w-3.5" />
                         <span>{dbCloned ? "Cloned to _staging" : "1-click DB Clone"}</span>
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -475,8 +429,8 @@ export function TourGallery() {
                 {current.id === "observability" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">HTTP Traffic &amp; 60s Monitor</span>
-                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-[#15332f]">HTTP Traffic &amp; 60s Monitor</span>
+                      <span className="text-xs font-medium text-[#09695f] bg-[#09695f]/10 px-2 py-0.5 rounded-full">
                         99.98% Uptime
                       </span>
                     </div>
@@ -484,21 +438,21 @@ export function TourGallery() {
                     <div className="mt-4 space-y-2 text-xs">
                       <div className="p-2.5 rounded-lg bg-white border border-black/10 flex items-center justify-between">
                         <div>
-                          <div className="font-mono font-semibold text-[#141413]">POST /api/checkout</div>
-                          <div className="text-[11px] text-[#D97706]">Slow-Endpoint Alert • 200 OK</div>
+                          <div className="tabular-nums font-semibold text-[#15332f]">POST /api/checkout</div>
+                          <div className="text-xs text-[#D97706]">Slow-Endpoint Alert • 200 OK</div>
                         </div>
-                        <span className="font-mono font-semibold text-[#D97706]">412 ms</span>
+                        <span className="tabular-nums font-semibold text-[#D97706]">412 ms</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
                         <div>
-                          <div className="font-mono text-[#141413]">GET /v1/products</div>
-                          <div className="text-[11px] text-[#57534E]">Nginx FastCGI • 200 OK</div>
+                          <div className="tabular-nums text-[#15332f]">GET /v1/products</div>
+                          <div className="text-xs text-[#475854]">Nginx FastCGI • 200 OK</div>
                         </div>
-                        <span className="font-mono text-[#059669]">18 ms</span>
+                        <span className="tabular-nums text-[#09695f]">18 ms</span>
                       </div>
                       <div className="p-2.5 rounded-lg bg-white border border-black/5 flex items-center justify-between">
-                        <span className="text-[#57534E]">60s SSL &amp; Health Probe</span>
-                        <span className="text-[#059669] font-medium">TLS valid • 82d</span>
+                        <span className="text-[#475854]">60s SSL &amp; Health Probe</span>
+                        <span className="text-[#09695f] font-medium">TLS valid • 82d</span>
                       </div>
                     </div>
                   </div>
@@ -507,8 +461,8 @@ export function TourGallery() {
                 {current.id === "appstore" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">1-Click Application Center</span>
-                      <span className="text-[11px] font-medium text-[#0F766E]">Ready to install</span>
+                      <span className="text-xs font-semibold text-[#15332f]">1-Click Application Center</span>
+                      <span className="text-xs font-medium text-[#0F766E]">Ready to install</span>
                     </div>
 
                     <div className="mt-4 grid grid-cols-2 gap-3">
@@ -520,12 +474,12 @@ export function TourGallery() {
                       ].map((app) => (
                         <div key={app.name} className="rounded-lg border border-black/10 bg-white p-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-[#141413]">{app.name}</span>
-                            <span className="text-[10px] font-medium text-[#0F766E] bg-[#0F766E]/10 px-1.5 py-0.5 rounded">
+                            <span className="text-xs font-semibold text-[#15332f]">{app.name}</span>
+                            <span className="text-xs font-medium text-[#0F766E] bg-[#0F766E]/10 px-1.5 py-0.5 rounded">
                               {app.tag}
                             </span>
                           </div>
-                          <p className="mt-1 text-[11px] text-[#57534E]">{app.desc}</p>
+                          <p className="mt-1 text-xs text-[#475854]">{app.desc}</p>
                         </div>
                       ))}
                     </div>
@@ -535,31 +489,30 @@ export function TourGallery() {
                 {current.id === "ai" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Site Doctor Health Check</span>
-                      <span className="text-[11px] font-mono font-semibold text-[#059669]">
+                      <span className="text-xs font-semibold text-[#15332f]">Site Doctor Health Check</span>
+                      <span className="text-xs tabular-nums font-semibold text-[#09695f]">
                         Score: {doctorScore}/100
                       </span>
                     </div>
 
                     <div className="mt-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#57534E]">Nginx &amp; Live SSE Logs</span>
-                        <span className="text-[#059669] font-medium">Streaming</span>
+                        <span className="text-[#475854]">Nginx &amp; Live SSE Logs</span>
+                        <span className="text-[#09695f] font-medium">Streaming</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#57534E]">SSL certificate expiry</span>
-                        <span className="text-[#059669] font-medium">82 days left</span>
+                        <span className="text-[#475854]">SSL certificate expiry</span>
+                        <span className="text-[#09695f] font-medium">82 days left</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#57534E]">Site Doctor DB Check</span>
-                        <span className="text-[#059669] font-medium">MySQL &amp; Postgres OK</span>
+                        <span className="text-[#475854]">Site Doctor DB Check</span>
+                        <span className="text-[#09695f] font-medium">MySQL &amp; Postgres OK</span>
                       </div>
                     </div>
 
                     <div className="mt-5 pt-3 border-t border-black/10 flex justify-between items-center">
-                      <span className="text-xs text-[#57534E]">All checks passing</span>
-                      <motion.button
-                        whileTap={{ scale: 0.96 }}
+                      <span className="text-xs text-[#475854]">All checks passing</span>
+                      <button
                         type="button"
                         onClick={handleRunDoctor}
                         disabled={doctorDiagnosing}
@@ -567,7 +520,7 @@ export function TourGallery() {
                       >
                         <HeartPulse className={`h-3.5 w-3.5 ${doctorDiagnosing ? "animate-spin" : ""}`} />
                         <span>{doctorDiagnosing ? "Checking..." : "Run health check"}</span>
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -575,8 +528,8 @@ export function TourGallery() {
                 {current.id === "fleet" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Connected Servers</span>
-                      <span className="text-[11px] font-medium text-[#059669]">3 online</span>
+                      <span className="text-xs font-semibold text-[#15332f]">Connected Servers</span>
+                      <span className="text-xs font-medium text-[#09695f]">3 online</span>
                     </div>
 
                     <div className="mt-4 space-y-2.5 text-xs">
@@ -587,13 +540,13 @@ export function TourGallery() {
                       ].map((node) => (
                         <div key={node.name} className="p-3 rounded-lg bg-white border border-black/5 flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
-                            <span className="h-2 w-2 rounded-full bg-[#059669]" />
+                            <span className="h-2 w-2 rounded-full bg-[#09695f]" />
                             <div>
-                              <div className="font-semibold text-[#141413]">{node.name}</div>
-                              <div className="text-[11px] text-[#57534E]">{node.meta}</div>
+                              <div className="font-semibold text-[#15332f]">{node.name}</div>
+                              <div className="text-xs text-[#475854]">{node.meta}</div>
                             </div>
                           </div>
-                          <span className="text-[#0F766E] font-mono">{node.cpu}</span>
+                          <span className="text-[#0F766E] tabular-nums">{node.cpu}</span>
                         </div>
                       ))}
                     </div>
@@ -603,42 +556,41 @@ export function TourGallery() {
                 {current.id === "git" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Branch Previews &amp; .env Vault</span>
-                      <span className="text-[11px] font-medium text-[#059669]">Zero downtime</span>
+                      <span className="text-xs font-semibold text-[#15332f]">Branch Previews &amp; .env Vault</span>
+                      <span className="text-xs font-medium text-[#09695f]">Zero downtime</span>
                     </div>
 
                     <div className="mt-4 space-y-2 text-xs">
                       <div className="p-3 rounded-lg bg-white border border-black/10 flex items-center justify-between">
                         <div>
-                          <div className="font-semibold text-[#141413]">feat-billing.preview.app</div>
-                          <div className="text-[11px] text-[#57534E]">Isolated Git branch preview • Auto SSL</div>
+                          <div className="font-semibold text-[#15332f]">feat-billing.preview.app</div>
+                          <div className="text-xs text-[#475854]">Isolated Git branch preview • Auto SSL</div>
                         </div>
                         <span className="text-[#0F766E] font-medium">Preview</span>
                       </div>
                       <div className="p-3 rounded-lg bg-white border border-black/10 flex items-center justify-between">
                         <div>
-                          <div className="font-semibold text-[#141413]">.env Secrets Vault (v12)</div>
-                          <div className="text-[11px] text-[#57534E]">Release #42 • Versioned secrets</div>
+                          <div className="font-semibold text-[#15332f]">.env Secrets Vault (v12)</div>
+                          <div className="text-xs text-[#475854]">Release #42 • Versioned secrets</div>
                         </div>
-                        <span className="text-[#059669] font-medium">Live</span>
+                        <span className="text-[#09695f] font-medium">Live</span>
                       </div>
                     </div>
 
                     <div className="mt-4 flex items-center justify-between">
-                      <span className="text-xs text-[#57534E]">Need to revert?</span>
-                      <motion.button
-                        whileTap={{ scale: 0.96 }}
+                      <span className="text-xs text-[#475854]">Need to revert?</span>
+                      <button
                         type="button"
                         onClick={handleRollback}
                         className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                           rollbackSuccess
-                            ? "border-[#059669] bg-[#059669]/10 text-[#059669]"
-                            : "border-black/15 bg-white text-[#141413] hover:bg-[#FAF9F6]"
+                            ? "border-[#09695f] bg-[#09695f]/10 text-[#09695f]"
+                            : "border-black/15 bg-white text-[#15332f] hover:bg-[#FAF9F6]"
                         }`}
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>{rollbackSuccess ? "Restored previous version" : "1-click rollback"}</span>
-                      </motion.button>
+                      </button>
                     </div>
                   </div>
                 )}
@@ -646,31 +598,31 @@ export function TourGallery() {
                 {current.id === "sec" && (
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-black/10">
-                      <span className="text-xs font-semibold text-[#141413]">Security &amp; Mail Status</span>
-                      <span className="text-[11px] font-medium text-[#059669] bg-[#059669]/10 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-[#15332f]">Security &amp; Mail Status</span>
+                      <span className="text-xs font-medium text-[#09695f] bg-[#09695f]/10 px-2 py-0.5 rounded-full">
                         Protected
                       </span>
                     </div>
 
                     <div className="mt-4 space-y-2.5 text-xs">
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Mail &amp; DNS Deliverability</span>
-                        <span className="text-[#059669] font-medium">MX/SPF/DKIM/DMARC/PTR OK</span>
+                        <span className="text-[#15332f]">Mail &amp; DNS Deliverability</span>
+                        <span className="text-[#09695f] font-medium">MX/SPF/DKIM/DMARC/PTR OK</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Selective .zip Restore</span>
-                        <span className="text-[#059669] font-medium">Synced to S3</span>
+                        <span className="text-[#15332f]">Selective .zip Restore</span>
+                        <span className="text-[#09695f] font-medium">Synced to S3</span>
                       </div>
                       <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-black/5">
-                        <span className="text-[#141413]">Audit Logs &amp; 2FA</span>
-                        <span className="text-[#059669] font-medium">Enabled</span>
+                        <span className="text-[#15332f]">Audit Logs &amp; 2FA</span>
+                        <span className="text-[#09695f] font-medium">Enabled</span>
                       </div>
                     </div>
                   </div>
                 )}
               </div>
-            </motion.div>
-          </AnimatePresence>
+            </div>
+        </div>
         </div>
       </div>
     </section>

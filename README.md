@@ -1,12 +1,12 @@
-# CloudDeck
-
 <p align="center">
-  <img src="site/assets/banner.jpg" alt="CloudDeck Control Panel" width="800" style="max-width: 100%; border-radius: 12px;" />
+  <a href="https://clouddeck.dakshraman.in">
+    <img src="site/assets/banner.jpg" alt="CloudDeck — Open-source hosting for your own server" width="100%" />
+  </a>
 </p>
 
 <p align="center">
-  <strong>Open-source Linux hosting panel and local LEMP development suite.</strong><br />
-  Websites, multi-PHP (8.1–8.4), polyglot app runtimes, MariaDB, email, PowerDNS, 1-click apps, Fleet, and Site Doctor in under 50 MB of idle RAM—without exposing a root process to the browser.
+  Publish websites, manage databases and set up email on your Linux server.<br />
+  Develop locally on macOS or Windows with the same hosting panel.
 </p>
 
 <p align="center">

@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev -p 3000",
-    "build": "next build && cp out/index.html ./index.html && cp -r out/_next ./ 2>/dev/null || true",
+    "build": "next build --webpack && cp out/index.html ./index.html && cp out/404.html ./404.html && cp -r out/_next ./",
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit"
   },

@@ -25,7 +25,7 @@ export function JsonLd() {
           "CloudDeck AI Control Panel",
         ],
         "description":
-          "Modern, Blazing-Fast Linux Hosting Control Panel & cPanel Alternative with 8 native AI coding agents, autonomous Site Doctor auto-fix, visual Cron manager, and multi-PHP consuming under 50MB idle RAM.",
+          "Open-source hosting panel for websites, databases and mail on Linux, with local development on macOS and Windows.",
         "publisher": {
           "@id": "https://clouddeck.dakshraman.in/#organization",
         },
@@ -40,7 +40,7 @@ export function JsonLd() {
         "operatingSystem":
           "Linux (Ubuntu, Debian, RHEL), macOS (Apple Silicon & Intel), Windows 10/11 (WSL 2)",
         "description":
-          "Modern, blazing-fast, open-source Linux hosting control panel and cPanel alternative. 8 native AI coding agents (Claude Code, OpenAI Codex, Google Antigravity, OpenCode, Aider, Ollama local models, Goose, Hermes), autonomous Site Doctor with 1-click auto-fix, visual Cron manager, PHP extensions & visual php.ini, multi-PHP (8.1–8.4), MariaDB, Postfix/Dovecot email, and PowerDNS in under 50MB RAM with zero root web processes.",
+          "Open-source hosting panel for websites, databases and mail on Linux, with local development on macOS and Windows.",
         "url": "https://clouddeck.dakshraman.in",
         "downloadUrl": "https://clouddeck.dakshraman.in/install.sh",
         "screenshot": "https://clouddeck.dakshraman.in/assets/og.png",
@@ -52,7 +52,7 @@ export function JsonLd() {
           "Global Server AI Chat Drawer with intelligent multi-provider fallback",
           "Visual Cron Job Manager with crontab presets and run-now testing",
           "1-Click PHP Extensions Manager & Visual php.ini Editor",
-          "Zero-Root Unprivileged Web Panel Architecture (<50MB RAM Idle)",
+          "Zero-Root Unprivileged Web Panel Architecture",
           "Multi-PHP Coexistence (PHP 8.1, 8.2, 8.3, 8.4 isolated FPM sockets)",
           "Native Nginx Virtual Hosts with HTTP/2 and TLS 1.3",
           "Polyglot App Supervision (Node.js, Python, Go, Ruby via systemd)",
@@ -81,11 +81,11 @@ export function JsonLd() {
         "mainEntity": [
           {
             "@type": "Question",
-            "name": "How can CloudDeck consume under 50MB RAM when cPanel uses 1.5GB+?",
+            "name": "How much memory does CloudDeck need?",
             "acceptedAnswer": {
               "@type": "Answer",
               "text":
-                "CloudDeck uses a compiled Go binary (stdlib only) for its system agent and a self-contained Next.js 16 server for the web panel. Unlike cPanel's 1990s legacy Perl/CGI monolith, CloudDeck does not run background interpreter daemons or duplicate services. It directly interfaces with native Linux binaries (Nginx, MariaDB, PowerDNS, Postfix) with zero virtualization overhead.",
+                "Start with at least 512 MB of RAM on Linux. Allow extra memory for databases, PHP workers, mail and the applications you host.",
             },
           },
           {
