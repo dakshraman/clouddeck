@@ -1460,24 +1460,30 @@ export interface CreatePostgresUserRequest {
 // ---- Wave 4: AI Security Posture & Hardening ----
 export interface SecurityFinding {
   id: string;
-  severity: "critical" | "warning" | "info" | "pass";
+  severity: "pass" | "warning" | "critical" | "high" | "medium" | "low" | "info";
   title: string;
   description: string;
   remediation?: string;
+  passed?: boolean;
   autoFixable: boolean;
 }
 
 export interface SecurityPosture {
   score: number;
+  grade?: string;
   findings: SecurityFinding[];
   scannedAt: string;
-  summary: string;
+  summary?: string;
+  remediationPlan?: string;
 }
 
 export interface HardenResponse {
   success: boolean;
-  appliedFixes: string[];
+  appliedFixes?: string[];
+  actionsApplied?: string[];
+  newScore?: number;
   message: string;
+  posture?: SecurityPosture;
 }
 
 // ---- Phase A: Zero-Downtime Atomic Git Deployments & Rollback ----

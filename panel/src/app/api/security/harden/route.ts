@@ -15,6 +15,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     } catch {
       body = undefined;
     }
-    return proxyAgent("/v1/security/harden", "POST", body ?? {});
+    return proxyAgent("/v1/security/harden", "POST", body ?? {}, 45_000);
   });
 }

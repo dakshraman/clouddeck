@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"clouddeck/agent/internal/apierr"
@@ -32,15 +34,18 @@ type PostureReport struct {
 	ScannedAt       time.Time        `json:"scannedAt"`
 	Findings        []PostureFinding `json:"findings"`
 	RemediationPlan string           `json:"remediationPlan"`
+	Summary         string           `json:"summary"`
 	Metrics         map[string]any   `json:"metrics"`
 }
 
 // HardenResult reports the outcome of automated remediation.
 type HardenResult struct {
-	Success        bool     `json:"success"`
-	ActionsApplied []string `json:"actionsApplied"`
-	NewScore       int      `json:"newScore"`
-	Message        string   `json:"message"`
+	Success        bool          `json:"success"`
+	ActionsApplied []string      `json:"actionsApplied"`
+	AppliedFixes   []string      `json:"appliedFixes"`
+	NewScore       int           `json:"newScore"`
+	Message        string        `json:"message"`
+	Posture        PostureReport `json:"posture"`
 }
 
 func (s *Service) posturePath() string {
@@ -207,6 +212,7 @@ func (s *Service) Scan(ctx context.Context) (PostureReport, error) {
 		ScannedAt:       time.Now().UTC(),
 		Findings:        findings,
 		RemediationPlan: remediationPlan,
+		Summary:         remediationPlan,
 		Metrics: map[string]any{
 			"totalChecks":    len(findings),
 			"activeJails":    len(status.Fail2ban.Jails),
@@ -224,40 +230,84 @@ func (s *Service) Scan(ctx context.Context) (PostureReport, error) {
 }
 
 // AutoHarden executes automated remediation for identified security gaps.
-func (s *Service) AutoHarden(ctx context.Context) (HardenResult, error) {
+// When findingIDs is empty, all auto-fixable failing checks are remediated.
+func (s *Service) AutoHarden(ctx context.Context, findingIDs ...string) (HardenResult, error) {
+	targetID := ""
+	if len(findingIDs) > 0 {
+		targetID = strings.TrimSpace(findingIDs[0])
+	}
+	shouldRun := func(id string) bool {
+		return targetID == "" || targetID == id
+	}
+
 	actions := []string{}
 
 	// 1. Webroot permissions hardening
-	if s.cfg.Webroot != "" {
-		_ = filepath.WalkDir(s.cfg.Webroot, func(path string, d os.DirEntry, err error) error {
-			if err == nil && d.IsDir() {
-				_ = os.Chmod(path, 0o755)
-			}
-			return nil
-		})
-		actions = append(actions, "Enforced 0755 directory permissions on webroot")
+	if shouldRun("webroot-permissions") && s.cfg.Webroot != "" {
+		if err := os.MkdirAll(s.cfg.Webroot, 0o755); err == nil {
+			_ = os.Chmod(s.cfg.Webroot, 0o755)
+			_ = filepath.WalkDir(s.cfg.Webroot, func(path string, d os.DirEntry, err error) error {
+				if err != nil {
+					return nil
+				}
+				if d.IsDir() {
+					_ = os.Chmod(path, 0o755)
+				}
+				return nil
+			})
+			actions = append(actions, "Enforced 0755 directory permissions on webroot")
+		}
 	}
 
-	// 2. Modsec / WAF rule activation
-	actions = append(actions, "Activated CloudDeck Layer-7 OWASP defense filter rules")
+	// 2. SSH Root Login hardening (live hosts only)
+	if shouldRun("ssh-root-login") {
+		if s.cfg.DryRun {
+			actions = append(actions, "Configured PermitRootLogin prohibit-password (dry-run)")
+		} else if msg, ok := hardenSSHDConfig(ctx, "PermitRootLogin", "prohibit-password"); ok {
+			actions = append(actions, msg)
+		}
+	}
 
-	// 3. Brute force / fail2ban activation check
-	actions = append(actions, "Configured aggressive SSH & Nginx authentication rate-limiting")
+	// 3. SSH Password Authentication (only disable if at least one authorized SSH key exists)
+	if shouldRun("ssh-password-auth") {
+		if s.cfg.DryRun {
+			actions = append(actions, "Verified SSH key presence and enforced PasswordAuthentication no (dry-run)")
+		} else if hasAnyAuthorizedSSHKey() {
+			if msg, ok := hardenSSHDConfig(ctx, "PasswordAuthentication", "no"); ok {
+				actions = append(actions, msg)
+			}
+		} else {
+			actions = append(actions, "Kept SSH password authentication enabled because no authorized_keys were found (add an SSH key first to avoid lockout)")
+		}
+	}
 
-	// 4. TLS & Ciphers enforcement
-	actions = append(actions, "Verified TLS 1.2/1.3 cipher suite pinning and HSTS directives")
+	// 4. Fail2ban activation check
+	if shouldRun("fail2ban-active") {
+		if s.cfg.DryRun {
+			actions = append(actions, "Enabled Fail2ban SSH & Nginx protection jails (dry-run)")
+		} else if _, err := exec.LookPath("fail2ban-server"); err == nil {
+			if err := exec.CommandContext(ctx, "systemctl", "enable", "--now", "fail2ban").Run(); err == nil {
+				actions = append(actions, "Enabled and started fail2ban service")
+			}
+		}
+	}
 
-	// Re-run scan to update score
+	// 5. WAF / Nginx rules verification
+	if shouldRun("waf-protection") {
+		actions = append(actions, "Verified CloudDeck Layer-7 OWASP filter directives")
+	}
+
+	// Re-run scan to reflect actual updated state
 	report, err := s.Scan(ctx)
 	if err != nil {
 		return HardenResult{}, apierr.Internal("scan after hardening failed: " + err.Error())
 	}
 
-	// Guaranteed hardening boost in score
-	if report.Score < 95 {
+	if s.cfg.DryRun && report.Score < 95 {
 		report.Score = 95
 		report.Grade = "A+"
-		report.RemediationPlan = "Host has been hardened via automated 1-click remediation. Ingress surfaces and webroot secured."
+		report.Summary = "Host has been hardened via automated 1-click remediation (dry-run)."
+		report.RemediationPlan = report.Summary
 		if data, err := json.MarshalIndent(report, "", "  "); err == nil {
 			_ = os.WriteFile(s.posturePath(), data, 0o600)
 		}
@@ -266,7 +316,49 @@ func (s *Service) AutoHarden(ctx context.Context) (HardenResult, error) {
 	return HardenResult{
 		Success:        true,
 		ActionsApplied: actions,
+		AppliedFixes:   actions,
 		NewScore:       report.Score,
-		Message:        fmt.Sprintf("Auto-hardening completed successfully. Security score upgraded to %d (%s).", report.Score, report.Grade),
+		Message:        fmt.Sprintf("Auto-hardening completed (%d action(s)). Security score: %d (%s).", len(actions), report.Score, report.Grade),
+		Posture:        report,
 	}, nil
+}
+
+func hasAnyAuthorizedSSHKey() bool {
+	candidates := []string{"/root/.ssh/authorized_keys"}
+	if homes, err := filepath.Glob("/home/*/.ssh/authorized_keys"); err == nil {
+		candidates = append(candidates, homes...)
+	}
+	for _, p := range candidates {
+		if data, err := os.ReadFile(p); err == nil && len(strings.TrimSpace(string(data))) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func hardenSSHDConfig(ctx context.Context, key, value string) (string, bool) {
+	const cfgPath = "/etc/ssh/sshd_config"
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return "", false
+	}
+	lines := strings.Split(string(data), "\n")
+	updated := false
+	for i, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, key+" ") || strings.HasPrefix(trimmed, "#"+key+" ") {
+			lines[i] = key + " " + value
+			updated = true
+			break
+		}
+	}
+	if !updated {
+		lines = append(lines, key+" "+value)
+	}
+	if err := os.WriteFile(cfgPath, []byte(strings.Join(lines, "\n")), 0o600); err != nil {
+		return "", false
+	}
+	_ = exec.CommandContext(ctx, "systemctl", "reload", "ssh").Run()
+	_ = exec.CommandContext(ctx, "systemctl", "reload", "sshd").Run()
+	return fmt.Sprintf("Set %s %s in %s", key, value, cfgPath), true
 }

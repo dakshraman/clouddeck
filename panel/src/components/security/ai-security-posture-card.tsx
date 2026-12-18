@@ -23,11 +23,13 @@ import {
   Wrench,
 } from "lucide-react";
 
-export function AiSecurityPostureCard() {
+export function AiSecurityPostureCard({ onHardened }: { onHardened?: () => void }) {
   const [posture, setPosture] = useState<SecurityPosture | null>(null);
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
   const [hardening, setHardening] = useState(false);
+  const [fixingId, setFixingId] = useState<string | null>(null);
+  const [lastActions, setLastActions] = useState<string[]>([]);
 
   const loadPosture = useCallback(async (isScan = false) => {
     if (isScan) setScanning(true);
@@ -94,16 +96,35 @@ export function AiSecurityPostureCard() {
     void loadPosture(false);
   }, [loadPosture]);
 
-  async function handleAutoHarden() {
-    setHardening(true);
+  async function handleAutoHarden(findingId?: string) {
+    if (findingId) {
+      setFixingId(findingId);
+    } else {
+      setHardening(true);
+    }
     try {
-      const res = await apiPost<HardenResponse>("/api/security/harden", {});
-      toast.success(res.message || "Host automated security hardening completed");
-      await loadPosture(false);
+      const res = await apiPost<HardenResponse>(
+        "/api/security/harden",
+        findingId ? { findingId } : {},
+      );
+      const actions = res.actionsApplied ?? res.appliedFixes ?? [];
+      setLastActions(actions);
+      if (res.posture) {
+        setPosture(res.posture);
+      } else {
+        await loadPosture(true);
+      }
+      onHardened?.();
+      toast.success("Security hardening complete", {
+        description: res.message || (actions.length > 0 ? actions[0] : "Host automated security hardening completed."),
+      });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to apply security hardening.");
+      toast.error("Security hardening failed", {
+        description: err instanceof Error ? err.message : "Failed to apply security hardening.",
+      });
     } finally {
       setHardening(false);
+      setFixingId(null);
     }
   }
 
@@ -171,7 +192,7 @@ export function AiSecurityPostureCard() {
                   Host Compliance &amp; Hardening Level
                 </span>
                 <p className="text-sm font-medium text-foreground">
-                  {posture?.summary || "All evaluated host security parameters are verified."}
+                  {posture?.remediationPlan || posture?.summary || "All evaluated host security parameters are verified."}
                 </p>
                 {posture?.scannedAt && (
                   <p className="text-[11px] text-muted-foreground pt-0.5">
@@ -194,20 +215,28 @@ export function AiSecurityPostureCard() {
                 Evaluated Security Rules ({posture?.findings?.length || 0})
               </span>
               <div className="space-y-2">
-                {posture?.findings?.map((f) => (
+                {lastActions.length > 0 ? (
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3.5 py-2.5 text-xs text-foreground">
+                    <span className="font-medium text-emerald-700 dark:text-emerald-400">
+                      Actions applied:
+                    </span>{" "}
+                    {lastActions.join(" · ")}
+                  </div>
+                ) : null}
+                {posture?.findings?.map((f) => {
+                  const isPassed = f.passed === true || f.severity === "pass";
+                  return (
                   <div
                     key={f.id}
                     className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-border/60 bg-card p-3.5"
                   >
                     <div className="flex items-start gap-3 min-w-0 flex-1">
-                      {f.severity === "pass" ? (
+                      {isPassed ? (
                         <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 shrink-0" />
-                      ) : f.severity === "warning" ? (
-                        <AlertTriangle size={16} className="text-amber-500 mt-0.5 shrink-0" />
                       ) : f.severity === "critical" ? (
                         <AlertCircle size={16} className="text-red-500 mt-0.5 shrink-0" />
                       ) : (
-                        <Info size={16} className="text-blue-500 mt-0.5 shrink-0" />
+                        <AlertTriangle size={16} className="text-amber-500 mt-0.5 shrink-0" />
                       )}
 
                       <div className="space-y-0.5 min-w-0 flex-1">
@@ -215,21 +244,19 @@ export function AiSecurityPostureCard() {
                           <span className="text-xs font-medium text-foreground">{f.title}</span>
                           <Badge
                             variant={
-                              f.severity === "pass"
+                              isPassed
                                 ? "green"
-                                : f.severity === "warning"
-                                ? "amber"
                                 : f.severity === "critical"
                                 ? "red"
-                                : "neutral"
+                                : "amber"
                             }
                             className="text-[10px] capitalize"
                           >
-                            {f.severity}
+                            {isPassed ? "passed" : f.severity}
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">{f.description}</p>
-                        {f.remediation && (
+                        {!isPassed && f.remediation && (
                           <p className="text-[11px] text-amber-500/90 font-mono pt-0.5">
                             Fix: {f.remediation}
                           </p>
@@ -237,14 +264,14 @@ export function AiSecurityPostureCard() {
                       </div>
                     </div>
 
-                    {f.autoFixable && (
+                    {!isPassed && f.autoFixable && (
                       <div className="shrink-0 self-end sm:self-center">
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => void handleAutoHarden()}
-                          loading={hardening}
-                          disabled={hardening}
+                          onClick={() => void handleAutoHarden(f.id)}
+                          loading={hardening || fixingId === f.id}
+                          disabled={hardening || fixingId !== null}
                           className="h-7 text-xs gap-1"
                         >
                           <Wrench size={12} />
@@ -253,7 +280,8 @@ export function AiSecurityPostureCard() {
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </>

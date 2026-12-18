@@ -161,7 +161,7 @@ export function SecurityView() {
       />
 
       <div className="grid gap-6">
-        <AiSecurityPostureCard />
+        <AiSecurityPostureCard onHardened={() => void load()} />
 
         <Card>
           <CardHeader>

@@ -40,7 +40,14 @@ func (s *Server) handleHardenSecurity(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := s.security.AutoHarden(r.Context())
+	var req struct {
+		FindingID string `json:"findingId"`
+	}
+	if r.Body != nil {
+		_ = decodeBody(w, r, &req)
+	}
+
+	result, err := s.security.AutoHarden(r.Context(), req.FindingID)
 	if err != nil {
 		writeError(w, err)
 		return
