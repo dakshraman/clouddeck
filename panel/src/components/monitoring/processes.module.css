@@ -1,0 +1,64 @@
+.container {
+  container-type: inline-size;
+}
+
+@container (max-width: 839px) {
+  .table,
+  .table tbody {
+    display: block;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 14px 16px;
+  }
+
+  .table td {
+    padding: 0;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .table td[colspan] {
+    grid-column: 1 / -1;
+  }
+  .table td:nth-child(2) {
+    grid-area: 1 / 1 / 2 / 3;
+    max-width: none;
+  }
+  .table td:nth-child(6) {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .table td:nth-child(4) {
+    grid-column: 1;
+  }
+  .table td:nth-child(5) {
+    grid-column: 2 / -1;
+  }
+  .table td:nth-child(5) > div {
+    justify-content: start;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .table td:first-child:not([colspan])::before {
+    content: "PID ";
+  }
+  .table td:nth-child(4)::before {
+    content: "CPU ";
+  }
+  .table td:nth-child(5) > div::before {
+    content: "RAM";
+    font-size: 12px;
+  }
+}

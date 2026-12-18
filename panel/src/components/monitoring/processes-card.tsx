@@ -1,3 +1,4 @@
+import styles from "./processes.module.css";
 import type { ProcessInfo, ProcessListResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -83,8 +84,8 @@ export function ProcessesCard({
       ) : null}
 
       {data ? (
-        <div className="overflow-x-auto border-t border-border">
-          <table aria-label="Top processes" className="w-full min-w-[840px] text-sm">
+        <div className={cn(styles.container, "overflow-x-auto border-t border-border")}>
+          <table aria-label="Top processes" className={cn(styles.table, "w-full text-sm")}>
             <thead>
               <tr className="border-b border-border text-left text-[11px] text-muted-foreground">
                 <th scope="col" className="w-20 px-5 py-3 font-medium">

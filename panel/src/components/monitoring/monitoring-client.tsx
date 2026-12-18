@@ -19,11 +19,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { StatCard } from "@/components/stat-card";
+import { ResourceTrend } from "./resource-trend";
 import { ProcessesCard, type ProcessSort } from "@/components/monitoring/processes-card";
 import { ServiceCard } from "@/components/monitoring/service-card";
-import { formatBytes, percentOf, usageTone } from "@/components/format";
-import { Activity, Cpu, HardDrive, MemoryStick, Power, Server } from "lucide-react";
+import { formatBytes, percentOf } from "@/components/format";
+import { Activity, Cpu, HardDrive, MemoryStick, Power, Server, RefreshCw, Pause, Play } from "lucide-react";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -40,7 +40,17 @@ function formatUptime(seconds: number): string {
 }
 
 export function MonitoringClient() {
-  const [system, setSystem] = useState<SystemInfo | null>(null);
+  const [samples, setSamples] = useState<{ time: number; system: SystemInfo }[]>([]);
+  const latest = samples.at(-1);
+  const system = latest?.system;
+  const [minutes, setMinutes] = useState(1);
+  const history = samples.filter((s) => latest && latest.time - s.time <= minutes * 60000);
+  const [paused, setPaused] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [servicesFailed, setServicesFailed] = useState(false);
+  const [processFailed, setProcessFailed] = useState(false);
+  const [stoppedOnly, setStoppedOnly] = useState(false);
+  const systemRequest = useRef(0);
   const [services, setServices] = useState<AgentService[] | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [processes, setProcesses] = useState<ProcessListResponse | null>(null);
@@ -58,18 +68,24 @@ export function MonitoringClient() {
   const pollInFlight = useRef(false);
   const processRequest = useRef(0);
 
-  const load = useCallback(async (options?: { silent?: boolean }) => {
-    if (!options?.silent) {
-      setState("loading");
-    }
+  const load = useCallback(async () => {
+    const request = ++systemRequest.current;
 
     const [systemResult, servicesResult] = await Promise.allSettled([
       apiFetch<SystemInfo>("/api/system"),
       apiFetch<ServiceListResponse>("/api/services"),
     ]);
 
+    if (request !== systemRequest.current) return;
     if (systemResult.status === "fulfilled") {
-      setSystem(systemResult.value);
+      const time = Date.now();
+      const system = systemResult.value;
+      setSamples((prev) => [
+        ...prev.filter(
+          (s) => s.system.hostname === system.hostname && time - s.time <= 300000 && time > s.time,
+        ),
+        { time, system },
+      ]);
       setState("ready");
       toast.dismiss("monitoring-system-error");
     } else {
@@ -81,20 +97,16 @@ export function MonitoringClient() {
         id: "monitoring-system-error",
         action: { label: "Retry", onClick: () => void load() },
       });
-      if (!options?.silent) {
-        setSystem(null);
-        setState("error");
-      }
+      setState("error");
     }
 
+    setServicesFailed(servicesResult.status === "rejected");
     if (servicesResult.status === "fulfilled") {
       setServices(servicesResult.value.services);
       toast.dismiss("monitoring-services-error");
     } else {
       const msg =
-        servicesResult.reason instanceof Error
-          ? servicesResult.reason.message
-          : "Failed to load services";
+        servicesResult.reason instanceof Error ? servicesResult.reason.message : "Failed to load services";
       toast.error(msg, {
         id: "monitoring-services-error",
         action: { label: "Retry", onClick: () => void load() },
@@ -102,38 +114,34 @@ export function MonitoringClient() {
     }
   }, []);
 
-  const loadProcesses = useCallback(
-    async (sort: ProcessSort, options?: { silent?: boolean }) => {
-      const requestId = ++processRequest.current;
-      if (!options?.silent) {
-        setProcessLoading(true);
-      }
+  const loadProcesses = useCallback(async (sort: ProcessSort, options?: { silent?: boolean }) => {
+    const requestId = ++processRequest.current;
+    if (!options?.silent) {
+      setProcessLoading(true);
+    }
 
-      try {
-        const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${sort}`);
-        if (requestId !== processRequest.current) return;
-        setProcesses(result);
-        toast.dismiss("monitoring-processes-error");
-      } catch (error) {
-        if (requestId !== processRequest.current) return;
-        toast.error(
-          error instanceof Error ? error.message : "Failed to load processes",
-          {
-            id: "monitoring-processes-error",
-            action: { label: "Retry", onClick: () => void loadProcesses(sort) },
-          },
-        );
-        if (!options?.silent) {
-          setProcesses(null);
-        }
-      } finally {
-        if (requestId === processRequest.current) {
-          setProcessLoading(false);
-        }
+    try {
+      const result = await apiFetch<ProcessListResponse>(`/api/processes?sort=${sort}`);
+      if (requestId !== processRequest.current) return;
+      setProcessFailed(false);
+      setProcesses(result);
+      toast.dismiss("monitoring-processes-error");
+    } catch (error) {
+      if (requestId !== processRequest.current) return;
+      setProcessFailed(true);
+      toast.error(error instanceof Error ? error.message : "Failed to load processes", {
+        id: "monitoring-processes-error",
+        action: { label: "Retry", onClick: () => void loadProcesses(sort) },
+      });
+      if (!options?.silent) {
+        setProcesses(null);
       }
-    },
-    [],
-  );
+    } finally {
+      if (requestId === processRequest.current) {
+        setProcessLoading(false);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     void load();
@@ -143,22 +151,23 @@ export function MonitoringClient() {
     void loadProcesses(processSort);
   }, [loadProcesses, processSort]);
 
+  const refresh = useCallback(async () => {
+    if (pollInFlight.current || actionService) return;
+    pollInFlight.current = true;
+    setRefreshing(true);
+    try {
+      await Promise.allSettled([load(), loadProcesses(processSort, { silent: true })]);
+    } finally {
+      pollInFlight.current = false;
+      setRefreshing(false);
+    }
+  }, [actionService, load, loadProcesses, processSort]);
+
   useEffect(() => {
-    // Pause polling while a service action runs so a stale probe cannot overwrite the
-    // freshly probed state; skip ticks that would overlap the previous poll.
-    if (actionService !== null) return;
-    const timer = setInterval(() => {
-      if (pollInFlight.current) return;
-      pollInFlight.current = true;
-      void Promise.allSettled([
-        load({ silent: true }),
-        loadProcesses(processSort, { silent: true }),
-      ]).finally(() => {
-        pollInFlight.current = false;
-      });
-    }, POLL_INTERVAL_MS);
+    if (paused || actionService) return;
+    const timer = setInterval(refresh, POLL_INTERVAL_MS);
     return () => clearInterval(timer);
-  }, [load, loadProcesses, processSort, actionService]);
+  }, [paused, refresh, actionService]);
 
   async function onRestart(service: AgentService) {
     if (!window.confirm(`Restart ${service.label}? The service may be briefly unavailable.`)) {
@@ -172,7 +181,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} restarted`);
-      await load({ silent: true });
+      await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Restart failed", {
         id: `service-action-${service.name}`,
@@ -199,7 +208,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} stopped`);
-      await load({ silent: true });
+      await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Stop failed");
     } finally {
@@ -215,7 +224,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} started`);
-      await load({ silent: true });
+      await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Start failed", {
         id: `service-action-${service.name}`,
@@ -234,7 +243,7 @@ export function MonitoringClient() {
         method: "POST",
       });
       toast.success(`${service.label} repaired and started`);
-      await load({ silent: true });
+      await load();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Auto-fix failed");
     } finally {
@@ -243,12 +252,9 @@ export function MonitoringClient() {
   }
 
   async function onKill(process: ProcessInfo) {
-    const command =
-      process.command.length > 60 ? `${process.command.slice(0, 60)}…` : process.command;
+    const command = process.command.length > 60 ? `${process.command.slice(0, 60)}…` : process.command;
     if (
-      !window.confirm(
-        `Kill PID ${process.pid} (${command})? It gets SIGTERM, then SIGKILL after 2 seconds.`,
-      )
+      !window.confirm(`Kill PID ${process.pid} (${command})? It gets SIGTERM, then SIGKILL after 2 seconds.`)
     ) {
       return;
     }
@@ -276,7 +282,7 @@ export function MonitoringClient() {
         .then(() => {
           setWaitingBack(false);
           toast.success("Server is back up.", { id: "monitoring-reboot" });
-          void load({ silent: true });
+          void load();
         })
         .catch(() => {
           if (tries >= 90) {
@@ -328,6 +334,12 @@ export function MonitoringClient() {
 
   const memoryPercent = system ? percentOf(system.memory.usedBytes, system.memory.totalBytes) : 0;
   const diskPercent = system ? percentOf(system.disk.usedBytes, system.disk.totalBytes) : 0;
+  const stopped = services?.filter((service) => service.state === "stopped") ?? [];
+  const failed = [
+    state === "error" && "Host",
+    servicesFailed && "Services",
+    processFailed && "Processes",
+  ].filter(Boolean);
   const healthWarnings = [
     system && system.cpu.usagePercent >= 90 ? "CPU usage is above 90%." : null,
     system && memoryPercent >= 90 ? "Memory usage is above 90%." : null,
@@ -353,7 +365,6 @@ export function MonitoringClient() {
     <>
       <PageHeader
         title="Monitoring"
-        description="Host metrics, top processes, and web-stack services, refreshed every 5 seconds."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -363,10 +374,15 @@ export function MonitoringClient() {
               onClick={() => void onRunHealthCheck()}
             >
               <Activity size={13} aria-hidden="true" />
-              {healthChecking ? "Checking…" : "Run Health Check Now"}
+              {healthChecking ? "Checking…" : "Health check"}
             </Button>
             {system && !system.dryRun ? (
-              <Button variant="outline" size="sm" disabled={rebooting || waitingBack} onClick={() => void onRebootServer()}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={rebooting || waitingBack}
+                onClick={() => void onRebootServer()}
+              >
                 <Power size={13} aria-hidden="true" />
                 Reboot server
               </Button>
@@ -382,11 +398,15 @@ export function MonitoringClient() {
               <div className="flex items-center gap-2">
                 <CardTitle>Proactive Health Check</CardTitle>
                 <Badge variant={healthCheck.healthy ? "green" : "amber"}>
-                  {healthCheck.healthy ? "Healthy" : `${healthCheck.findings.length} issue${healthCheck.findings.length === 1 ? "" : "s"}`}
+                  {healthCheck.healthy
+                    ? "Healthy"
+                    : `${healthCheck.findings.length} issue${healthCheck.findings.length === 1 ? "" : "s"}`}
                 </Badge>
               </div>
               <CardDescription className="mt-1">
-                Disk {healthCheck.diskPercent.toFixed(1)}% · Memory {healthCheck.memoryPercent.toFixed(1)}% · Swap {healthCheck.swapPercent.toFixed(1)}% · Checked {new Date(healthCheck.checkedAt).toLocaleTimeString()}
+                Disk {healthCheck.diskPercent.toFixed(1)}% · Memory {healthCheck.memoryPercent.toFixed(1)}% ·
+                Swap {healthCheck.swapPercent.toFixed(1)}% · Checked{" "}
+                {new Date(healthCheck.checkedAt).toLocaleTimeString()}
               </CardDescription>
             </div>
             {healthCheck.alertsDispatched > 0 ? (
@@ -425,66 +445,116 @@ export function MonitoringClient() {
         </Card>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {state === "loading" ? (
-          <>
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-            <Skeleton className="h-32" />
-          </>
-        ) : null}
-
-        {state === "ready" && system ? (
-          <>
-            <StatCard
-              label="CPU"
-              value={`${Math.round(system.cpu.usagePercent)}%`}
-              sub={`${system.cpu.cores} ${system.cpu.cores === 1 ? "core" : "cores"}`}
-              icon={Cpu}
-              progress={system.cpu.usagePercent}
-              tone={usageTone(system.cpu.usagePercent)}
-            />
-            <StatCard
-              label="Memory"
-              value={formatBytes(system.memory.usedBytes)}
-              sub={`of ${formatBytes(system.memory.totalBytes)} · ${Math.round(memoryPercent)}% used`}
-              icon={MemoryStick}
-              progress={memoryPercent}
-              tone={usageTone(memoryPercent)}
-            />
-            <StatCard
-              label="Disk"
-              value={formatBytes(system.disk.usedBytes)}
-              sub={`of ${formatBytes(system.disk.totalBytes)} · ${system.disk.mount}`}
-              icon={HardDrive}
-              progress={diskPercent}
-              tone={usageTone(diskPercent)}
-            />
-            <Card className="p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground">Host</p>
-                <Server size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              </div>
-              <p className="mt-3 truncate font-mono text-lg font-medium text-foreground">
-                {system.hostname}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Server size={16} aria-hidden />
+              <span className="truncate">{system?.hostname ?? "Host resources"}</span>
+              {system?.dryRun && <Badge variant="amber">Dry run</Badge>}
+            </div>
+            {system && (
+              <CardDescription className="break-words">
                 {system.os}
-                {system.agentVersion ? ` · v${system.agentVersion}` : ""}
-              </p>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                {typeof system.uptimeSeconds === "number" ? (
-                  <Badge variant="neutral">Up {formatUptime(system.uptimeSeconds)}</Badge>
-                ) : null}
-                {system.dryRun ? <Badge variant="amber">Dry run</Badge> : null}
-              </div>
-            </Card>
-          </>
-        ) : null}
-      </div>
+                {system.agentVersion && ` · v${system.agentVersion}`}
+                {typeof system.uptimeSeconds === "number" && ` · Up ${formatUptime(system.uptimeSeconds)}`}
+              </CardDescription>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 flex items-center gap-2 text-xs text-muted-foreground">
+              <span
+                className={`size-2 rounded-full ${paused || actionService || failed.length ? "bg-amber-500" : state === "loading" ? "bg-muted-foreground" : "bg-emerald-500"}`}
+              />
+              {paused || actionService
+                ? "Paused"
+                : failed.length
+                  ? "Partial data"
+                  : state === "loading"
+                    ? "Connecting…"
+                    : "Live · 5s"}
+            </span>
+            <div
+              className="flex rounded-lg border border-border p-0.5"
+              role="group"
+              aria-label="Chart window"
+            >
+              {[1, 5].map((n) => (
+                <button
+                  key={n}
+                  aria-pressed={minutes === n}
+                  onClick={() => setMinutes(n)}
+                  className={`rounded-md px-2 py-1 text-xs font-medium ${minutes === n ? "bg-secondary text-secondary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {n}m
+                </button>
+              ))}
+            </div>
+            <Button
+              size="icon-sm"
+              variant="outline"
+              disabled={!!actionService}
+              aria-label={paused ? "Resume updates" : "Pause updates"}
+              title={paused ? "Resume updates" : "Pause updates"}
+              onClick={() => {
+                setPaused(!paused);
+                if (paused) void refresh();
+              }}
+            >
+              {paused ? <Play size={14} /> : <Pause size={14} />}
+            </Button>
+            <Button
+              size="icon-sm"
+              variant="outline"
+              disabled={refreshing || !!actionService || state === "loading"}
+              aria-label="Refresh now"
+              title="Refresh now"
+              onClick={() => void refresh()}
+            >
+              <RefreshCw size={14} className={refreshing ? "motion-safe:animate-spin" : ""} />
+            </Button>
+          </div>
+        </div>
+        {failed.length > 0 && (
+          <p role="status" className="border-t border-border bg-amber-500/10 px-5 py-3 text-sm">
+            Updates failed for {failed.join(", ")}. Previously loaded values may be stale.
+          </p>
+        )}
+        {state === "loading" && <Skeleton className="m-5 h-44" />}
+        {system && (
+          <div className="grid divide-y divide-border border-t border-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            <ResourceTrend
+              label="CPU"
+              icon={Cpu}
+              color="text-blue-600 dark:text-blue-400"
+              detail={`${system.cpu.cores} ${system.cpu.cores === 1 ? "core" : "cores"}`}
+              samples={history.map(({ time, system }) => ({ time, value: system.cpu.usagePercent }))}
+            />
+            <ResourceTrend
+              label="Memory"
+              icon={MemoryStick}
+              color="text-violet-600 dark:text-violet-400"
+              detail={`${formatBytes(system.memory.usedBytes)} of ${formatBytes(system.memory.totalBytes)}`}
+              samples={history.map(({ time, system: { memory } }) => ({
+                time,
+                value: percentOf(memory.usedBytes, memory.totalBytes),
+              }))}
+            />
+            <ResourceTrend
+              label="Disk"
+              icon={HardDrive}
+              color="text-teal-600 dark:text-teal-400"
+              detail={`${formatBytes(system.disk.usedBytes)} of ${formatBytes(system.disk.totalBytes)} · ${system.disk.mount}`}
+              samples={history.map(({ time, system: { disk } }) => ({
+                time,
+                value: percentOf(disk.usedBytes, disk.totalBytes),
+              }))}
+            />
+          </div>
+        )}
+      </Card>
 
-      <div className="mt-8">
+      <div className="mt-6">
         <ProcessesCard
           data={processes}
           loading={processLoading}
@@ -495,14 +565,37 @@ export function MonitoringClient() {
         />
       </div>
 
-      <div className="mb-4 mt-8">
-        <CardTitle>Services</CardTitle>
-        <CardDescription>
-          Web-stack services probed by the agent. Restarts are audited.
-        </CardDescription>
+      <div className="mb-4 mt-8 flex flex-wrap items-center justify-between gap-3" id="services">
+        <div>
+          <CardTitle>Services</CardTitle>
+          <CardDescription>Service restarts are audited.</CardDescription>
+        </div>
+        {!!services?.length && (
+          <div className="flex gap-1">
+            <Button
+              size="sm"
+              variant={stoppedOnly ? "ghost" : "secondary"}
+              aria-pressed={!stoppedOnly}
+              onClick={() => setStoppedOnly(false)}
+            >
+              All ({services.length})
+            </Button>
+            <Button
+              size="sm"
+              variant={stoppedOnly ? "secondary" : "ghost"}
+              aria-pressed={stoppedOnly}
+              onClick={() => setStoppedOnly(true)}
+            >
+              Stopped ({stopped.length})
+            </Button>
+          </div>
+        )}
       </div>
+      {stoppedOnly && !stopped.length && !!services?.length && (
+        <p className="text-sm text-muted-foreground">No stopped services reported.</p>
+      )}
 
-      {services === null ? (
+      {services === null && !servicesFailed ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           <Skeleton className="h-48" />
           <Skeleton className="h-48" />
@@ -520,7 +613,7 @@ export function MonitoringClient() {
 
       {services && services.length > 0 ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {services.map((service) => (
+          {(stoppedOnly ? stopped : services).map((service) => (
             <ServiceCard
               key={service.name}
               service={service}
