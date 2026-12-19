@@ -49,10 +49,7 @@ Parameters:
 }
 
 # --- Terminal Output Helpers --------------------------------------------------
-# Safe for Windows PowerShell 5.1, PowerShell 7, Windows Terminal, VS Code, and classic conhost.
-# Strictly emits column-0 flush lines using `r + ESC[1G + CursorLeft discipline.
-# Completely immune to staircase drift across all terminals and ConPTY raw modes.
-
+# Output is append-only so wrapped lines stay intact in ConPTY.
 $isModernConsole = [bool]($env:WT_SESSION -or $env:TERM_PROGRAM -or $env:ALACRITTY_WINDOW_ID -or $env:GHOSTTY_RESOURCES_DIR)
 
 if ($isModernConsole) {
@@ -81,19 +78,10 @@ function Write-OpenLine {
         [ConsoleColor]$Color = [ConsoleColor]::White,
         [switch]$NoNewline
     )
-    try {
-        if ([Console]::CursorLeft -gt 0) {
-            [Console]::CursorLeft = 0
-        }
-    } catch {}
-
-    $esc = [char]27
-    $flushLeft = "`r$esc[1G"
-
-    if ($NoNewline) {
-        Write-Host "$flushLeft$Text" -ForegroundColor $Color -NoNewline
+    if ($env:NO_COLOR -or [Console]::IsOutputRedirected -or $env:TERM -eq "dumb") {
+        Write-Host $Text -NoNewline:$NoNewline
     } else {
-        Write-Host "$flushLeft$Text`r" -ForegroundColor $Color
+        Write-Host $Text -ForegroundColor $Color -NoNewline:$NoNewline
     }
 }
 
@@ -118,16 +106,16 @@ function Write-Err([string]$msg) {
 }
 
 function Write-Banner {
+    Write-OpenLine "  CloudDeck installer  /  Windows + WSL 2" -Color Cyan
+}
+
+function Write-Completion([string]$Action) {
     Write-OpenLine ""
-    Write-OpenLine "   ██████╗██╗      ██████╗ ██╗   ██╗██████╗ ██████╗ ███████╗ ██████╗██╗  ██╗" -Color Cyan
-    Write-OpenLine "  ██╔════╝██║     ██╔═══██╗██║   ██║██╔══██╗██╔══██╗██╔════╝██╔════╝██║ ██╔╝" -Color Cyan
-    Write-OpenLine "  ██║     ██║     ██║   ██║██║   ██║██║  ██║██║  ██║█████╗  ██║     █████╔╝ " -Color Cyan
-    Write-OpenLine "  ██║     ██║     ██║   ██║██║   ██║██║  ██║██║  ██║██╔══╝  ██║     ██╔═██╗ " -Color Cyan
-    Write-OpenLine "  ╚██████╗███████╗╚██████╔╝╚██████╔╝██████╔╝██████╔╝███████╗╚██████╗██║  ██╗" -Color Cyan
-    Write-OpenLine "   ╚═════╝╚══════╝ ╚═════╝  ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝╚═╝  ╚═╝" -Color Cyan
-    Write-OpenLine ""
-    Write-OpenLine "    CLOUDDECK   The Modern, Lightweight cPanel Alternative" -Color Yellow
-    Write-OpenLine "  Windows & WSL 2 Local Development Suite" -Color DarkGray
+    Write-OpenLine "  CloudDeck  /  $Action complete" -Color Cyan
+    Write-OpenLine "  Panel     http://localhost:$PanelPort"
+    Write-OpenLine "  Profile   $Profile"
+    Write-OpenLine "  WSL       $targetDistro"
+    Write-OpenLine "  Run clouddeck open or clouddeck status"
     Write-OpenLine ""
 }
 
@@ -382,9 +370,9 @@ function Get-ExistingCloudDeckInstall([string]$DistroName) {
     if (-not $DistroName) { return @{ IsInstalled = $false } }
     try {
         $checkCmd = 'if [ -d /opt/clouddeck ] || [ -f /etc/clouddeck/panel.env ] || [ -f /opt/clouddeck/bin/clouddeck ] || [ -f /opt/clouddeck/.clouddeck-version ] || [ -f /opt/clouddeck/.clouddeck-install ]; then ' +
-                    '_v=$(cat /opt/clouddeck/.clouddeck-version 2>/dev/null || echo "0.7.5"); ' +
+                    '_v=$(cat /opt/clouddeck/.clouddeck-version 2>/dev/null || echo "0.7.6"); ' +
                     '_p=$(grep -E "^PORT=" /etc/clouddeck/panel.env 2>/dev/null | cut -d= -f2 || echo "2083"); ' +
-                    '_prof=$(grep -E "^PROFILE=" /opt/clouddeck/.clouddeck-install 2>/dev/null | cut -d= -f2 || echo "recommended"); ' +
+                    '_prof=$(grep -E "^PROFILE=(recommended|fast|custom|minimal)$" /opt/clouddeck/.clouddeck-install 2>/dev/null | tail -n1 | cut -d= -f2 || echo "recommended"); ' +
                     'echo "$_v|$_p|$_prof"; ' +
                     'fi'
         $res = (wsl.exe -d $DistroName -u root bash -c $checkCmd 2>$null)
@@ -393,7 +381,7 @@ function Get-ExistingCloudDeckInstall([string]$DistroName) {
             if ($trimmed) {
                 $parts = $trimmed.Split('|')
                 $pVal = if ($parts.Length -gt 1 -and $parts[1] -match '^\d+$') { [int]$parts[1] } else { 2083 }
-                $profVal = if ($parts.Length -gt 2 -and $parts[2]) { $parts[2] } else { "recommended" }
+                $profVal = if ($parts.Length -gt 2 -and $parts[2] -cmatch "^(recommended|fast|custom|minimal)$") { $parts[2] } else { "recommended" }
                 return @{
                     IsInstalled = $true
                     Version     = $parts[0]
@@ -426,7 +414,7 @@ function Ensure-PortsAvailable([int]$Port = 2083, [string]$DistroName = "", [has
         
         if (-not $Yes) {
             Write-OpenLine "  $gArrow Enter an alternate port or press Enter for automatic fallback:" -Color Cyan
-            $pIn = Read-Host "`r  $gBullet Web Panel Port [suggested free: $suggested]"
+            $pIn = Read-Host "  $gBullet Web Panel Port [suggested free: $suggested]"
             if ($pIn -match "^\d+$") {
                 $candidate = [int]$pIn
                 $candUsage = Get-PortUsageDetails -Port $candidate -DistroName $DistroName
@@ -469,30 +457,12 @@ function Prompt-InteractiveOptions {
         }
     }
 
-    Write-OpenLine ""
-    Write-OpenLine "  System Environment:" -Color Cyan
-    Write-OpenLine "    ● Host OS:             Windows 10/11" -Color Gray
-    Write-OpenLine "    ● WSL 2 Distribution:  $DistroName" -Color Gray
-    Write-OpenLine "    ● Target Ports:        Web Panel: $Port  |  Agent Daemon: 9090" -Color Gray
-    Write-OpenLine ""
-    Write-OpenLine "  Choose Installation Profile:" -Color Yellow
-    Write-OpenLine ""
-    Write-OpenLine "  $gRadioOn [1] Recommended Full LEMP Stack (Default)" -Color Yellow
-    Write-OpenLine "        $gBullet Next.js 16 Panel, Go Agent & Windows CLI" -Color DarkGray
-    Write-OpenLine "        $gBullet Nginx Web Server + MariaDB Database" -Color DarkGray
-    Write-OpenLine "        $gBullet Multi-PHP Coexistence (8.1, 8.2, 8.3, 8.4)" -Color DarkGray
-    Write-OpenLine "        $gBullet Node.js 22 LTS Runtime & npm" -Color DarkGray
-    Write-OpenLine "        $gBullet Local Root CA in Windows Store for Green Padlocks (*.local)" -Color DarkGray
-    Write-OpenLine ""
-    Write-OpenLine "  $gRadioOff [2] Fast Core Development Suite" -Color Gray
-    Write-OpenLine "        $gBullet Next.js 16 Panel, Go Agent & Windows CLI" -Color DarkGray
-    Write-OpenLine "        $gBullet Nginx Web Server + MariaDB + PHP 8.4 + Node.js 22 LTS" -Color DarkGray
-    Write-OpenLine ""
-    Write-OpenLine "  $gRadioOff [3] Minimal Deck Only" -Color Gray
-    Write-OpenLine "        $gBullet Panel, Agent and CLI only (Bring your own hosting stack)" -Color DarkGray
-    Write-OpenLine ""
+    Write-OpenLine "  Choose a profile" -Color Cyan
+    Write-OpenLine "  1  Recommended   Full stack with multiple PHP versions"
+    Write-OpenLine "  2  Fast          Core web stack"
+    Write-OpenLine "  3  Minimal       Panel, agent and CLI"
 
-    $choice = Read-Host "`r  $gArrow Enter choice [1-3] (default: 1)"
+    $choice = Read-Host "  $gArrow Enter choice [1-3] (default: 1)"
     $chosenProfile = $CurrentProfile
     switch ($choice.Trim()) {
         "2" {
@@ -510,7 +480,7 @@ function Prompt-InteractiveOptions {
     }
 
     $chosenPort = $Port
-    $portIn = Read-Host "`r  $gArrow CloudDeck Web Panel Port [$Port]"
+    $portIn = Read-Host "  $gArrow CloudDeck Web Panel Port [$Port]"
     if ($portIn -match "^\d+$") {
         $candidate = [int]$portIn
         if (Test-PortInUse $candidate -and $candidate -ne $chosenPort) {
@@ -525,11 +495,11 @@ function Prompt-InteractiveOptions {
     $chosenUser = $User
     $chosenPass = $Pass
     if (-not $chosenUser) {
-        $cfgAdmin = Read-Host "`r  $gBullet Configure Initial Admin Account? [y/N]"
+        $cfgAdmin = Read-Host "  $gBullet Configure Initial Admin Account? [y/N]"
         if ($cfgAdmin -match "^[yY]") {
-            $uIn = Read-Host "`r    $gBullet Admin Username [admin]"
+            $uIn = Read-Host "    $gBullet Admin Username [admin]"
             $chosenUser = if ($uIn -and $uIn.Trim()) { $uIn.Trim() } else { "admin" }
-            $pIn = Read-Host "`r    $gBullet Admin Password (leave blank to auto-generate)"
+            $pIn = Read-Host "    $gBullet Admin Password (leave blank to auto-generate)"
             $chosenPass = if ($pIn) { $pIn } else { "" }
         }
     }
@@ -556,6 +526,9 @@ function Install-CloudDeckInsideWSL {
 
     Write-Step "Provisioning CloudDeck via Unified Installer inside WSL ($DistroName)..."
 
+    if ($SelectedProfile -cnotmatch '^(recommended|fast|custom|minimal)$') {
+        throw "Invalid CloudDeck profile"
+    }
     $installFlags = "--yes --panel-port $Port --profile $SelectedProfile"
     if ($VersionTag -and $VersionTag -ne "latest") {
         $installFlags += " --version $VersionTag"
@@ -571,21 +544,21 @@ function Install-CloudDeckInsideWSL {
 #!/bin/bash
 set -e
 export DEBIAN_FRONTEND=noninteractive
-stty onlcr 2>/dev/null || true
+export CLOUDDECK_WINDOWS_INSTALLER=1 NEEDRESTART_MODE=a
+exec </dev/null
 
-if ! command -v curl >/dev/null 2>&1 || ! command -v ca-certificates >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
+if ! command -v curl >/dev/null 2>&1 || ! test -s /etc/ssl/certs/ca-certificates.crt >/dev/null 2>&1 || ! command -v openssl >/dev/null 2>&1; then
   echo "  • Synchronizing package manager inside WSL ($DistroName)..."
   apt-get update -o Acquire::Retries=3 -o DPkg::Lock::Timeout=60
   echo "  • Installing base prerequisites (curl, ca-certificates, openssl)..."
   apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 curl ca-certificates openssl libatomic1
 fi
-
-echo "  • Launching CloudDeck Universal Installer inside WSL ($DistroName)..."
-INSTALLER_URL='https://clouddeck.dakshraman.in/install.sh'
-if ! curl -fsSL "`$INSTALLER_URL" | bash -s -- $installFlags; then
-  echo "  • Primary CDN mirror unavailable, fetching from GitHub repository..."
-  curl -fsSL "https://raw.githubusercontent.com/dakshraman/clouddeck/main/scripts/install.sh" | bash -s -- $installFlags
-fi
+echo "  Downloading CloudDeck installer..."
+installer=`$(mktemp)
+trap 'rm -f "`$installer"' EXIT
+curl -fsSL --max-time 60 https://clouddeck.dakshraman.in/install.sh -o "`$installer" ||
+  curl -fsSL --max-time 60 https://raw.githubusercontent.com/dakshraman/clouddeck/main/scripts/install.sh -o "`$installer"
+bash "`$installer" $installFlags
 "@
 
     $tempScript = [System.IO.Path]::GetTempFileName()
@@ -594,13 +567,13 @@ fi
 
     try {
         $tempScriptLinux = (wsl.exe -d $DistroName wslpath -u ($tempScript.Replace('\', '/'))).Trim()
-        $wslSetupCmd = "stty onlcr 2>/dev/null || true; cat '$tempScriptLinux' > /tmp/clouddeck-setup.sh && chmod +x /tmp/clouddeck-setup.sh && /tmp/clouddeck-setup.sh"
+        $wslSetupCmd = "bash '$tempScriptLinux'"
         
         # Stream live output from WSL into console in real time without capturing into pipeline
         & wsl.exe -d $DistroName -u root bash -c $wslSetupCmd 2>&1 | ForEach-Object {
             $line = $_.ToString().TrimEnd("`r`n")
             if ($line.Trim()) {
-                Write-OpenLine "  $line"
+                Write-OpenLine $line
             }
         }
 
@@ -619,7 +592,7 @@ fi
 
     if ($User -and $Pass) {
         Write-Step "Configuring initial administrator account '$User'..."
-        $adminCmd = "CLOUDDECK_NEW_PASSWORD='$Pass' /opt/clouddeck/bin/clouddeck-cli passwd '$User' 2>/dev/null || /opt/clouddeck/bin/clouddeck user add '$User' 2>/dev/null || true"
+        $adminCmd = "exec </dev/null; CLOUDDECK_NEW_PASSWORD='$Pass' /opt/clouddeck/bin/clouddeck-cli passwd '$User' 2>/dev/null || /opt/clouddeck/bin/clouddeck user add '$User' 2>/dev/null || true"
         $null = & wsl.exe -d $DistroName -u root bash -c $adminCmd 2>$null
         Write-Success "Admin credentials configured."
     }
@@ -710,13 +683,43 @@ function Install-WindowsCLI([string]$DistroName, [int]$Port) {
 
     # Write clouddeck.ps1 (Native Windows PowerShell CLI router for WSL 2)
     $ps1Content = @'
+# CloudDeck Windows Native CLI (WSL 2 Integration)
+# Automatically forwards commands into CloudDeck running inside WSL 2
+# Usage:
+#   clouddeck status [--json]
+#   clouddeck doctor [--fix]
+#   clouddeck open
+#   clouddeck restart [service]
+#   clouddeck logs [service] [-f]
+#   clouddeck site ...
+#   clouddeck app ...
+#   clouddeck db ...
+#   clouddeck cache ...
+#   clouddeck ssl ...
+#   clouddeck backup ...
+#   clouddeck fleet ...
+#   clouddeck security ...
+#   clouddeck user ...
+#   clouddeck wsl
+#   clouddeck version [--json]
+
+# Note: Do not declare [CmdletBinding()] here so PowerShell does NOT intercept
+# command-line flags (e.g. -f, --json, --fix, --version, -v) as unknown script parameters!
 $Arguments = @($args)
+
 $ErrorActionPreference = "Continue"
 
-function Write-Line([string]$Text = "", [ConsoleColor]$Color = [ConsoleColor]::White) {
-    try { if ([Console]::CursorLeft -gt 0) { [Console]::CursorLeft = 0 } } catch {}
-    $esc = [char]27
-    Write-Host ("`r$esc[1G" + $Text + "`r") -ForegroundColor $Color
+try {
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding          = [System.Text.Encoding]::UTF8
+} catch {}
+
+function Write-Line([string]$Text = "", [ConsoleColor]$Color = [ConsoleColor]::Gray) {
+    if ([Console]::IsOutputRedirected -or (Test-Path Env:NO_COLOR) -or $env:TERM -eq "dumb") {
+        Write-Output $Text
+    } else {
+        Write-Host $Text -ForegroundColor $Color
+    }
 }
 
 $configPath = Join-Path $env:USERPROFILE ".clouddeck\config.json"
@@ -754,32 +757,30 @@ if (-not $distro) {
 $cmd = if ($Arguments -and $Arguments.Count -gt 0) { $Arguments[0].ToLower() } else { "help" }
 
 switch ($cmd) {
-    { $_ -in "help", "--help", "-h" } {
+    { ($_ -in "help", "--help", "-h") -and $Arguments.Count -le 1 } {
+        Write-Line "  CloudDeck  /  Windows" Cyan
+        Write-Line "  WSL 2  $distro"
+        Write-Line "  Panel  http://localhost:$panelPort"
         Write-Line ""
-        Write-Line "  +-- CloudDeck Windows Native CLI (WSL 2 Integration)" Cyan
-        Write-Line "  |   WSL 2 Target:      $distro" White
-        Write-Line "  |   Panel URL:         http://localhost:$panelPort" White
-        Write-Line "  |   Tech Stack:        Next.js 16 + Go stdlib daemon" White
-        Write-Line "  |" DarkCyan
-        Write-Line "  +-- Available CLI Commands:" Yellow
-        Write-Line "  |   clouddeck status [--json]     Live stack services, resources & metrics card" Gray
-        Write-Line "  |   clouddeck doctor [--fix]      8-point automated health check with self-healing" Gray
-        Write-Line "  |   clouddeck open                Open web panel in default Windows browser" Gray
-        Write-Line "  |   clouddeck restart [service]   Restart panel, agent, nginx, mariadb, redis" Gray
-        Write-Line "  |   clouddeck logs [service] [-f] Stream live service logs (panel, agent, nginx)" Gray
-        Write-Line "  |   clouddeck site <subcommand>   Manage sites (list, create, delete, info)" Gray
-        Write-Line "  |   clouddeck app <list|install>  1-Click App Store (WordPress, Next.js 16, etc.)" Gray
-        Write-Line "  |   clouddeck db <subcommand>     Databases (list, create, drop, users)" Gray
-        Write-Line "  |   clouddeck cache <status|purge>FastCGI microcache & Redis cache control" Gray
-        Write-Line "  |   clouddeck ssl <list|issue>    SSL/TLS certificates & Let's Encrypt issuance" Gray
-        Write-Line "  |   clouddeck backup <list|create>Local and S3 cloud backup archives" Gray
-        Write-Line "  |   clouddeck fleet <list|ping>   Multi-server cluster nodes & latency" Gray
-        Write-Line "  |   clouddeck security <scan>     AI security posture scan & firewall status" Gray
-        Write-Line "  |   clouddeck user <list|add>     Administrator account management" Gray
-        Write-Line "  |   clouddeck wsl                 Open interactive bash terminal inside WSL" Gray
-        Write-Line "  |   clouddeck version [--json]    Display Next.js 16, Go, Node, and CLI version" Gray
-        Write-Line "  |   clouddeck update [version]    Update CloudDeck to the latest release" Gray
-        Write-Line "  +------------------------------------------------------------------" Cyan
+        Write-Line "  Getting started" Cyan
+        Write-Line "    open             Open the panel"
+        Write-Line "    status           Services and resources"
+        Write-Line "    doctor           Check server health"
+        Write-Line "    logs panel -f    Follow panel logs"
+        Write-Line "    restart panel    Restart the panel"
+        Write-Line ""
+        Write-Line "  Manage your server" Cyan
+        Write-Line "    site   app     db       ssl     backup"
+        Write-Line "    cache  fleet   tunnel   user    security"
+        Write-Line "    start  stop    restart  update  version"
+        Write-Line ""
+        Write-Line "  Windows tools" Cyan
+        Write-Line "    config           Show WSL settings"
+        Write-Line "    wsl              Open the WSL shell"
+        Write-Line ""
+        Write-Line "  Examples" Cyan
+        Write-Line "    clouddeck site --help"
+        Write-Line "    clouddeck status --json"
         Write-Line ""
         exit 0
     }
@@ -798,13 +799,10 @@ switch ($cmd) {
     }
 
     "config" {
-        Write-Line ""
-        Write-Line "  +-- CloudDeck Windows Configuration" Cyan
-        Write-Line "  |   Config File:       $configPath" White
-        Write-Line "  |   WSL Distribution:  $distro" White
-        Write-Line "  |   Web Panel Port:    $panelPort" White
-        Write-Line "  +------------------------------------------------------------------" Cyan
-        Write-Line ""
+        Write-Line "  CloudDeck  /  Windows settings" Cyan
+        Write-Line "  Config     $configPath"
+        Write-Line "  WSL 2      $distro"
+        Write-Line "  Panel      http://localhost:$panelPort"
         exit 0
     }
 
@@ -864,7 +862,7 @@ switch ($cmd) {
 
         $maintChoice = "1"
         if (-not $Yes) {
-            $rawMaint = Read-Host "`r  $gArrow Enter choice [1-4] (default: 1)"
+            $rawMaint = Read-Host "  $gArrow Enter choice [1-4] (default: 1)"
             if ($rawMaint -and $rawMaint.Trim()) {
                 $maintChoice = $rawMaint.Trim()
             }
@@ -898,22 +896,7 @@ switch ($cmd) {
                 Setup-LocalCATrust -DistroName $targetDistro
                 Install-WindowsCLI -DistroName $targetDistro -Port $PanelPort
 
-                Write-OpenLine ""
-                Write-OpenLine "  ================================================================" -Color DarkCyan
-                Write-OpenLine "  CloudDeck Upgrade Complete!" -Color Green
-                Write-OpenLine "  ================================================================" -Color DarkCyan
-                Write-OpenLine "    Control Panel URL:   http://localhost:$PanelPort" -Color Cyan
-                Write-OpenLine "    Upgraded Version:    $Version" -Color Gray
-                Write-OpenLine "    WSL 2 Distro:        $targetDistro" -Color Gray
-                Write-OpenLine ""
-                Write-OpenLine "  Quick Windows CLI Commands:" -Color Yellow
-                Write-OpenLine "    clouddeck status     Check stack services & health" -Color Gray
-                Write-OpenLine "    clouddeck open       Open panel in default browser" -Color Gray
-                Write-OpenLine "    clouddeck restart    Restart all stack services" -Color Gray
-                Write-OpenLine "    clouddeck wsl        Interactive terminal inside WSL" -Color Gray
-                Write-OpenLine "  ================================================================" -Color DarkCyan
-                Write-OpenLine ""
-                Write-Success "CloudDeck upgraded! Run 'clouddeck open' or 'clouddeck status'."
+                Write-Completion "Update"
                 return
             }
         }
@@ -937,24 +920,7 @@ switch ($cmd) {
     Setup-LocalCATrust -DistroName $targetDistro
     Install-WindowsCLI -DistroName $targetDistro -Port $PanelPort
 
-    # Completion Summary
-    Write-OpenLine ""
-    Write-OpenLine "  ================================================================" -Color DarkCyan
-    Write-OpenLine "  CloudDeck Installation Complete!" -Color Green
-    Write-OpenLine "  ================================================================" -Color DarkCyan
-    Write-OpenLine "    Control Panel URL:   http://localhost:$PanelPort" -Color Cyan
-    Write-OpenLine "    Installed Profile:   $Profile" -Color Gray
-    Write-OpenLine "    WSL 2 Distribution:  $targetDistro" -Color Gray
-    Write-OpenLine ""
-    Write-OpenLine "  Quick Windows CLI Commands:" -Color Yellow
-    Write-OpenLine "    clouddeck status     Check stack services & health" -Color Gray
-    Write-OpenLine "    clouddeck open       Open panel in default browser" -Color Gray
-    Write-OpenLine "    clouddeck restart    Restart all stack services" -Color Gray
-    Write-OpenLine "    clouddeck wsl        Interactive terminal inside WSL" -Color Gray
-    Write-OpenLine "  ================================================================" -Color DarkCyan
-    Write-OpenLine ""
-    $cleanVersion = if ($Version) { $Version.TrimStart('v') } else { "0.7.5" }
-    Write-Success "CloudDeck v$cleanVersion is ready! You can now run 'clouddeck status' or 'clouddeck open'."
+    Write-Completion "Installation"
 }
 
 Invoke-CloudDeckInstaller @args

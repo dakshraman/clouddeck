@@ -9,7 +9,7 @@ const root = path.resolve(__dirname, "..");
 const prefix = fs.mkdtempSync(path.join(os.tmpdir(), "clouddeck-cli-"));
 process.on("exit", () => fs.rmSync(prefix, { recursive: true, force: true }));
 fs.writeFileSync(path.join(prefix, ".clouddeck-install"),
-  `NO_SYSTEMD=0\nDATADIR=${prefix}\nETCDIR=${prefix}\nPANEL_PORT=3099\nAGENT_PORT=9011\n`);
+  `NO_SYSTEMD=0\nDATADIR=${prefix}\nETCDIR=${prefix}\nPANEL_PORT=3099\nAGENT_PORT=9011\nPROFILE=PREFIX=/old\nPANEL_PORT=2083\nPROFILE=recommended\n`);
 
 // Keep tests isolated from installed services, user credentials and network access.
 const mock = path.join(prefix, "mock.cjs");
@@ -48,6 +48,17 @@ function run(args, options = {}, expected = 0) {
   assert.equal(result.status, expected, result.stderr);
   return expected ? result.stderr : result.stdout;
 }
+
+test("version tags have one v prefix", () => {
+  const file = path.join(prefix, ".clouddeck-version");
+  fs.writeFileSync(file, "v0.7.5\n");
+  try {
+    assert.match(run(["version"]), /CloudDeck\s+v0\.7\.5/);
+    assert.equal(run(["version", "-q"]).trim(), "0.7.5");
+  } finally {
+    fs.unlinkSync(file);
+  }
+});
 
 test("shared logos and CLI downloads stay in sync", () => {
   const read = name => fs.readFileSync(path.join(root, name));

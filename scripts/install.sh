@@ -16,7 +16,6 @@
 # selector (removing the need for separate fast/standard scripts), and
 # provisions the complete LEMP hosting or local development environment.
 set -eu
-stty onlcr 2>/dev/null || true
 
 REPO="dakshraman/clouddeck"
 NODE_VERSION="22.23.4"
@@ -61,7 +60,9 @@ FORCE=0
 UNINSTALL=0
 PURGE=0
 NON_INTERACTIVE=0
-NO_COLOR=0
+NO_COLOR="${NO_COLOR:-0}"
+IS_UPDATE=0
+PROFILE_EXPLICIT=0
 SKIP_TRUST=0
 STACK_PROVISIONED=0
 DB_UNIT="mariadb"
@@ -70,7 +71,7 @@ PANEL_SEED_PASSWORD=""
 
 # --- ANSI Theme Colors (Uni 6-Color Palette) ---------------------------------
 init_colors() {
-  if [ "$NO_COLOR" = "1" ] || { [ ! -t 1 ] && [ "${FORCE_COLOR:-0}" != "1" ]; }; then
+  if [ "$NO_COLOR" != "0" ] || [ "${TERM:-}" = dumb ] || { [ ! -t 1 ] && [ "${FORCE_COLOR:-0}" != "1" ]; }; then
     CLR_RESET=""
     CLR_BOLD=""
     CLR_DIM=""
@@ -117,48 +118,25 @@ info()       { printf "  ${TC_STEEL}${CLR_BOLD}ℹ${CLR_RESET} %b\n" "$*"; }
 warn()       { printf "  ${CLR_YELLOW}${CLR_BOLD}▲${CLR_RESET} %b\n" "$*" >&2; }
 die()        { printf "  ${CLR_RED}${CLR_BOLD}✖ [ERROR]${CLR_RESET} %b\n" "$*" >&2; exit 1; }
 phase() {
-  local _cur="$1" _tot="$2" _title="$3"
-  local _done=$((_cur - 1))
-  local _pending=$((_tot - _cur))
-  local _pct=$(( (_done * 100) / _tot ))
-  local _filled=$(( (_pct * 24) / 100 ))
-  local _empty=$((24 - _filled))
-  local _bar=""
-  local _i=0
-  while [ $_i -lt $_filled ]; do _bar="${_bar}█"; _i=$((_i + 1)); done
-  _i=0
-  while [ $_i -lt $_empty ]; do _bar="${_bar}░"; _i=$((_i + 1)); done
-  printf "\n  ${TC_PEACH}${CLR_BOLD}[%s/%s]${CLR_RESET} ${TC_SKY}${CLR_BOLD}❯${CLR_RESET} ${CLR_BOLD}%b${CLR_RESET}\n" "$_cur" "$_tot" "$_title"
-  printf "        ${TC_SKY}[%s]${CLR_RESET} ${CLR_BOLD}%3d%%${CLR_RESET} ${CLR_DIM}(Done: %d/%d | Pending: %d)${CLR_RESET}\n" "$_bar" "$_pct" "$_done" "$_tot" "$_pending"
+  printf "\n  ${TC_SKY}${CLR_BOLD}[%s/%s] %s${CLR_RESET}\n" "$1" "$2" "$3"
 }
 
-run_with_spinner() {
-  local _msg="$1"; shift
-  local _start _elapsed _spin _idx=0
-  _start=$(date +%s)
-  "$@" >/dev/null 2>&1 &
-  local _pid=$!
-  if [ -t 1 ]; then
-    local _frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-    while kill -0 "$_pid" 2>/dev/null; do
-      _elapsed=$(( $(date +%s) - _start ))
-      _spin="${_frames:$((_idx % 10)):1}"
-      printf "\r        ${TC_SKY}%s${CLR_RESET} %s ${CLR_DIM}(%ds)${CLR_RESET}   " "$_spin" "$_msg" "$_elapsed"
-      _idx=$((_idx + 1))
-      sleep 0.2
-    done
-    printf "\r\033[K"
-  else
-    while kill -0 "$_pid" 2>/dev/null; do
-      _elapsed=$(( $(date +%s) - _start ))
-      if [ $((_elapsed % 10)) -eq 0 ] && [ $_elapsed -gt 0 ]; then
-        printf "        ${TC_STEEL}•${CLR_RESET} %s (${_elapsed}s elapsed...)\n" "$_msg"
-      fi
-      sleep 1
-    done
-  fi
+run_task() {
+  local _msg="$1" _elapsed=0 _pid
+  shift
+  item "$_msg"
+  "$@" </dev/null >/dev/null 2>&1 &
+  _pid=$!
+  while kill -0 "$_pid" 2>/dev/null; do
+    sleep 1
+    _elapsed=$((_elapsed + 1))
+    if [ $((_elapsed % 15)) -eq 0 ]; then
+      item "$_msg (${_elapsed}s elapsed)"
+    fi
+  done
   wait "$_pid"
 }
+
 item()       { printf "        ${TC_STEEL}•${CLR_RESET} %b\n" "$*"; }
 item_ok()    { printf "        ${CLR_GREEN}${CLR_BOLD}✔${CLR_RESET} %b\n" "$*"; }
 item_info()  { printf "        ${TC_STEEL}${CLR_BOLD}ℹ${CLR_RESET} %b\n" "$*"; }
@@ -179,19 +157,7 @@ _file_size() {
 
 # --- Terminal Banner ---------------------------------------------------------
 print_banner() {
-  cat << EOF
-
-${TC_SKY}${CLR_BOLD}   ██████╗██╗      ██████╗ ██╗   ██╗██████╗ ██████╗ ███████╗ ██████╗██╗  ██╗
-  ██╔════╝██║     ██╔═══██╗██║   ██║██╔══██╗██╔══██╗██╔════╝██╔════╝██║ ██╔╝
-  ██║     ██║     ██║   ██║██║   ██║██║  ██║██║  ██║█████╗  ██║     █████╔╝ 
-  ██║     ██║     ██║   ██║██║   ██║██║  ██║██║  ██║██╔══╝  ██║     ██╔═██╗ 
-  ╚██████╗███████╗╚██████╔╝╚██████╔╝██████╔╝██████╔╝███████╗╚██████╗██║  ██╗
-   ╚═════╝╚══════╝ ╚═════╝  ╚═════╝ ╚═════╝ ╚═════╝ ╚══════╝ ╚═════╝╚═╝  ╚═╝${CLR_RESET}
-
-  ${TC_BG_MARINE}${TC_SKY}${CLR_BOLD}  CLOUDDECK  ${CLR_RESET} ${TC_PEACH}${CLR_BOLD}The Modern, Lightweight cPanel Alternative${CLR_RESET}
-  ${CLR_DIM}Unified Cross-Platform Installer • Uni 6-Color Design Edition${CLR_RESET}
-
-EOF
+  printf "\n  ${TC_SKY}${CLR_BOLD}CloudDeck installer${CLR_RESET}  %s\n" "$DISTRO_NAME"
 }
 
 # --- Parse Arguments ---------------------------------------------------------
@@ -206,8 +172,8 @@ while [ $# -gt 0 ]; do
     --admin-user|--user) PANEL_SEED_ADMIN="$2"; shift 2 ;;
     --admin-pass|--admin-password|--pass) PANEL_SEED_PASSWORD="$2"; shift 2 ;;
     --gh-token)        GH_TOKEN="$2"; shift 2 ;;
-    --profile)         INSTALL_PROFILE="$2"; shift 2 ;;
-    --fast|--minimal)  FAST=1; INSTALL_PROFILE="fast"; shift ;;
+    --profile)         PROFILE_EXPLICIT=1; INSTALL_PROFILE="$2"; shift 2 ;;
+    --fast|--minimal)  PROFILE_EXPLICIT=1; FAST=1; INSTALL_PROFILE="fast"; shift ;;
     --system-node)     SYSTEM_NODE=1; shift ;;
     --no-agent)        DO_AGENT=0; shift ;;
     --no-panel)        DO_PANEL=0; shift ;;
@@ -254,6 +220,10 @@ USAGE
     *) die "unknown flag: $1 (see --help)" ;;
   esac
 done
+case "$INSTALL_PROFILE" in
+  recommended|fast|custom|minimal) ;;
+  *) die "Choose recommended, fast, custom or minimal." ;;
+esac
 
 # --- OS & Architecture Detection ---------------------------------------------
 RAW_OS="$(uname -s)"
@@ -402,7 +372,7 @@ download_url() {
   _url="$1"; _out="$2"; shift 2
   _tries=0
   while [ $_tries -lt 3 ]; do
-    if curl -fL --progress-bar --connect-timeout 15 --retry 2 "$@" -o "$_out" "$_url"; then
+    if curl -fsSL --speed-limit 1 --speed-time 30 --connect-timeout 15 --retry 2 "$@" -o "$_out" "$_url"; then
       if [ -s "$_out" ]; then return 0; fi
     fi
     rm -f "$_out"
@@ -419,11 +389,11 @@ download() {
 
 resolve_latest() {
   if [ "$VERSION" = "latest" ]; then
-    _tag="$(curl -fsSL -H "Accept: application/vnd.github.v3+json" "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+    _tag="$(curl -fsSL --max-time 30 -H "Accept: application/vnd.github.v3+json" "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' || true)"
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.7.5"
+      VERSION="v0.7.6"
     fi
   fi
 }
@@ -434,9 +404,9 @@ cache_release_metadata() {
   _hdr=""
   [ -n "$GH_TOKEN" ] && _hdr="Authorization: token $GH_TOKEN"
   if [ -n "$_hdr" ]; then
-    curl -fsSL -H "$_hdr" "$_meta_url" -o "$TMP/release.json" 2>/dev/null || true
+    curl -fsSL --max-time 30 -H "$_hdr" "$_meta_url" -o "$TMP/release.json" 2>/dev/null || true
   else
-    curl -fsSL "$_meta_url" -o "$TMP/release.json" 2>/dev/null || true
+    curl -fsSL --max-time 30 "$_meta_url" -o "$TMP/release.json" 2>/dev/null || true
   fi
 }
 
@@ -459,6 +429,7 @@ HAS_TTY=0
 TTY_FD=0
 
 setup_interactive_tty() {
+  [ "$NON_INTERACTIVE" = 0 ] && [ -t 1 ] || return 0
   if [ -t 0 ]; then
     HAS_TTY=1
     TTY_FD=0
@@ -645,32 +616,27 @@ check_existing_installation() {
       fi
     fi
 
-    # Read existing profile
-    if [ -f "$PREFIX/.clouddeck-install" ]; then
+    IS_UPDATE=1
+    # Older updates nested entire metadata files after PROFILE=.
+    if [ "$PROFILE_EXPLICIT" = 0 ] && [ -f "$PREFIX/.clouddeck-install" ]; then
       local _prof
-      _prof="$(cat "$PREFIX/.clouddeck-install" 2>/dev/null || true)"
+      _prof="$(awk '
+        { sub(/\r$/, "") }
+        /^PROFILE=(recommended|fast|custom|minimal)$/ { profile=substr($0,9) }
+        NR==1 && /^(recommended|fast|custom|minimal)$/ { profile=$0 }
+        END { print profile }
+      ' "$PREFIX/.clouddeck-install")"
       [ -n "$_prof" ] && INSTALL_PROFILE="$_prof"
     fi
 
     # In interactive mode (not WSL non-interactive sub-call, not scripted non-interactive)
     if [ "$NON_INTERACTIVE" = "0" ] && [ "$HAS_TTY" = "1" ]; then
       say ""
-      say "  ${TC_SKY}${CLR_BOLD}╭─ Existing CloudDeck Installation Detected ─────────────────────────${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● Current Version:${CLR_RESET}   ${_existing_ver:-installed}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● Target Release:${CLR_RESET}    $VERSION"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● Active Panel Port:${CLR_RESET} $PANEL_PORT"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● Current Profile:${CLR_RESET}   ${INSTALL_PROFILE:-recommended}"
-      say "  ${TC_STEEL}│${CLR_RESET}"
-      say "  ${TC_STEEL}├─ Maintenance Options ─────────────────────────────────────────────${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}[1] Upgrade to $VERSION${CLR_RESET} ${TC_SKY}(Recommended)${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Updates panel, agent and CLI while preserving sites & databases${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}[2] Reinstall / Repair Stack${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Re-provisions LEMP stack and reconfigures service daemons${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}[3] Open Web Panel in Browser${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Launches http://localhost:${PANEL_PORT} and exits${CLR_RESET}"
-      say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}[4] Exit${CLR_RESET}"
-      say "  ${TC_STEEL}╰───────────────────────────────────────────────────────────────────${CLR_RESET}"
-      say ""
+      say "  CloudDeck $_existing_ver  /  $INSTALL_PROFILE"
+      say "  1  Upgrade to $VERSION (keep sites and databases)"
+      say "  2  Repair installation"
+      say "  3  Open panel"
+      say "  4  Exit"
       printf "  ${TC_SKY}${CLR_BOLD}❯${CLR_RESET} ${CLR_BOLD}Enter choice [1-4] (default: 1): ${CLR_RESET}"
       local _maint_choice="1"
       prompt_read _maint_choice "1"
@@ -701,14 +667,6 @@ check_existing_installation() {
   fi
 }
 
-render_system_card() {
-  say "  ${TC_STEEL}╭─ System Environment ──────────────────────────────────────────────${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_SKY}${CLR_BOLD}● Release Version:${CLR_RESET}   ${CLR_BOLD}$VERSION${CLR_RESET} ${CLR_DIM}(latest stable)${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_SKY}${CLR_BOLD}● Operating System:${CLR_RESET}  $DISTRO_NAME"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_SKY}${CLR_BOLD}● Architecture:${CLR_RESET}      $MACHINE ($ARCH_GO)"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_SKY}${CLR_BOLD}● Target Ports:${CLR_RESET}      Web Panel: ${TC_PEACH}${PANEL_PORT}${CLR_RESET}  ${CLR_DIM}│${CLR_RESET}  Agent Daemon: ${TC_PEACH}${AGENT_PORT}${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}"
-}
 
 prompt_component_selection() {
   # If non-interactive flag was explicitly passed, no tty attached, or updating an existing installation, apply profile and return
@@ -731,34 +689,11 @@ prompt_component_selection() {
     return 0
   fi
 
-  render_system_card
-  say "  ${TC_STEEL}├─ Choose Installation Profile ─────────────────────────────────────${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● [1] Recommended Full LEMP Stack${CLR_RESET} ${TC_SKY}(Default)${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Next.js 16 Panel, Go Daemon & CloudDeck CLI${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Nginx Web Server + MariaDB Database${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Multi-PHP Coexistence (8.1, 8.2, 8.3, 8.4)${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Node.js 22 LTS Runtime & npm${CLR_RESET}"
-  if [ "$OS_TYPE" = "linux" ]; then
-    say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Postfix + Dovecot Mail & PowerDNS Nameserver${CLR_RESET}"
-    say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• ModSecurity WAF + OWASP Core Rule Set & Fail2ban${CLR_RESET}"
-  else
-    say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Local Root CA in Keychain for Green Padlocks (*.local)${CLR_RESET}"
-  fi
-  say "  ${TC_STEEL}│${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}○ [2] Fast Core Development Suite${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Next.js 16 Panel, Go Daemon & CloudDeck CLI${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Nginx Web Server + MariaDB + PHP 8.4 + Node.js 22 LTS${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Skips heavy mail, DNS, and WAF setup${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}○ [3] Custom Component Selection${CLR_RESET} ${TC_MAUVE}(Interactive Checklist)${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Pick and choose individual services & runtimes${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}○ [4] Minimal Deck Only${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}        ${CLR_DIM}• Panel, Agent and CLI only (Bring your own hosting stack)${CLR_RESET}"
-  say "  ${TC_STEEL}│${CLR_RESET}"
-  say "  ${TC_STEEL}╰───────────────────────────────────────────────────────────────────${CLR_RESET}"
-  say ""
+  say "  Choose a profile"
+  say "  1  Recommended   Full stack with multiple PHP versions"
+  say "  2  Fast          Core web stack"
+  say "  3  Custom        Choose components"
+  say "  4  Minimal       Panel, agent and CLI"
   printf "  ${TC_SKY}${CLR_BOLD}❯${CLR_RESET} ${CLR_BOLD}Enter choice [1-4] (default: 1): ${CLR_RESET}"
   _choice=""
   prompt_read _choice "1"
@@ -1331,7 +1266,11 @@ configure_linux_firewall() {
 }
 
 provision_linux_packages() {
-  [ "$INSTALL_PROFILE" = "minimal" ] && return 0
+  if [ "$INSTALL_PROFILE" = minimal ]; then
+    phase 2 6 "System packages (skipped)"
+    phase 3 6 "Web stack (skipped)"
+    return 0
+  fi
 
   local _pkg_mgr=""
   if command -v apt-get >/dev/null 2>&1; then
@@ -1349,13 +1288,13 @@ provision_linux_packages() {
     return 0
   fi
 
-  phase 2 6 "Package Repositories & System Prerequisites"
+  phase 2 6 "System packages"
   item_ok "System Package Manager: $_pkg_mgr"
 
   if [ "$_pkg_mgr" = "apt" ]; then
     # Enable universe repository on Ubuntu if tool is available
     if command -v add-apt-repository >/dev/null 2>&1; then
-      add-apt-repository -y universe >/dev/null 2>&1 || true
+      run_task "Checking Ubuntu repositories" add-apt-repository -y universe || true
     fi
 
     # Pre-seed debconf so Postfix and man-db never block or prompt interactively
@@ -1375,7 +1314,11 @@ provision_linux_packages() {
           sleep 2
           _lock_tries=$((_lock_tries + 1))
         done
-        item_ok "Background package lock released."
+        if [ "$_lock_tries" -lt 30 ]; then
+          item_ok "Background package lock released."
+        else
+          item_warn "Package manager still busy. Waiting for apt."
+        fi
       else
         item_ok "Package manager locks verified clear."
       fi
@@ -1383,10 +1326,7 @@ provision_linux_packages() {
       item_ok "Package manager locks verified clear."
     fi
 
-    item "Updating package lists from OS repositories..."
-    DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
-      run_with_spinner "Updating OS package lists" apt-get update -o DPkg::Lock::Timeout=60 || warn "apt-get update encountered non-critical errors"
-    item_ok "Package repository index updated."
+    run_task "Updating package lists" apt-get update -o DPkg::Lock::Timeout=60 || warn "Could not refresh all package lists"
 
     # Core essential packages
     local _core_pkgs="git unzip sqlite3 libatomic1 certbot"
@@ -1397,7 +1337,7 @@ provision_linux_packages() {
     done
 
     if [ -n "$_missing_core" ]; then
-      run_with_spinner "Installing system prerequisites:$_missing_core" \
+      run_task "Installing system prerequisites:$_missing_core" \
         env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
         apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
           -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
@@ -1411,18 +1351,18 @@ provision_linux_packages() {
       item_ok "System prerequisites already satisfied."
     fi
 
-    phase 3 6 "LEMP Web Stack & Multi-PHP Provisioning"
+    phase 3 6 "Web stack"
 
     # Nginx
     if [ "$DO_NGINX" = "1" ]; then
       if command -v nginx >/dev/null 2>&1 || dpkg -s nginx >/dev/null 2>&1; then
         item_ok "Nginx web server already installed: $(nginx -v 2>&1 | head -n1)"
       else
-        run_with_spinner "Installing Nginx Web Server engine" \
+        run_task "Installing Nginx Web Server engine" \
           env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            nginx || run_with_spinner "Installing Nginx Web Server engine" apt-get install -y nginx || true
+            nginx || run_task "Installing Nginx Web Server engine" apt-get install -y nginx || true
         item_ok "Nginx Web Server installed successfully."
       fi
     fi
@@ -1435,11 +1375,11 @@ provision_linux_packages() {
           DB_UNIT="mysql"
         fi
       else
-        run_with_spinner "Installing MariaDB Database Server & client" \
+        run_task "Installing MariaDB Database Server & client" \
           env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            mariadb-server mariadb-client || run_with_spinner "Installing MariaDB Database Server & client" apt-get install -y mariadb-server mariadb-client || true
+            mariadb-server mariadb-client || run_task "Installing MariaDB Database Server & client" apt-get install -y mariadb-server mariadb-client || true
         item_ok "MariaDB Database Server installed successfully."
       fi
     fi
@@ -1453,7 +1393,7 @@ provision_linux_packages() {
       done
 
       if [ -n "$_missing_php" ]; then
-        run_with_spinner "Installing PHP-FPM runtime and core extensions" \
+        run_task "Installing PHP-FPM runtime and core extensions" \
           env DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
@@ -1462,9 +1402,9 @@ provision_linux_packages() {
                 DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$_p" >/dev/null 2>&1 || true
               done
             }
-        item_ok "PHP-FPM runtime installed ($(php -v 2>/dev/null | head -n1 || echo 'active'))."
+        item_ok "PHP-FPM available"
       else
-        item_ok "PHP-FPM runtime already installed ($(php -v 2>/dev/null | head -n1 || echo 'active'))."
+        item_ok "PHP-FPM available"
       fi
     fi
 
@@ -1472,8 +1412,8 @@ provision_linux_packages() {
     if [ "$DO_PHP" = "1" ] && [ "$DO_PHP_MULTI" = "1" ] && [ "$FAST" = "0" ]; then
       item "Configuring Multi-PHP coexistence repository (ppa:ondrej/php)..."
       if command -v add-apt-repository >/dev/null 2>&1 && [ ! -f /etc/apt/sources.list.d/ondrej-ubuntu-php-*.list ]; then
-        add-apt-repository -y ppa:ondrej/php >/dev/null 2>&1 || true
-        DEBIAN_FRONTEND=noninteractive apt-get update -o DPkg::Lock::Timeout=60 >/dev/null 2>&1 || true
+        run_task "Adding PHP repository" add-apt-repository -y ppa:ondrej/php || true
+        run_task "Refreshing PHP packages" apt-get update -o DPkg::Lock::Timeout=60 || warn "PHP package refresh failed"
       fi
       local _multi_php=""
       for _phpv in php8.1-fpm php8.2-fpm php8.3-fpm php8.4-fpm; do
@@ -1482,12 +1422,10 @@ provision_linux_packages() {
         fi
       done
       if [ -n "$_multi_php" ]; then
-        item "Installing multi-PHP versions:$_multi_php..."
-        DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a \
+        run_task "Installing PHP versions:$_multi_php" \
           apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=60 \
             -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
-            $_multi_php >/dev/null 2>&1 || true
-        item_ok "Multi-PHP coexistence installed (8.1, 8.2, 8.3, 8.4)."
+            $_multi_php || item_warn "Some PHP versions could not be installed"
       else
         item_ok "Multi-PHP versions already installed."
       fi
@@ -1522,7 +1460,7 @@ provision_linux_packages() {
     # Composer
     if [ "$DO_PHP" = "1" ]; then
       if command -v composer >/dev/null 2>&1; then
-        item_ok "Composer CLI already installed: $(composer --version 2>/dev/null | head -n1 || echo 'ready')"
+        item_ok "Composer installed"
       else
         item "Installing Composer 2.x CLI to /usr/local/bin/composer..."
         curl -sS https://getcomposer.org/installer 2>/dev/null | php -- --install-dir=/usr/local/bin --filename=composer 2>/dev/null || true
@@ -1531,7 +1469,7 @@ provision_linux_packages() {
     fi
 
   elif [ "$_pkg_mgr" = "dnf" ] || [ "$_pkg_mgr" = "yum" ]; then
-    phase 3 6 "LEMP Web Stack Provisioning"
+    phase 3 6 "Web stack"
     item "Installing packages via $_pkg_mgr..."
     $_pkg_mgr install -y -q epel-release 2>/dev/null || true
     local _rhel_pkgs="git unzip sqlite firewalld libatomic certbot"
@@ -1547,7 +1485,7 @@ provision_linux_packages() {
     fi
 
   elif [ "$_pkg_mgr" = "pacman" ]; then
-    phase 3 6 "LEMP Web Stack Provisioning"
+    phase 3 6 "Web stack"
     item "Installing packages via pacman..."
     local _arch_pkgs="git unzip sqlite certbot"
     [ "$DO_NGINX" = "1" ] && _arch_pkgs="$_arch_pkgs nginx"
@@ -1638,7 +1576,7 @@ run_linux_installer() {
   setup_swap
   provision_linux_packages
 
-  phase 4 6 "Release Assets Download & Integrity Verification"
+  phase 4 6 "CloudDeck downloads"
 
   # Install Agent
   if [ "$DO_AGENT" = "1" ]; then
@@ -1756,15 +1694,15 @@ EOF
 
     if id clouddeck >/dev/null 2>&1; then
       # Ensure home directory is webroot where sites are located, not panel internal state
-      usermod -d /www/wwwroot clouddeck 2>/dev/null || true
+      usermod -d /www/wwwroot clouddeck >/dev/null 2>&1 || true
       mkdir -p /www/wwwroot
       chown -R clouddeck:clouddeck /www/wwwroot 2>/dev/null || true
       chmod -R 775 /www /www/wwwroot 2>/dev/null || true
       if id www-data >/dev/null 2>&1; then
-        usermod -a -G www-data clouddeck 2>/dev/null || true
-        usermod -a -G clouddeck www-data 2>/dev/null || true
+        usermod -a -G www-data clouddeck >/dev/null 2>&1 || true
+        usermod -a -G clouddeck www-data >/dev/null 2>&1 || true
       fi
-      usermod -aG sudo clouddeck 2>/dev/null || usermod -aG wheel clouddeck 2>/dev/null || true
+      usermod -aG sudo clouddeck >/dev/null 2>&1 || usermod -aG wheel clouddeck >/dev/null 2>&1 || true
       mkdir -p /etc/sudoers.d
       cat > /etc/sudoers.d/clouddeck << 'EOF'
 clouddeck ALL=(ALL:ALL) ALL
@@ -1776,7 +1714,7 @@ EOF
     fi
   fi
 
-  phase 5 6 "Background Services Configuration & Systemd Setup"
+  phase 5 6 "Services"
 
   mkdir -p "$DATADIR/agent" "$DATADIR/agent/backups" "$DATADIR/panel"
   chmod 755 "$DATADIR"
@@ -1937,7 +1875,6 @@ EOF
   cat > "$PREFIX/run/start.sh" << EOF
 #!/bin/sh
 set -eu
-stty onlcr 2>/dev/null || true
 PREFIX="${PREFIX}"
 ETCDIR="${ETCDIR}"
 [ -x "\$PREFIX/run/stop.sh" ] && "\$PREFIX/run/stop.sh" >/dev/null 2>&1 || true
@@ -1985,24 +1922,25 @@ EOF
 }
 
 verify_service_health() {
-  phase 6 6 "Service Health Verification & Padlock Setup"
+  phase 6 6 "Health checks"
+  HEALTH_OK=1
   if [ "$DO_AGENT" = "1" ]; then
-    item "Probing CloudDeck Agent health on 127.0.0.1:$AGENT_PORT..."
+    item "Checking agent"
     local i=0
     local _agent_ok=0
     while [ $i -lt 15 ]; do
-      if curl -fsS "http://127.0.0.1:$AGENT_PORT/v1/health" >/dev/null 2>&1; then
+      if curl -fsS --max-time 2 "http://127.0.0.1:$AGENT_PORT/v1/health" >/dev/null 2>&1; then
         _agent_ok=1
         break
       fi
       i=$((i + 1))
-      printf "        ${TC_STEEL}•${CLR_RESET} Waiting for Agent daemon... (%d/15s)\r" "$i"
+      if [ $((i % 5)) -eq 0 ]; then item "Still checking (attempt $i)"; fi
       sleep 1
     done
-    printf "\033[K"
     if [ "$_agent_ok" = "1" ]; then
-      item_ok "Agent responsive: $(curl -fsS "http://127.0.0.1:$AGENT_PORT/v1/health" 2>/dev/null || echo 'OK')"
+      item_ok "Agent responding on port $AGENT_PORT"
     else
+      HEALTH_OK=0
       if [ "$OS_TYPE" = "darwin" ]; then
         item_warn "Agent did not answer immediately on port $AGENT_PORT (check: launchctl list in.dakshraman.clouddeck-agent)"
       else
@@ -2012,7 +1950,7 @@ verify_service_health() {
   fi
 
   if [ "$DO_PANEL" = "1" ]; then
-    item "Probing CloudDeck Web Panel health on port $PANEL_PORT..."
+    item "Checking panel"
     local i=0
     local _panel_ok=0
     while [ $i -lt 25 ]; do
@@ -2021,13 +1959,13 @@ verify_service_health() {
         break
       fi
       i=$((i + 1))
-      printf "        ${TC_STEEL}•${CLR_RESET} Waiting for Next.js 16 panel to boot... (%d/25s)\r" "$i"
+      if [ $((i % 5)) -eq 0 ]; then item "Still checking (attempt $i)"; fi
       sleep 1
     done
-    printf "\033[K"
     if [ "$_panel_ok" = "1" ]; then
       item_ok "Web panel verified active on port $PANEL_PORT"
     else
+      HEALTH_OK=0
       if [ "$OS_TYPE" = "darwin" ]; then
         item_warn "Web panel is still initializing on port $PANEL_PORT (check: launchctl list in.dakshraman.clouddeck-panel)"
       else
@@ -2037,29 +1975,34 @@ verify_service_health() {
   fi
 }
 
-# --- Execution Entrypoint ----------------------------------------------------
-if [ "$NON_INTERACTIVE" = "0" ] && [ "$IS_WSL" = "0" ]; then
-  print_banner
-elif [ "$NON_INTERACTIVE" = "1" ] && [ "$IS_WSL" = "1" ]; then
+print_completion() {
+  local action="Installation"
+  [ "$IS_UPDATE" = 0 ] || action="Update"
+  printf "\n  ${CLR_BOLD}CloudDeck %s  /  %s complete${CLR_RESET}\n" "$VERSION" "$action"
+  printf '  Profile   %s\n' "$INSTALL_PROFILE"
+  if [ "$DO_PANEL" = 1 ]; then
+    printf '  Panel     %s\n' "$PANEL_URL"
+    if [ "$IS_UPDATE" = 0 ] && [ "$HEALTH_OK" = 1 ] && [ -z "${PANEL_SEED_ADMIN:-}" ]; then
+      say "  Open the panel to finish setup."
+    fi
+  fi
+  [ "$HEALTH_OK" = 1 ] || warn "Some services did not respond. Check clouddeck logs."
+  say "  Check services with clouddeck status"
   say ""
-  say "  ${TC_SKY}${CLR_BOLD}╭─ Provisioning CloudDeck inside WSL ($DISTRO_NAME) ───────────────────${CLR_RESET}"
-  say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}Profile:${CLR_RESET} $INSTALL_PROFILE  ${CLR_DIM}│${CLR_RESET}  ${TC_PEACH}Panel Port:${CLR_RESET} $PANEL_PORT  ${CLR_DIM}│${CLR_RESET}  ${TC_PEACH}Version:${CLR_RESET} $VERSION"
-  say "  ${TC_SKY}╰───────────────────────────────────────────────────────────────────${CLR_RESET}"
-else
-  print_banner
-fi
+}
 
+# --- Execution Entrypoint
+print_banner
 setup_interactive_tty
 resolve_latest
 check_existing_installation
 check_and_resolve_ports
 prompt_component_selection
 
-phase 1 6 "System & Hardware Environment Inspection"
-item_ok "Host Platform: $DISTRO_NAME ($RAW_OS $MACHINE)"
-item_ok "Installation Directory: $PREFIX (Data: $DATADIR, Config: $ETCDIR)"
-item_ok "Target Ports Verified: Web Panel ($PANEL_PORT), Agent Daemon ($AGENT_PORT)"
-item_ok "Release Target: $VERSION"
+phase 1 6 "Configuration"
+item_ok "$VERSION  /  $INSTALL_PROFILE"
+[ "$DO_PANEL" = 0 ] || item_ok "Panel port $PANEL_PORT"
+[ "$DO_AGENT" = 0 ] || item_ok "Agent port $AGENT_PORT"
 
 TMP="$(mktemp -d /tmp/clouddeck-unified.XXXXXX)" || die "mktemp failed"
 cleanup() {
@@ -2075,9 +2018,15 @@ trap 'cleanup; exit 143' TERM
 mkdir -p "$PREFIX" "$DATADIR" "$ETCDIR"
 
 if [ "$OS_TYPE" = "darwin" ]; then
-  run_macos_installer
+  if [ "$NON_INTERACTIVE" = 1 ]; then
+    NONINTERACTIVE=1 run_macos_installer </dev/null
+  else
+    run_macos_installer
+  fi
 else
-  run_linux_installer
+  # Choices are complete. Package tools must never consume terminal input.
+  export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a SYSTEMD_PAGER=cat
+  run_linux_installer </dev/null
 fi
 
 verify_service_health
@@ -2091,36 +2040,6 @@ else
   PANEL_URL="http://$IP:$PANEL_PORT"
 fi
 
-# --- Final Completion Card Styled in Uni Palette -----------------------------
-say ""
-say "  ${TC_SKY}${CLR_BOLD}╭─ CloudDeck Installation Complete ─────────────────────────────────${CLR_RESET}"
-say "  ${TC_SKY}│${CLR_RESET}"
-say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}${CLR_BOLD}● Control Panel URL:${CLR_RESET}   ${CLR_BOLD}$PANEL_URL${CLR_RESET}"
-if [ "$OS_TYPE" = "linux" ] && [ "$IS_WSL" = "0" ]; then
-  say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Public Network URL:${CLR_RESET}  http://<server-ip>:$PANEL_PORT"
+if [ "${CLOUDDECK_WINDOWS_INSTALLER:-0}" != 1 ]; then
+  print_completion
 fi
-if [ -n "$PANEL_SEED_ADMIN" ]; then
-  say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Admin Username:${CLR_RESET}      $PANEL_SEED_ADMIN"
-  if [ -n "$PANEL_SEED_PASSWORD" ]; then
-    say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Admin Password:${CLR_RESET}      $PANEL_SEED_PASSWORD"
-  else
-    say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Admin Setup:${CLR_RESET}         Initial password configured via CLI"
-  fi
-else
-  say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Initial Setup:${CLR_RESET}       Open panel URL to create your admin account"
-fi
-say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Installed Profile:${CLR_RESET}   $INSTALL_PROFILE"
-say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Configuration Dir:${CLR_RESET}   $ETCDIR"
-say "  ${TC_SKY}│${CLR_RESET}  ${TC_PEACH}● Data & Webroot Dir:${CLR_RESET}  $DATADIR"
-say "  ${TC_SKY}│${CLR_RESET}"
-say "  ${TC_SKY}├─ Quick CLI Management Commands ───────────────────────────────────${CLR_RESET}"
-say "  ${TC_SKY}│${CLR_RESET}    ${TC_STEEL}clouddeck status${CLR_RESET}          Check services health & resource metrics"
-say "  ${TC_SKY}│${CLR_RESET}    ${TC_STEEL}clouddeck restart${CLR_RESET}         Restart panel & agent services"
-say "  ${TC_SKY}│${CLR_RESET}    ${TC_STEEL}clouddeck logs -f${CLR_RESET}         Stream live panel and agent logs"
-say "  ${TC_SKY}│${CLR_RESET}    ${TC_STEEL}clouddeck site create${CLR_RESET}     Deploy WordPress, Laravel, Next.js or PHP"
-say "  ${TC_SKY}│${CLR_RESET}"
-say "  ${TC_SKY}╰───────────────────────────────────────────────────────────────────${CLR_RESET}"
-say ""
-_clean_version="${VERSION#v}"
-ok "CloudDeck v${_clean_version} is ready! Welcome to the modern hosting deck."
-exit 0
