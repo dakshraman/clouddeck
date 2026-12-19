@@ -41,7 +41,7 @@ export function CloudDeckLogo({
 }: CloudDeckLogoProps) {
   const image = (
     <img
-      src="/favicon.svg"
+      src="/clouddeck-192.png"
       alt={showText || imageProps["aria-hidden"] ? "" : "CloudDeck"}
       width={size}
       height={size}

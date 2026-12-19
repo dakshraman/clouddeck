@@ -3,7 +3,7 @@ export function Footer() {
     <footer className="border-t border-black/10 bg-[#f1f3ed] py-10">
       <div className="site-wrap flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E]">
         <div className="flex flex-wrap items-center gap-2.5">
-          <img src="/assets/favicon.svg" alt="CloudDeck" className="h-5 w-5 rounded" />
+          <img src="/assets/clouddeck-192.png" alt="CloudDeck" className="h-5 w-5 rounded" />
           <span className="font-semibold text-[#141413]">CloudDeck</span>
           <span>•</span>
           <span>

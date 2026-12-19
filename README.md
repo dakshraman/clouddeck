@@ -188,6 +188,22 @@ CloudDeck splits the unprivileged web UI from the privileged host agent:
 
 ## CLI Reference
 
+Use `clouddeck help` to browse commands or request help for a specific task.
+Help flags display usage without running the operation.
+
+```bash
+clouddeck site --help
+clouddeck site create --help
+clouddeck status --json             # Structured output for scripts
+clouddeck version -q                # Version number only
+NO_COLOR=1 clouddeck status         # Plain output without ANSI colors
+```
+
+The CLI switches wide tables to labeled records on narrow terminals.
+Use `clouddeck security scan` for an agent report and `clouddeck fleet ping <node-id>`
+to check a registered node. Both require access to the local agent.
+
+
 ```bash
 # Service Control
 clouddeck status                    # Check panel and agent status

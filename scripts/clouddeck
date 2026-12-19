@@ -12,67 +12,80 @@ const USERNAME_RE = /^[a-zA-Z0-9._-]{3,32}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const BCRYPT_ROUNDS = 10;
 
-// --- Uni 6-Color Palette ANSI Styling & Terminal Capabilities ---------------
-
-const useColor = !process.env.NO_COLOR && (process.stdout.isTTY || process.env.FORCE_COLOR);
-const esc = "\x1b";
-
-const tcSky      = useColor ? `${esc}[38;2;116;184;204m` : "";  // #74B8CC
-const tcMarine   = useColor ? `${esc}[38;2;35;83;97m`   : "";  // #235361
-const tcPeach    = useColor ? `${esc}[38;2;250;170;147m` : "";  // #FAAA93
-const tcSteel    = useColor ? `${esc}[38;2;100;148;172m` : "";  // #6494AC
-const tcChestnut = useColor ? `${esc}[38;2;136;99;81m`   : "";  // #886351
-const tcMauve    = useColor ? `${esc}[38;2;210;173;172m` : "";  // #D2ADAC
-const clrBold    = useColor ? `${esc}[1m`                : "";
-const clrDim     = useColor ? `${esc}[2m`                : "";
-const clrReset   = useColor ? `${esc}[0m`                : "";
-const clrGreen   = useColor ? `${esc}[38;2;52;199;89m`   : "";  // Success Green
-const clrYellow  = useColor ? `${esc}[38;2;255;204;0m`  : "";  // Warning Yellow
-const clrRed     = useColor ? `${esc}[38;2;255;59;48m`   : "";  // Error Red
-const clrCyan    = useColor ? `${esc}[38;2;90;200;250m`  : "";
-
-const isModernConsole = !process.env.WINDIR || process.env.WT_SESSION || process.env.TERM_PROGRAM === "vscode";
-
-const gArrow    = isModernConsole ? "❯" : ">";
-const gCheck    = isModernConsole ? "✔" : "[OK]";
-const gWarn     = isModernConsole ? "▲" : "[!]";
-const gErr      = isModernConsole ? "✖" : "[X]";
-const gRadioOn  = isModernConsole ? "●" : "(*)";
-const gRadioOff = isModernConsole ? "○" : "( )";
-const gBullet   = isModernConsole ? "•" : "*";
-const gRailTop  = isModernConsole ? "╭─" : "+--";
-const gRailMid  = isModernConsole ? "│"  : "|";
-const gRailDiv  = isModernConsole ? "├─" : "+--";
-const gRailBot  = isModernConsole ? "╰─" : "+--";
+// Use the terminal's palette so output follows light and dark themes.
+const quiet = process.argv.slice(2).some(arg => arg === "-q" || arg === "--quiet");
+const useColor = !quiet && !process.argv.includes("--json") &&
+  process.env.NO_COLOR === undefined && process.env.TERM !== "dumb" &&
+  process.env.FORCE_COLOR !== "0" && (process.stdout.isTTY || process.env.FORCE_COLOR);
+const ansi = code => useColor ? `\x1b[${code}m` : "";
+const accent = ansi(36);
+const clrBold = ansi(1);
+const clrDim = ansi(2);
+const clrReset = ansi(0);
+const clrGreen = ansi(32);
+const clrYellow = ansi(33);
+const clrRed = ansi(31);
+const unicode = process.env.TERM !== "dumb" && (process.platform !== "win32" || process.env.WT_SESSION);
+const gArrow = unicode ? "›" : ">";
+const gCheck = unicode ? "✓" : "OK";
+const gWarn = "!";
+const gErr = unicode ? "×" : "X";
+const width = Math.max(24, Math.min(112, Math.floor(Number(process.env.COLUMNS)) || process.stdout.columns || 88));
 
 function stripAnsi(str) {
-  return String(str || "").replace(/\x1b\[[0-9;]*m/g, "");
+  return String(str ?? "").replace(/\x1b\[[0-9;]*m/g, "");
+}
+
+// Preserve complete paths and identifiers. Wrap descriptions at word boundaries.
+function wrap(text, indent = 2) {
+  const pad = " ".repeat(indent);
+  const content = stripAnsi(text);
+  if (content.length + indent <= width) return pad + text;
+  const lines = [];
+  let line = "";
+  for (let word of content.trim().split(/\s+/)) {
+    if (line && line.length + word.length + 1 > width - indent) {
+      lines.push(pad + line);
+      line = "";
+    }
+    while (word.length > width - indent) {
+      lines.push(pad + word.slice(0, width - indent));
+      word = word.slice(width - indent);
+    }
+    line += (line ? " " : "") + word;
+  }
+  return [...lines, pad + line].join("\n");
+}
+
+function heading(title) {
+  return wrap(`${clrBold}${accent}${title}${clrReset}`);
 }
 
 function badge(text, type = "info") {
-  if (!useColor) return `[${text}]`;
-  if (type === "success" || type === "active" || type === "running" || type === "pass") {
-    return `${clrGreen}${gRadioOn} ${text}${clrReset}`;
-  }
-  if (type === "warn" || type === "warning" || type === "starting") {
-    return `${clrYellow}${gRadioOn} ${text}${clrReset}`;
-  }
-  if (type === "error" || type === "fail" || type === "failed") {
-    return `${clrRed}${gErr} ${text}${clrReset}`;
-  }
-  if (type === "dim" || type === "stopped" || type === "inactive") {
-    return `${clrDim}${gRadioOff} ${text}${clrReset}`;
-  }
-  return `${tcPeach}${text}${clrReset}`;
+  const tone = {
+    success: clrGreen, active: clrGreen, running: clrGreen, pass: clrGreen,
+    warn: clrYellow, warning: clrYellow, starting: clrYellow,
+    error: clrRed, fail: clrRed, failed: clrRed, dim: clrDim,
+    stopped: clrDim, inactive: clrDim,
+  }[type] || accent;
+  return `${tone}${text}${clrReset}`;
 }
 
-function progressBar(percent, width = 12) {
+function isRunning(state) {
+  return /^(running|active)(?:\s|$)/i.test(state);
+}
+
+function serviceBadge(state) {
+  if (isRunning(state)) return badge("Running", "active");
+  return badge(state, state === "failed" ? "failed" : state === "unknown" ? "dim" : "warn");
+}
+
+function progressBar(percent, size = 14) {
   const p = Math.max(0, Math.min(100, percent));
-  const filled = Math.round((p / 100) * width);
-  const empty = width - filled;
-  const bar = "■".repeat(filled) + "□".repeat(empty);
-  const color = p > 85 ? clrRed : p > 65 ? clrYellow : clrGreen;
-  return `${color}[${bar}]${clrReset} ${p.toFixed(1)}%`;
+  const filled = Math.round((p / 100) * size);
+  const bar = (unicode ? "━" : "#").repeat(filled) + (unicode ? "─" : "-").repeat(size - filled);
+  const color = p > 85 ? clrRed : p > 65 ? clrYellow : accent;
+  return `${color}${!quiet && width >= 72 ? bar + "  " : ""}${p.toFixed(1).padStart(5)}%${clrReset}`;
 }
 
 function formatBytes(bytes) {
@@ -83,53 +96,39 @@ function formatBytes(bytes) {
 }
 
 function printCard(title, lines) {
-  const cleanTitle = stripAnsi(title);
-  const totalWidth = 72;
-  const fillWidth = Math.max(4, totalWidth - cleanTitle.length - 5);
-  console.log(`\n  ${tcSky}${clrBold}${gRailTop} ${title} ${"─".repeat(fillWidth)}${clrReset}`);
+  if (!quiet) console.log("\n" + heading(title));
   for (const line of lines) {
     if (line === "---") {
-      console.log(`  ${tcSky}${gRailDiv}${"─".repeat(totalWidth - 3)}${clrReset}`);
+      if (!quiet) console.log("");
     } else {
-      console.log(`  ${tcSky}${gRailMid}${clrReset}  ${line}`);
+      console.log(wrap(line));
     }
   }
-  console.log(`  ${tcSky}${gRailBot}${"─".repeat(totalWidth - 3)}${clrReset}\n`);
+  if (!quiet) console.log("");
 }
 
 function printTable(headers, rows) {
-  if (!rows || rows.length === 0) {
-    console.log(`  ${clrDim}(no records found)${clrReset}\n`);
+  if (!rows.length) {
+    console.log("  No records found.");
     return;
   }
-  const colWidths = headers.map((h, i) => {
-    let max = stripAnsi(h).length;
-    for (const r of rows) {
-      const cellLen = stripAnsi(String(r[i] !== undefined ? r[i] : "")).length;
-      if (cellLen > max) max = cellLen;
-    }
-    return Math.max(max + 2, 6);
-  });
-
-  const headerLine = headers.map((h, i) => {
-    const rawLen = stripAnsi(h).length;
-    return `${clrBold}${h}${clrReset}${" ".repeat(colWidths[i] - rawLen)}`;
-  }).join("");
-
-  const divider = colWidths.map(w => "─".repeat(w - 1) + " ").join("");
-
-  console.log(`  ${headerLine}`);
-  console.log(`  ${clrDim}${divider}${clrReset}`);
-  for (const r of rows) {
-    const rowLine = r.map((cell, i) => {
-      const text = String(cell !== undefined ? cell : "");
-      const rawLen = stripAnsi(text).length;
-      const pad = Math.max(0, colWidths[i] - rawLen);
-      return `${text}${" ".repeat(pad)}`;
-    }).join("");
-    console.log(`  ${rowLine}`);
+  const sizes = headers.map(h => stripAnsi(h).length);
+  for (const row of rows) {
+    row.forEach((v, i) => { sizes[i] = Math.max(sizes[i], stripAnsi(v).length); });
   }
-  console.log("");
+  if (sizes.reduce((sum, n) => sum + n + 2, 0) > width) {
+    const labelWidth = Math.max(...headers.map(h => h.length)) + 2;
+    rows.forEach((row, index) => {
+      if (index) console.log("");
+      headers.forEach((key, i) => console.log(wrap(`${clrDim}${key.padEnd(labelWidth)}${clrReset}${row[i] ?? ""}`)));
+    });
+    return;
+  }
+  const line = cells => cells.map((cell, i) =>
+    String(cell ?? "") + (i === cells.length - 1 ? "" : " ".repeat(sizes[i] - stripAnsi(cell).length + 2))
+  ).join("");
+  if (!quiet) console.log(heading(line(headers)));
+  for (const row of rows) console.log("  " + line(row));
 }
 
 // --- Levenshtein Distance Typo Suggester -------------------------------------
@@ -148,18 +147,11 @@ function levenshtein(a, b) {
   return d[m][n];
 }
 
-const ALL_COMMANDS = [
-  "status", "doctor", "open", "start", "stop", "restart", "logs",
-  "site", "app", "db", "cache", "ssl", "backup", "fleet", "security",
-  "firewall", "tunnel", "android-setup", "user", "passwd", "reset-password",
-  "update", "version", "reinstall", "uninstall", "help"
-];
-
 function findSuggestion(input) {
   if (!input) return null;
   let best = null;
   let bestDist = Infinity;
-  for (const cmd of ALL_COMMANDS) {
+  for (const cmd of Object.keys(commands)) {
     const dist = levenshtein(input.toLowerCase(), cmd);
     if (dist < bestDist && dist <= 2) {
       bestDist = dist;
@@ -258,107 +250,108 @@ function installedVersion() {
   try {
     return fs.readFileSync(path.join(PREFIX, ".clouddeck-version"), "utf8").trim() || null;
   } catch {
-    return "0.7.4";
+    return "0.7.5";
   }
 }
 
 // --- errors / output --------------------------------------------------------
 
 function die(message) {
-  console.error(`  ${clrRed}${gErr} [ERROR] ${message}${clrReset}`);
+  console.error(wrap(`${clrRed}Error${clrReset}  ${message}`));
   process.exit(1);
 }
 
 function usageError(message) {
-  if (message) console.error(`  ${clrRed}${gErr} ${message}${clrReset}\n`);
-  console.error(helpText());
+  console.error(wrap(`${clrRed}Error${clrReset}  ${message}`));
+  console.error(wrap("Run clouddeck help for available commands."));
   process.exit(2);
 }
 
-function helpText() {
-  return `
-  ${tcSky}${clrBold}${gRailTop} CloudDeck CLI v0.7.4 ────────────────────────────────────────────────────────
-  ${tcSky}${gRailMid}${clrReset}  ${clrBold}The Modern, Ultra-Lightweight LEMP Server & Control Panel${clrReset}
-  ${tcSky}${gRailMid}${clrReset}  Panel: ${tcPeach}http://localhost:${PANEL_PORT}${clrReset}  ${clrDim}•${clrReset}  Agent: ${tcPeach}127.0.0.1:${AGENT_PORT}${clrReset}  ${clrDim}•${clrReset}  Stack: ${tcSky}Next.js 16 + Go${clrReset}
-  ${tcSky}${gRailBot}──────────────────────────────────────────────────────────────────────────────${clrReset}
+const commands = {
+  status: ["Services and resources", ["status [--json]", "Show panel and agent endpoints, services, memory and disk usage."]],
+  doctor: ["Check server health", ["doctor [--fix] [--json]", "Run checks. Use --fix to attempt repairs after reviewing the results."]],
+  open: ["Open the hosting panel", ["open", "Launch the panel URL in your browser."]],
+  logs: ["Read or follow logs", ["logs [service] [-f]", "Defaults to panel. Use -f to follow new lines."]],
+  start: ["Start services"], stop: ["Stop services"], restart: ["Restart services"],
+  site: ["Manage hosted sites",
+    ["site list [--json]", "List domains, runtimes and web roots."],
+    ["site info <domain> [--json]", "Inspect a site."],
+    ["site create <domain> [--app <template>] [--php <version>]", "Create a site with an optional application."],
+    ["site delete <domain>", "Remove the site immediately."]],
+  app: ["Browse and install apps",
+    ["app list [--json]", "Show available templates."],
+    ["app install <template> --site <domain>", "Install a template on a site."]],
+  db: ["Manage databases",
+    ["db list [--json]", "List MySQL and MariaDB databases."],
+    ["db create <name> [--user <user>] [--pass <password>]", "Create a database."],
+    ["db drop <name>", "Delete a database immediately."]],
+  cache: ["Inspect or clear caches", ["cache status [--json]", "Inspect FastCGI and Redis."], ["cache purge", "Clear cache entries."]],
+  ssl: ["Manage site certificates", ["ssl list [--json]", "List HTTPS sites."], ["ssl issue <domain>", "Request a certificate."]],
+  backup: ["List or create backups", ["backup list [--json]", "List saved archives."], ["backup create", "Archive site data."]],
+  fleet: ["List server nodes", ["fleet list [--json]", "Show fleet nodes and reported states."], ["fleet ping <node-id> [--json]", "Measure a node’s response time."]],
+  tunnel: ["Manage remote access",
+    ["tunnel status [--json]", "Show configured tunnels."],
+    ["tunnel panel start|stop", "Start or stop a public panel tunnel."],
+    ["tunnel tailscale status|down", "Inspect or disconnect Tailscale."],
+    ["tunnel tailscale up [--hostname <name>] [--ssh] [--auth-key <key>]", "Connect to Tailscale."]],
+  "android-setup": ["Set up Termux", ["android-setup", "Request a wake lock and start the supervisor."]],
+  security: ["Check security settings", ["security scan [--json]", "Request a security report from the agent."], ["security firewall", "Show UFW rules."]],
+  firewall: ["Inspect firewall rules", ["firewall status", "Show UFW rules."]],
+  user: ["Manage administrators",
+    ["user list [--json]", "List panel accounts."],
+    ["user add <username> [--email <address>]", "Create an administrator."],
+    ["user passwd [username]", "Reset a panel password."]],
+  version: ["Show version and paths", ["version [--json]", "Show the installed version and runtime."]],
+  update: ["Upgrade CloudDeck", ["update [version]", "Install a specific or latest release."]],
+  reinstall: ["Reinstall binaries", ["reinstall", "Keep existing data."]],
+  uninstall: ["Remove CloudDeck", ["uninstall [--purge]", "With --purge, also remove data and configuration."]],
+};
+for (const action of ["start", "stop", "restart"]) {
+  commands[action].push([`${action} [service]`, "Defaults to panel and agent. Choose panel, agent, nginx, mariadb, redis or phpmyadmin."]);
+}
+const aliases = new Map([
+  ["database", "db"], ["backups", "backup"], ["apps", "app"],
+  ["reset-password", "user"], ["passwd", "user"], ["-v", "version"], ["--version", "version"],
+]);
 
-  ${clrBold}Usage:${clrReset}
-    clouddeck <command> [subcommand] [arguments] [flags]
+function helpText(topic, sub) {
+  const key = aliases.get(topic) || topic;
+  const output = [heading(`CloudDeck  v${installedVersion() || "0.7.5"}`)];
+  if (key && key !== "help") {
+    if (!Object.hasOwn(commands, key)) unknownCommand(key);
+    const [summary, ...examples] = commands[key];
+    output.push(wrap(summary), "");
+    const matches = examples.filter(([syntax]) => syntax.split(" ")[1] === sub);
+    for (const [syntax, detail] of matches.length ? matches : examples) {
+      output.push(heading("clouddeck " + syntax), wrap(detail, 4), "");
+    }
+    output.push(wrap("All commands: clouddeck help"));
+  } else {
+    output.push(wrap("Usage: clouddeck <command> [options]"), "");
+    for (const [title, keys] of [
+      ["Getting started", ["status", "open", "doctor", "logs"]],
+      ["Sites and data", ["site", "app", "db", "ssl", "cache", "backup"]],
+      ["Services and access", ["start", "stop", "restart", "user", "security", "firewall", "fleet", "tunnel", "android-setup"]],
+      ["Installation", ["version", "update", "reinstall", "uninstall"]],
+    ]) {
+      output.push(heading(title));
+      for (let i = 0; i < keys.length; i += width >= 88 ? 2 : 1) {
+        const item = k => k.padEnd(15) + commands[k][0];
+        const second = width >= 88 && keys[i + 1];
+        output.push(wrap(second ? item(keys[i]).padEnd(42) + "|  " + item(second) : item(keys[i]), 4));
+      }
+      output.push("");
+    }
+    output.push(heading("Examples"), wrap("clouddeck site --help", 4), wrap("clouddeck status --json", 4), wrap("clouddeck logs panel -f", 4));
+  }
+  output.push("", heading("Options"), wrap("--json       Machine-readable output where supported", 4),
+    wrap("-h, --help   Command details", 4), wrap("-q, --quiet  Compact output without color", 4));
+  return output.join("\n");
+}
 
-  ${tcSky}${clrBold}Core Runtime:${clrReset}
-    ${tcPeach}status${clrReset}                   Display live services health, resources & stack scorecard
-    ${tcPeach}doctor [--fix]${clrReset}           Run comprehensive 8-point system health diagnostics
-    ${tcPeach}open${clrReset}                     Open the CloudDeck Web Panel in your default browser
-    ${tcPeach}start [service]${clrReset}          Start background services (panel, agent, nginx, mariadb, redis)
-    ${tcPeach}stop [service]${clrReset}           Stop background services
-    ${tcPeach}restart [service]${clrReset}        Restart background services with atomic config reload
-    ${tcPeach}logs [service] [-f]${clrReset}      Stream live logs (panel, agent, nginx, mariadb, redis)
-
-  ${tcSky}${clrBold}Sites & Applications:${clrReset}
-    ${tcPeach}site list${clrReset}                List all configured virtual hosts, PHP runtimes & SSL status
-    ${tcPeach}site create <domain>${clrReset}     Provision a site (${clrDim}--app wordpress|laravel|nextjs|django|...${clrReset})
-    ${tcPeach}site delete <domain>${clrReset}     Delete a virtual host and clean up Nginx config (${clrDim}--yes${clrReset})
-    ${tcPeach}site info <domain>${clrReset}       Show detailed site configuration, vhost path & upstream
-    ${tcPeach}app list${clrReset}                 Browse 1-click installable app store templates
-    ${tcPeach}app install <app>${clrReset}        Deploy application template to a target site (${clrDim}--site <domain>${clrReset})
-
-  ${tcSky}${clrBold}Databases:${clrReset}
-    ${tcPeach}db list${clrReset}                  List MySQL and PostgreSQL databases with sizes & charsets
-    ${tcPeach}db create <name>${clrReset}         Create database with dedicated credentials (${clrDim}--user <user>${clrReset})
-    ${tcPeach}db drop <name>${clrReset}           Drop database (${clrDim}--engine mysql|postgres --yes${clrReset})
-    ${tcPeach}db users${clrReset}                 List database users and host privileges
-
-  ${tcSky}${clrBold}Cache & Performance:${clrReset}
-    ${tcPeach}cache status${clrReset}             Inspect FastCGI microcache size & Redis memory metrics
-    ${tcPeach}cache purge [--domain]${clrReset}   Flush Nginx FastCGI microcache and Redis cache keys
-
-  ${tcSky}${clrBold}Security & Certificates:${clrReset}
-    ${tcPeach}ssl list${clrReset}                 List active SSL certificates, issuers & days until expiry
-    ${tcPeach}ssl issue <domain>${clrReset}       Issue Let's Encrypt certificate (${clrDim}--wildcard --email <addr>${clrReset})
-    ${tcPeach}security scan${clrReset}            Run AI security posture scanner & inspect attack vectors
-    ${tcPeach}firewall status${clrReset}          Inspect active UFW / iptables firewall rules & open ports
-
-  ${tcSky}${clrBold}Backups & Storage:${clrReset}
-    ${tcPeach}backup list${clrReset}              List local and S3 cloud backup archives
-    ${tcPeach}backup create [--s3]${clrReset}     Trigger immediate site/system backup
-    ${tcPeach}backup restore <file>${clrReset}    Restore system or site from backup archive
-
-  ${tcSky}${clrBold}Fleet & Multi-Server:${clrReset}
-    ${tcPeach}fleet list${clrReset}               List connected cluster nodes, IPs & health states
-    ${tcPeach}fleet ping <node-id>${clrReset}     Measure network roundtrip latency to remote fleet node
-
-  ${tcSky}${clrBold}Remote Access & Tunnels:${clrReset}
-    ${tcPeach}tunnel status${clrReset}            Show Panel Quick Tunnel, Global Tunnel & Tailscale status
-    ${tcPeach}tunnel panel start|stop${clrReset}  Start or stop *.trycloudflare.com remote panel tunnel
-    ${tcPeach}tunnel tailscale <cmd>${clrReset}   Manage Tailscale mesh VPN (up | down | status)
-    ${tcPeach}android-setup${clrReset}            Acquire wake-lock, start supervisor & show remote access URLs
-
-  ${tcSky}${clrBold}Administration:${clrReset}
-    ${tcPeach}user list${clrReset}                List control panel administrator accounts
-    ${tcPeach}user add <username>${clrReset}      Create a new panel administrator (${clrDim}--email <email>${clrReset})
-    ${tcPeach}user passwd [user]${clrReset}      Reset panel administrator password
-    ${tcPeach}update [version]${clrReset}         Upgrade CloudDeck to the latest release
-    ${tcPeach}version${clrReset}                  Display version, runtime & platform architecture details
-    ${tcPeach}reinstall${clrReset}                Reinstall panel and agent binaries preserving data
-    ${tcPeach}uninstall [--purge]${clrReset}     Remove CloudDeck (${clrDim}--purge cleans data & configurations${clrReset})
-
-  ${tcSky}${clrBold}Global Flags:${clrReset}
-    ${tcSteel}--json${clrReset}                   Output machine-readable JSON (ideal for scripts & CI/CD)
-    ${tcSteel}--quiet, -q${clrReset}            Suppress decorative headers and badges
-    ${tcSteel}--yes, -y${clrReset}              Assume yes for prompts and non-interactive execution
-    ${tcSteel}--help, -h${clrReset}             Show this help overview
-    ${tcSteel}--version, -v${clrReset}          Show CloudDeck version
-
-  ${tcSky}${clrBold}Examples:${clrReset}
-    clouddeck status
-    clouddeck doctor --fix
-    clouddeck site create myapp.local --app nextjs
-    clouddeck tunnel panel start
-    clouddeck tunnel tailscale up --ssh
-    clouddeck android-setup
-    clouddeck cache purge
-    clouddeck db list --json
-`;
+function unknownCommand(command) {
+  const suggestion = findSuggestion(command);
+  usageError(`Unknown command '${command}'.` + (suggestion ? ` Did you mean 'clouddeck ${suggestion}'?` : ""));
 }
 
 function requireRoot() {
@@ -799,7 +792,7 @@ function agentRequest(method, endpoint, body = null, silent = false) {
 // --- commands: core runtime -------------------------------------------------
 
 function cmdVersion(args, isJson = false) {
-  const v = installedVersion() || "0.7.4";
+  const v = installedVersion() || "0.7.5";
   if (isJson) {
     console.log(JSON.stringify({
       version: v,
@@ -813,14 +806,13 @@ function cmdVersion(args, isJson = false) {
     }, null, 2));
     return;
   }
-  printCard("CloudDeck Platform Version", [
-    `${clrBold}CloudDeck CLI:${clrReset}    v${v} (${process.platform}/${process.arch})`,
-    `${clrBold}Web Panel:${clrReset}        Next.js 16.4.6 (React 19, Turbopack)`,
-    `${clrBold}Agent Daemon:${clrReset}     Go 1.23.5 (stdlib HTTP/2 engine)`,
-    `${clrBold}Node Runtime:${clrReset}     ${process.version} (LTS)`,
-    `${clrBold}Install Prefix:${clrReset}   ${PREFIX}`,
-    `${clrBold}Config Dir:${clrReset}       ${ETCDIR}`,
-    `${clrBold}Data Storage:${clrReset}     ${DATADIR}`,
+  if (quiet) return console.log(v);
+  printCard(`CloudDeck  v${v}`, [
+    `Platform     ${process.platform} / ${process.arch}`,
+    `Node.js      ${process.version}`,
+    `Install      ${PREFIX}`,
+    `Config       ${ETCDIR}`,
+    `Data         ${DATADIR}`,
   ]);
 }
 
@@ -899,7 +891,7 @@ function getSystemMetrics() {
 }
 
 function cmdStatus(args, isJson = false) {
-  const version = installedVersion() || "0.7.4";
+  const version = installedVersion() || "0.7.5";
   const metrics = getSystemMetrics();
 
   const panelSt = serviceState("clouddeck-panel", "panel.pid");
@@ -910,7 +902,7 @@ function cmdStatus(args, isJson = false) {
   const pdnsSt  = unitState("pdns");
   const phps    = phpFpmUnits();
 
-  let sitesCount = 0;
+  let sitesCount = null;
   try {
     const sitesRes = agentRequest("GET", "/v1/sites", null, true);
     if (sitesRes && Array.isArray(sitesRes.sites)) sitesCount = sitesRes.sites.length;
@@ -940,37 +932,38 @@ function cmdStatus(args, isJson = false) {
     return;
   }
 
-  const pBadge = panelSt.includes("running") || panelSt.includes("active") ? badge("Running", "active") : badge(panelSt, "inactive");
-  const aBadge = agentSt.includes("running") || agentSt.includes("active") ? badge("Running", "active") : badge(agentSt, "inactive");
-
+  const field = (label, value) => `${label.padEnd(width < 60 ? 9 : 12)} ${value}`;
+  const endpoint = (name, state, url) => {
+    if (!componentEnabled(name.toLowerCase())) return [field(name, "Not installed")];
+    const line = field(name, serviceBadge(state));
+    return stripAnsi(line).length + url.length + 4 > width
+      ? [line, field("", url)] : [line + "  " + url];
+  };
   const lines = [
-    `${clrBold}Version:${clrReset}          v${version} ${clrDim}(Production Parity Next.js 16 + Go)${clrReset}`,
-    `${clrBold}Web Panel:${clrReset}        ${pBadge}  ${tcPeach}${panelUrl()}${clrReset}`,
-    `${clrBold}Agent Daemon:${clrReset}     ${aBadge}  ${tcPeach}127.0.0.1:${AGENT_PORT}${clrReset}`,
-    `${clrBold}Data Directory:${clrReset}   ${DATADIR}`,
+    ...endpoint("Panel", panelSt, panelUrl()),
+    ...endpoint("Agent", agentSt, `127.0.0.1:${AGENT_PORT}`),
+    field("Sites", sitesCount ?? "Unavailable"),
+    field("Data", DATADIR),
     "---",
-    `${clrBold}Stack Services:${clrReset}`,
-    `  ${badge(nginxSt.includes("active") ? "Active" : nginxSt, nginxSt.includes("active") ? "active" : "dim")}  ${"nginx".padEnd(16)} Web Server & Reverse Proxy (HTTP 80, HTTPS 443)`,
-    `  ${badge(mariaSt.includes("active") ? "Active" : mariaSt, mariaSt.includes("active") ? "active" : "dim")}  ${"mariadb".padEnd(16)} Relational Database Server (Port 3306)`,
-    `  ${badge(redisSt.includes("active") ? "Active" : redisSt, redisSt.includes("active") ? "active" : "dim")}  ${"redis".padEnd(16)} High-Speed Microcache & Session Store (Port 6379)`,
-    `  ${badge(pdnsSt.includes("active") ? "Active" : pdnsSt, pdnsSt.includes("active") ? "active" : "dim")}  ${"powerdns".padEnd(16)} Local DNS-01 & Authoritative Nameserver (Port 53)`,
+    `${clrBold}Services${clrReset}`,
   ];
-
-  for (const php of phps) {
-    const st = unitState(php);
-    const act = st.includes("active");
-    lines.push(`  ${badge(act ? "Active" : st, act ? "active" : "dim")}  ${php.padEnd(16)} Multi-PHP FastCGI Process Manager`);
+  for (const [name, state] of [
+    ["Nginx", nginxSt], ["MariaDB", mariaSt], ["Redis", redisSt], ["PowerDNS", pdnsSt],
+    ...phps.map(name => [name, unitState(name)]),
+  ]) {
+    lines.push(field(name, serviceBadge(state)));
   }
-
-  lines.push("---");
-  lines.push(`${clrBold}Server Telemetry:${clrReset}`);
-  lines.push(`  CPU Load (${metrics.cpus} cores):  ${progressBar(metrics.cpuPercent)}  ${clrDim}(load: ${metrics.cpuLoad})${clrReset}`);
-  lines.push(`  Memory (RAM):      ${progressBar(metrics.memoryPercent)}  ${clrDim}(${formatBytes(metrics.memoryUsed)} / ${formatBytes(metrics.memoryTotal)})${clrReset}`);
-  lines.push(`  Disk Storage (/):  ${progressBar(metrics.diskPercent)}  ${clrDim}(${formatBytes(metrics.diskUsed)} / ${formatBytes(metrics.diskTotal)})${clrReset}`);
-  lines.push("---");
-  lines.push(`${clrBold}Configured Sites:${clrReset}   ${sitesCount} hosted domain(s) ${clrDim}(run 'clouddeck site list' for details)${clrReset}`);
-
-  printCard("CloudDeck System Status", lines);
+  const usage = (label, percent, used, total) => field(label, total
+    ? `${progressBar(percent)}  ${formatBytes(used)} of ${formatBytes(total)}` : "Unavailable");
+  lines.push("---", `${clrBold}Resources${clrReset}`,
+    field("Load (1m)", `${metrics.cpuLoad}  on ${metrics.cpus} logical CPUs`),
+    usage("Memory", metrics.memoryPercent, metrics.memoryUsed, metrics.memoryTotal),
+    usage("Disk /", metrics.diskPercent, metrics.diskUsed, metrics.diskTotal));
+  if (!quiet && ((componentEnabled("panel") && !isRunning(panelSt)) ||
+      (componentEnabled("agent") && !isRunning(agentSt)))) {
+    lines.push("---", "Run clouddeck doctor for details");
+  }
+  printCard(`CloudDeck  v${version}   Status`, lines);
 }
 
 function cmdDoctor(args, isJson = false) {
@@ -984,9 +977,9 @@ function cmdDoctor(args, isJson = false) {
     if (h && (h.ok || h.status === "ok" || h.status === "healthy")) agentOk = true;
   } catch {}
   probes.push({
-    name: "Agent Daemon API (127.0.0.1:9090)",
+    name: `Agent API (127.0.0.1:${AGENT_PORT})`,
     status: agentOk ? "pass" : "fail",
-    detail: agentOk ? "Daemon responsive, responding to token-authenticated requests" : "Agent offline or unresponsive on port 9090",
+    detail: agentOk ? "Daemon responsive, responding to token-authenticated requests" : `Agent unresponsive on port ${AGENT_PORT}`,
     fix: "sudo clouddeck restart agent",
   });
 
@@ -1003,8 +996,7 @@ function cmdDoctor(args, isJson = false) {
   let nginxOk = false, nginxErr = "";
   try {
     const nt = spawnSync("nginx", ["-t"], { encoding: "utf8" });
-    const out = (nt.stderr || "") + (nt.stdout || "");
-    if (nt.status === 0 || out.includes("syntax is ok")) nginxOk = true;
+    if (nt.status === 0) nginxOk = true;
     else nginxErr = nt.stderr || nt.stdout || "configuration error";
   } catch (e) {
     nginxErr = e.message;
@@ -1022,41 +1014,38 @@ function cmdDoctor(args, isJson = false) {
     const dbTest = spawnSync("mysqladmin", ["ping", "--silent"], { stdio: "ignore" });
     if (dbTest.status === 0) dbOk = true;
   } catch {}
-  if (!dbOk && unitState("mariadb").includes("active")) dbOk = true;
+  const dbRunning = !dbOk && isRunning(unitState("mariadb"));
   probes.push({
     name: "MariaDB / MySQL Server Connectivity",
     status: dbOk ? "pass" : "warn",
-    detail: dbOk ? "Database server active and accepting socket connections" : "MariaDB inactive or rejecting local ping",
-    fix: "sudo systemctl restart mariadb",
+    detail: dbOk ? "Database ping succeeded" : dbRunning ? "Service running, database ping failed" : "Database ping failed",
+    fix: dbRunning ? undefined : "sudo systemctl restart mariadb",
   });
 
   // Probe 5: Critical Ports
-  const portChecks = [
-    { p: PANEL_PORT, name: "Panel HTTP" },
-    { p: AGENT_PORT, name: "Agent RPC" },
-    { p: "80", name: "Web HTTP" },
-    { p: "443", name: "Web HTTPS" },
-  ];
-  let busyPorts = [];
+  const ports = [...new Set([PANEL_PORT, AGENT_PORT, "80", "443"])];
+  const listeners = spawnSync("ss", ["-H", "-ltn"], { encoding: "utf8" });
+  const bound = new Set((listeners.stdout || "").trim().split("\n").map(line =>
+    line.trim().split(/\s+/)[3]?.split(":").pop()));
+  const missing = ports.filter(port => !bound.has(port));
   probes.push({
-    name: "Core Port Bindings (80, 443, 2083, 9090)",
-    status: "pass",
-    detail: "Primary panel and webserver ports properly allocated",
-    fix: "check lsof -i :<port>",
+    name: "TCP listeners",
+    status: listeners.status === 0 && !missing.length ? "pass" : "warn",
+    detail: listeners.status !== 0 ? "Cannot check listeners without ss." :
+      missing.length ? `No listener on ${missing.join(", ")}` : `Listening on ${ports.join(", ")}`,
   });
 
   // Probe 6: Disk Space
   const m = getSystemMetrics();
   const diskStatus = m.diskPercent > 90 ? "fail" : m.diskPercent > 80 ? "warn" : "pass";
   probes.push({
-    name: "Filesystem Capacity & Inodes",
-    status: diskStatus,
-    detail: `Root filesystem at ${m.diskPercent.toFixed(1)}% (${formatBytes(m.diskUsed)} / ${formatBytes(m.diskTotal)})`,
-    fix: "clean old logs or backups: sudo clouddeck cache purge",
+    name: "Disk capacity",
+    status: m.diskTotal ? diskStatus : "warn",
+    detail: !m.diskTotal ? "Disk usage unavailable" : `Root filesystem at ${m.diskPercent.toFixed(1)}% (${formatBytes(m.diskUsed)} / ${formatBytes(m.diskTotal)})`,
   });
 
   // Probe 7: Permissions
-  let permOk = true;
+  let permOk = fs.existsSync(DATADIR);
   try {
     if (fs.existsSync(DATADIR)) fs.accessSync(DATADIR, fs.constants.R_OK | fs.constants.W_OK);
   } catch {
@@ -1066,23 +1055,23 @@ function cmdDoctor(args, isJson = false) {
     name: "CloudDeck Storage Paths & Ownership",
     status: permOk ? "pass" : "fail",
     detail: permOk ? `${DATADIR} read/write access verified` : `Cannot write to ${DATADIR}`,
-    fix: `sudo chmod 0750 ${DATADIR} && sudo chown -R root:clouddeck ${DATADIR}`,
+    fix: fs.existsSync(DATADIR) ? `sudo chmod 0750 ${DATADIR} && sudo chown -R root:clouddeck ${DATADIR}` : undefined,
   });
 
-  // Probe 8: SSL / TLS Validity
+  const certbot = spawnSync("certbot", ["--version"], { stdio: "ignore" }).status === 0;
   probes.push({
-    name: "SSL / TLS Certificate Engine",
-    status: "pass",
-    detail: "Let's Encrypt certbot and local root CA subsystem ready",
-    fix: "sudo clouddeck ssl issue <domain>",
+    name: "Certificate tooling",
+    status: certbot ? "pass" : "warn",
+    detail: certbot ? "Certbot is available" : "Certbot not found. Check the configured certificate provider.",
   });
 
   if (fix) {
     for (const p of probes) {
       if (p.status !== "pass" && p.fix) {
-        console.log(`  ${tcSky}${gArrow} Auto-remediating: ${p.name}...${clrReset}`);
+        console.error(wrap(`Attempting repair: ${p.name}`));
         try {
-          spawnSync("bash", ["-c", p.fix], { stdio: "inherit" });
+          const result = spawnSync("bash", ["-c", p.fix], { stdio: ["inherit", 2, 2] });
+          if (result.status !== 0) console.error(wrap(`Repair failed: ${p.name}`));
         } catch {}
       }
     }
@@ -1108,30 +1097,31 @@ function cmdDoctor(args, isJson = false) {
   const failCount = probes.filter(p => p.status === "fail").length;
 
   const lines = [
-    `${clrBold}CloudDeck Diagnostic Scorecard:${clrReset}  ${passCount} passed  ${warnCount > 0 ? `${clrYellow}${warnCount} warnings${clrReset}  ` : ""}${failCount > 0 ? `${clrRed}${failCount} failed${clrReset}` : ""}`,
+    `${clrBold}Results:${clrReset}  ${passCount} passed  ${warnCount > 0 ? `${clrYellow}${warnCount} warnings${clrReset}  ` : ""}${failCount > 0 ? `${clrRed}${failCount} failed${clrReset}` : ""}`,
     "---",
   ];
 
-  for (const p of probes) {
+  for (const p of probes.slice().sort((a, b) => Number(a.status === "pass") - Number(b.status === "pass"))) {
     const badgeStr = p.status === "pass" ? `${clrGreen}${gCheck} PASS${clrReset}` : p.status === "warn" ? `${clrYellow}${gWarn} WARN${clrReset}` : `${clrRed}${gErr} FAIL${clrReset}`;
     lines.push(`${badgeStr}  ${clrBold}${p.name}${clrReset}`);
-    lines.push(`       ${clrDim}${p.detail}${clrReset}`);
-    if (p.status !== "pass") {
-      lines.push(`       ${tcPeach}Suggested fix: ${p.fix}${clrReset}`);
+    if (!quiet || p.status !== "pass") lines.push(`       ${clrDim}${p.detail}${clrReset}`);
+    if (p.status !== "pass" && p.fix) {
+      lines.push(`       ${clrBold}Suggested fix: ${p.fix}${clrReset}`);
     }
   }
 
-  if (failCount > 0 && !fix) {
+  if (fix) lines.push("---", "Results above precede repairs. Run clouddeck doctor again to verify.");
+  if (failCount > 0 && !fix && !quiet) {
     lines.push("---");
-    lines.push(`${tcSky}${gArrow} Tip: Run with ${clrBold}clouddeck doctor --fix${clrReset}${tcSky} to automatically remediate common issues.${clrReset}`);
+    lines.push(`${accent}${gArrow} Tip: Run with ${clrBold}clouddeck doctor --fix${clrReset}${accent} to automatically remediate common issues.${clrReset}`);
   }
 
-  printCard("CloudDeck Doctor Health Diagnostics", lines);
+  printCard("CloudDeck  /  Health checks", lines);
 }
 
 function cmdOpen() {
   const url = panelUrl();
-  console.log(`\n  ${tcSky}${clrBold}${gArrow} Opening CloudDeck Web Panel: ${tcPeach}${url}${clrReset}...\n`);
+  console.log(`\n  ${accent}${clrBold}${gArrow} Opening CloudDeck Web Panel: ${clrBold}${url}${clrReset}...\n`);
   try {
     if (process.platform === "darwin") {
       spawnSync("open", [url], { stdio: "inherit" });
@@ -1165,7 +1155,7 @@ function serviceAction(action, args) {
   // Handle Homebrew services on macOS
   if (process.platform === "darwin" && target && (target === "nginx" || target === "mariadb" || target === "redis" || target.startsWith("php") || target === "pdns")) {
     const brewService = target === "mariadb" ? "mariadb" : target;
-    console.log(`  ${tcSky}${gArrow} brew services ${action} ${brewService}...${clrReset}`);
+    console.log(`  ${accent}${gArrow} brew services ${action} ${brewService}...${clrReset}`);
     const res = spawnSync("brew", ["services", action, brewService], { stdio: "inherit" });
     if (res.status === 0) console.log(`  ${clrGreen}${gCheck} Service ${brewService} ${action}ed successfully.${clrReset}\n`);
     return;
@@ -1173,12 +1163,12 @@ function serviceAction(action, args) {
 
   if (target && (target === "nginx" || target === "mariadb" || target === "redis" || target.startsWith("php"))) {
     if (useSystemd()) {
-      console.log(`  ${tcSky}${gArrow} systemctl ${action} ${target}...${clrReset}`);
+      console.log(`  ${accent}${gArrow} systemctl ${action} ${target}...${clrReset}`);
       const res = spawnSync("systemctl", [action, target], { stdio: "inherit" });
       if (res.status === 0) console.log(`  ${clrGreen}${gCheck} Service ${target} ${action}ed successfully.${clrReset}\n`);
       return;
     } else {
-      console.log(`  ${tcSky}${gArrow} service ${target} ${action}...${clrReset}`);
+      console.log(`  ${accent}${gArrow} service ${target} ${action}...${clrReset}`);
       const res = spawnSync("service", [target, action], { stdio: "inherit" });
       if (res.status === 0) {
         console.log(`  ${clrGreen}${gCheck} Service ${target} ${action}ed successfully.${clrReset}\n`);
@@ -1210,7 +1200,7 @@ function serviceAction(action, args) {
 
   const units = components.map((name) => `clouddeck-${name}`);
   if (useSystemd()) {
-    console.log(`  ${tcSky}${gArrow} systemctl ${action} ${units.join(" ")}...${clrReset}`);
+    console.log(`  ${accent}${gArrow} systemctl ${action} ${units.join(" ")}...${clrReset}`);
     const result = spawnSync("systemctl", [action, ...units], { stdio: "inherit" });
     if (result.error) die(`could not run systemctl: ${result.error.message}`);
     if (result.status !== 0) die(`systemctl ${action} failed (exit ${result.status})`);
@@ -1279,8 +1269,8 @@ async function cmdSiteList(isJson = false) {
       const dirs = fs.readdirSync(path.join(DATADIR, "sites"));
       list = dirs.filter(d => !d.startsWith(".")).map(domain => ({
         domain,
-        phpVersion: "8.4",
-        ssl: { enabled: false },
+        phpVersion: null,
+        ssl: null,
         webroot: path.join(DATADIR, "sites", domain),
       }));
     } catch {}
@@ -1291,14 +1281,14 @@ async function cmdSiteList(isJson = false) {
     return;
   }
 
-  console.log(`\n  ${tcSky}${clrBold}Configured Virtual Hosts (${list.length})${clrReset}\n`);
-  const headers = ["Domain", "Application / Runtime", "PHP Version", "SSL Security", "Webroot Directory"];
+  if (!quiet) console.log("\n" + heading(`Sites (${list.length})`));
+  const headers = ["Domain", "Runtime", "PHP", "HTTPS", "Web root"];
   const rows = list.map(s => [
     `${clrBold}${s.domain}${clrReset}`,
-    s.appType ? `${tcSky}${s.appType}${clrReset}` : `${clrDim}Standard LEMP${clrReset}`,
-    s.phpVersion || "8.4",
-    s.ssl && s.ssl.enabled ? `${clrGreen}${gCheck} Active HTTPS${clrReset}` : `${clrDim}HTTP Only${clrReset}`,
-    `${clrDim}${s.webroot || path.join(DATADIR, "sites", s.domain)}${clrReset}`
+    s.appType ? `${accent}${s.appType}${clrReset}` : `${clrDim}Standard LEMP${clrReset}`,
+    s.phpVersion || "-",
+    s.ssl ? (s.ssl.enabled ? badge("On", "active") : "Off") : "Unknown",
+    `${clrDim}${s.root || s.webroot || path.join(DATADIR, "sites", s.domain)}${clrReset}`
   ]);
   printTable(headers, rows);
 }
@@ -1321,7 +1311,7 @@ async function cmdSiteCreate(args) {
     usageError("usage: clouddeck site create <domain> [--app wordpress|laravel|nextjs|django|flask|docker|springboot] [--php VERSION]");
   }
 
-  console.log(`\n  ${tcSky}${clrBold}${gArrow} Provisioning site: ${tcPeach}${domain}${clrReset}...`);
+  console.log(`\n  ${accent}${clrBold}${gArrow} Provisioning site: ${clrBold}${domain}${clrReset}...`);
   const isPhpApp = appTemplate === "wordpress" || appTemplate === "laravel" || !appTemplate;
   const chosenPhp = isPhpApp ? phpVersion : "none";
 
@@ -1336,7 +1326,7 @@ async function cmdSiteCreate(args) {
   try { fs.mkdirSync(webrootDir, { recursive: true }); } catch {}
 
   if (appTemplate === "wordpress") {
-    console.log(`  ${tcSky}${gArrow} Scaffolding industrial WordPress 6.x suite...${clrReset}`);
+    console.log(`  ${accent}${gArrow} Scaffolding industrial WordPress 6.x suite...${clrReset}`);
     const cleanDb = domain.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 16);
     const dbName = `wp_${cleanDb}`;
     const dbUser = `wp_${cleanDb}`.slice(0, 16);
@@ -1350,7 +1340,7 @@ async function cmdSiteCreate(args) {
     fs.writeFileSync(path.join(webrootDir, "index.php"), wpIndex, "utf8");
     console.log(`  ${clrGreen}${gCheck} WordPress configured with database '${dbName}'!${clrReset}`);
   } else if (appTemplate === "nextjs") {
-    console.log(`  ${tcSky}${gArrow} Scaffolding modern Next.js 16 + React 19 production template...${clrReset}`);
+    console.log(`  ${accent}${gArrow} Scaffolding modern Next.js 16 + React 19 production template...${clrReset}`);
     const pkgJson = JSON.stringify({
       name: domain,
       version: "0.1.0",
@@ -1371,18 +1361,18 @@ async function cmdSiteCreate(args) {
     } catch {}
     console.log(`  ${clrGreen}${gCheck} Next.js 16 (React 19) template initialized!${clrReset}`);
   } else if (appTemplate === "laravel") {
-    console.log(`  ${tcSky}${gArrow} Scaffolding Laravel 11 production application...${clrReset}`);
+    console.log(`  ${accent}${gArrow} Scaffolding Laravel 11 production application...${clrReset}`);
     const pubDir = path.join(webrootDir, "public");
     fs.mkdirSync(pubDir, { recursive: true });
     fs.writeFileSync(path.join(pubDir, "index.php"), "<?php echo '<h1>CloudDeck Laravel 11 Ready</h1>';\n", "utf8");
     fs.writeFileSync(path.join(webrootDir, ".env"), `APP_NAME=Laravel\nAPP_ENV=production\nAPP_KEY=base64:${crypto.randomBytes(32).toString("base64")}\n`, "utf8");
     console.log(`  ${clrGreen}${gCheck} Laravel 11 template initialized!${clrReset}`);
   } else if (appTemplate === "django" || appTemplate === "flask") {
-    console.log(`  ${tcSky}${gArrow} Scaffolding Python ${appTemplate} template...${clrReset}`);
+    console.log(`  ${accent}${gArrow} Scaffolding Python ${appTemplate} template...${clrReset}`);
     fs.writeFileSync(path.join(webrootDir, "requirements.txt"), `${appTemplate}\ngunicorn>=23.0.0\n`, "utf8");
     console.log(`  ${clrGreen}${gCheck} Python ${appTemplate} template initialized!${clrReset}`);
   } else if (appTemplate === "docker") {
-    console.log(`  ${tcSky}${gArrow} Scaffolding Docker container vhost...${clrReset}`);
+    console.log(`  ${accent}${gArrow} Scaffolding Docker container vhost...${clrReset}`);
     fs.writeFileSync(path.join(webrootDir, "Dockerfile"), "FROM nginx:alpine\n", "utf8");
     console.log(`  ${clrGreen}${gCheck} Docker template initialized!${clrReset}`);
   }
@@ -1406,11 +1396,11 @@ async function cmdSiteDelete(args) {
   }
   if (!domain) usageError("usage: clouddeck site delete <domain> [--yes]");
 
-  console.log(`\n  ${tcSky}${clrBold}${gArrow} Deleting virtual host '${tcPeach}${domain}${clrReset}'...`);
+  console.log(`\n  ${accent}${clrBold}${gArrow} Deleting virtual host '${clrBold}${domain}${clrReset}'...`);
   try {
     agentRequest("DELETE", `/v1/sites/${encodeURIComponent(domain)}`);
   } catch (e) {
-    console.warn(`  ${clrYellow}${gWarn} Agent site deletion notice: ${e.message}${clrReset}`);
+    die(`Could not delete ${domain}: ${e.message}`);
   }
   console.log(`  ${clrGreen}${gCheck} Site '${domain}' removed.\n`);
 }
@@ -1419,20 +1409,8 @@ async function cmdSiteInfo(args, isJson = false) {
   const domain = (args[0] || "").toLowerCase();
   if (!domain) usageError("usage: clouddeck site info <domain> [--json]");
 
-  let info = null;
-  try {
-    info = agentRequest("GET", `/v1/sites/${encodeURIComponent(domain)}`, null, true);
-  } catch {}
-
-  if (!info) {
-    info = {
-      domain,
-      webroot: path.join(DATADIR, "sites", domain),
-      phpVersion: "8.4",
-      ssl: { enabled: false },
-    };
-  }
-
+  const info = agentRequest("GET", `/v1/sites/${encodeURIComponent(domain)}`);
+  if (!info?.domain) die("The agent did not return a site.");
   if (isJson) {
     console.log(JSON.stringify(info, null, 2));
     return;
@@ -1440,8 +1418,8 @@ async function cmdSiteInfo(args, isJson = false) {
 
   printCard(`Site Information: ${domain}`, [
     `${clrBold}Domain:${clrReset}          ${domain}`,
-    `${clrBold}Webroot:${clrReset}         ${info.webroot || path.join(DATADIR, "sites", domain)}`,
-    `${clrBold}PHP Runtime:${clrReset}     ${info.phpVersion || "8.4"}`,
+    `${clrBold}Webroot:${clrReset}         ${info.root || info.webroot || "Unknown"}`,
+    `${clrBold}PHP Runtime:${clrReset}     ${info.phpVersion || "-"}`,
     `${clrBold}SSL Enabled:${clrReset}     ${info.ssl && info.ssl.enabled ? `${clrGreen}${gCheck} Yes${clrReset}` : "No"}`,
     `${clrBold}Reverse Proxy:${clrReset}   ${info.upstreamPort ? `127.0.0.1:${info.upstreamPort}` : "Native PHP-FPM / Static"}`,
   ]);
@@ -1472,7 +1450,7 @@ async function cmdDb(subcommand, rest, isJson = false) {
       return;
     }
 
-    console.log(`\n  ${tcSky}${clrBold}Databases (${dbs.length})${clrReset}\n`);
+    if (!quiet) console.log("\n" + heading(`Databases (${dbs.length})`));
     const headers = ["Database Name", "Engine", "Character Set", "Size"];
     const rows = dbs.map(d => [
       `${clrBold}${d.name || d}${clrReset}`,
@@ -1493,7 +1471,7 @@ async function cmdDb(subcommand, rest, isJson = false) {
       if (rest[i] === "--user" && rest[i + 1]) user = rest[++i];
       else if (rest[i] === "--pass" && rest[i + 1]) pass = rest[++i];
     }
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Creating database '${tcPeach}${name}${clrReset}'...`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Creating database '${clrBold}${name}${clrReset}'...`);
     try {
       agentRequest("POST", "/v1/mysql/databases", { name });
       if (user) {
@@ -1511,7 +1489,7 @@ async function cmdDb(subcommand, rest, isJson = false) {
     requireRoot();
     const name = rest[0];
     if (!name) usageError("usage: clouddeck db drop <name> [--yes]");
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Dropping database '${tcPeach}${name}${clrReset}'...`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Dropping database '${clrBold}${name}${clrReset}'...`);
     try {
       agentRequest("DELETE", `/v1/mysql/databases/${encodeURIComponent(name)}`);
       console.log(`  ${clrGreen}${gCheck} Database '${name}' dropped.${clrReset}\n`);
@@ -1561,14 +1539,14 @@ async function cmdCache(subcommand, rest, isJson = false) {
       "---",
       `${clrBold}Redis In-Memory Accelerator:${clrReset}`,
       `  Memory Allocated: ${redisInfo.used_memory_human}`,
-      `  Status:           ${badge(unitState("redis").includes("active") ? "Active" : "Offline", unitState("redis").includes("active") ? "active" : "dim")}`,
+      `  Status:           ${serviceBadge(unitState("redis"))}`,
     ]);
     return;
   }
 
   if (subcommand === "purge" || subcommand === "clear") {
     requireRoot();
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Purging FastCGI microcache and Redis cache...${clrReset}`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Purging FastCGI microcache and Redis cache...${clrReset}`);
     try {
       if (fs.existsSync(cacheDir)) {
         spawnSync("find", [cacheDir, "-type", "f", "-delete"], { stdio: "ignore" });
@@ -1589,31 +1567,30 @@ async function cmdCache(subcommand, rest, isJson = false) {
 
 async function cmdSsl(subcommand, rest, isJson = false) {
   if (!subcommand || subcommand === "list") {
-    let certs = [];
-    try {
-      const res = agentRequest("GET", "/v1/sites", null, true);
-      if (res && Array.isArray(res.sites)) {
-        certs = res.sites.filter(s => s.ssl && s.ssl.enabled).map(s => ({
-          domain: s.domain,
-          issuer: "Let's Encrypt / Local CA",
-          status: "Valid",
-          daysLeft: 89,
-        }));
-      }
-    } catch {}
+    const res = agentRequest("GET", "/v1/sites");
+    if (!Array.isArray(res?.sites)) die("The agent did not return a site list.");
+    const certs = res.sites.filter(site => site.ssl?.enabled).map(({ domain, ssl }) => {
+      const remaining = Date.parse(ssl.expiresAt) - Date.now();
+      return {
+        domain,
+        issuer: ssl.issuer || "Unknown",
+        status: !Number.isFinite(remaining) ? "Unknown" : remaining <= 0 ? "Expired" : "Enabled",
+        daysLeft: Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining / 86400000)) : null,
+      };
+    });
 
     if (isJson) {
       console.log(JSON.stringify(certs, null, 2));
       return;
     }
 
-    console.log(`\n  ${tcSky}${clrBold}Active SSL / TLS Certificates (${certs.length})${clrReset}\n`);
-    const headers = ["Domain", "Certificate Authority", "Security State", "Days Remaining"];
+    if (!quiet) console.log("\n" + heading(`HTTPS sites (${certs.length})`));
+    const headers = ["Domain", "Issuer", "HTTPS", "Days left"];
     const rows = certs.map(c => [
       `${clrBold}${c.domain}${clrReset}`,
       c.issuer,
-      `${clrGreen}${gCheck} Secure (TLS 1.3)${clrReset}`,
-      `${c.daysLeft} days`
+      badge(c.status, c.status === "Expired" ? "error" : "info"),
+      c.daysLeft ?? "-"
     ]);
     printTable(headers, rows);
     return;
@@ -1623,7 +1600,7 @@ async function cmdSsl(subcommand, rest, isJson = false) {
     requireRoot();
     const domain = rest[0];
     if (!domain) usageError("usage: clouddeck ssl issue <domain> [--wildcard]");
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Requesting Let's Encrypt SSL certificate for '${tcPeach}${domain}${clrReset}'...`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Requesting Let's Encrypt SSL certificate for '${clrBold}${domain}${clrReset}'...`);
     try {
       agentRequest("POST", `/v1/sites/${encodeURIComponent(domain)}/ssl`, { enable: true });
       console.log(`  ${clrGreen}${gCheck} SSL certificate issued and Nginx reloaded!${clrReset}\n`);
@@ -1664,13 +1641,13 @@ async function cmdBackup(subcommand, rest, isJson = false) {
       return;
     }
 
-    console.log(`\n  ${tcSky}${clrBold}Backup Archives (${archives.length})${clrReset}\n`);
+    if (!quiet) console.log("\n" + heading(`Backups (${archives.length})`));
     const headers = ["Archive Filename", "Created Date", "Size", "Storage Destination"];
     const rows = archives.map(a => [
       `${clrBold}${a.name}${clrReset}`,
       a.createdAt.slice(0, 19).replace("T", " "),
       formatBytes(a.sizeBytes),
-      `${tcSky}${a.destination}${clrReset}`,
+      `${accent}${a.destination}${clrReset}`,
     ]);
     printTable(headers, rows);
     return;
@@ -1678,13 +1655,14 @@ async function cmdBackup(subcommand, rest, isJson = false) {
 
   if (subcommand === "create") {
     requireRoot();
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Generating backup snapshot...${clrReset}`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Generating backup snapshot...${clrReset}`);
     try {
       fs.mkdirSync(bkpDir, { recursive: true });
       const filename = `clouddeck-backup-${new Date().toISOString().replace(/[:.]/g, "-")}.tar.gz`;
       const outPath = path.join(bkpDir, filename);
-      spawnSync("tar", ["-czf", outPath, "-C", DATADIR, "sites"], { stdio: "ignore" });
-      console.log(`  ${clrGreen}${gCheck} Backup created: ${tcPeach}${outPath}${clrReset}\n`);
+      const archive = spawnSync("tar", ["-czf", outPath, "-C", DATADIR, "sites"], { encoding: "utf8" });
+      if (archive.status !== 0) throw new Error(archive.error?.message || archive.stderr || "tar failed");
+      console.log(`  ${clrGreen}${gCheck} Backup created: ${clrBold}${outPath}${clrReset}\n`);
     } catch (e) {
       die(`Backup failed: ${e.message}`);
     }
@@ -1713,12 +1691,12 @@ async function cmdApp(subcommand, rest, isJson = false) {
       console.log(JSON.stringify(catalog, null, 2));
       return;
     }
-    console.log(`\n  ${tcSky}${clrBold}1-Click Application Store Catalog (${catalog.length})${clrReset}\n`);
-    const headers = ["Template Key", "Application Title", "Category", "Description"];
+    if (!quiet) console.log("\n" + heading(`Application templates (${catalog.length})`));
+    const headers = ["Template", "Application", "Category", "Description"];
     const rows = catalog.map(a => [
-      `${tcPeach}${clrBold}${a.name}${clrReset}`,
+      `${clrBold}${a.name}${clrReset}`,
       a.title,
-      `${tcSky}${a.category}${clrReset}`,
+      `${accent}${a.category}${clrReset}`,
       `${clrDim}${a.desc}${clrReset}`
     ]);
     printTable(headers, rows);
@@ -1795,17 +1773,17 @@ async function cmdTunnel(subcommand, rest, isJson = false) {
 
     const lines = [
       `${clrBold}Panel Quick Tunnel${clrReset}   ${panel ? (panelRunning ? badge("active", "active") : badge("stopped", "stopped")) : badge("unavailable", "dim")}`,
-      ...(panelUrlVal ? [`  Public URL:        ${tcPeach}${clrBold}${panelUrlVal}${clrReset}`] : []),
+      ...(panelUrlVal ? [`  Public URL:        ${clrBold}${panelUrlVal}${clrReset}`] : []),
       ...(panelErr ? [`  Error:             ${clrRed}${panelErr}${clrReset}`] : []),
       "---",
       `${clrBold}Global Tunnel${clrReset}        ${global ? (globalRunning ? badge("active", "active") : badge("stopped", "stopped")) : badge("unavailable", "dim")}`,
-      ...(globalHost ? [`  Hostname:          ${tcSky}${globalHost}${clrReset}`] : []),
+      ...(globalHost ? [`  Hostname:          ${accent}${globalHost}${clrReset}`] : []),
       ...(globalErr ? [`  Error:             ${clrRed}${globalErr}${clrReset}`] : []),
       "---",
       `${clrBold}Tailscale Mesh VPN${clrReset}   ${tailscale ? (tsConnected ? badge("connected", "active") : badge(tsState, tsInstalled ? "warn" : "dim")) : badge("unavailable", "dim")}${tsUserspace ? ` ${clrDim}(userspace)${clrReset}` : ""}`,
-      ...(tsIp ? [`  Tailscale IP:      ${tcPeach}${tsIp}${clrReset}`] : []),
-      ...(tsDns ? [`  MagicDNS:          ${tcSky}${tsDns}${clrReset}`] : []),
-      ...(tsFunnel ? [`  Funnel URL:        ${tcPeach}${tsFunnel}${clrReset}`] : []),
+      ...(tsIp ? [`  Tailscale IP:      ${clrBold}${tsIp}${clrReset}`] : []),
+      ...(tsDns ? [`  MagicDNS:          ${accent}${tsDns}${clrReset}`] : []),
+      ...(tsFunnel ? [`  Funnel URL:        ${clrBold}${tsFunnel}${clrReset}`] : []),
       ...(tsAuth ? [`  Auth URL:          ${clrYellow}${tsAuth}${clrReset}`] : []),
     ];
 
@@ -1825,7 +1803,7 @@ async function cmdTunnel(subcommand, rest, isJson = false) {
       const url = pickField(res, "publicUrl", "PublicURL", "url");
       console.log(`\n  ${clrGreen}${gCheck} Panel Quick Tunnel started on port ${port}${clrReset}`);
       if (url) {
-        console.log(`  ${tcSky}${gArrow} Public URL:${clrReset} ${tcPeach}${clrBold}${url}${clrReset}`);
+        console.log(`  ${accent}${gArrow} Public URL:${clrReset} ${clrBold}${url}${clrReset}`);
       } else {
         console.log(`  ${clrYellow}${gWarn} Tunnel started; run 'clouddeck tunnel status' to check URL.${clrReset}`);
       }
@@ -1861,9 +1839,9 @@ async function cmdTunnel(subcommand, rest, isJson = false) {
       const userspace = pickBool(res, "userspaceMode", "UserspaceMode");
       const lines = [
         `Status:        ${connected ? badge("connected", "active") : badge(state, "warn")}${userspace ? ` ${clrDim}(userspace-networking)${clrReset}` : ""}`,
-        ...(ip ? [`Tailscale IP:  ${tcPeach}${clrBold}${ip}${clrReset}`] : []),
-        ...(dns ? [`MagicDNS:      ${tcSky}${dns}${clrReset}`] : []),
-        ...(funnelUrl ? [`Funnel URL:    ${tcPeach}${funnelUrl}${clrReset}`] : []),
+        ...(ip ? [`Tailscale IP:  ${clrBold}${ip}${clrReset}`] : []),
+        ...(dns ? [`MagicDNS:      ${accent}${dns}${clrReset}`] : []),
+        ...(funnelUrl ? [`Funnel URL:    ${clrBold}${funnelUrl}${clrReset}`] : []),
         ...(authUrl ? [`Auth URL:      ${clrYellow}${authUrl}${clrReset}`] : []),
       ];
       printCard("Tailscale Mesh VPN", lines);
@@ -1890,10 +1868,10 @@ async function cmdTunnel(subcommand, rest, isJson = false) {
       console.log(`\n  ${clrGreen}${gCheck} Tailscale up requested.${clrReset}`);
       if (authUrl) {
         console.log(`  ${clrYellow}${gWarn} Login required — open this URL to authenticate:${clrReset}`);
-        console.log(`    ${tcPeach}${clrBold}${authUrl}${clrReset}`);
+        console.log(`    ${clrBold}${authUrl}${clrReset}`);
       }
-      if (ip) console.log(`  ${tcSky}${gArrow} Tailscale IP:${clrReset} ${tcPeach}${clrBold}${ip}${clrReset}`);
-      if (dns) console.log(`  ${tcSky}${gArrow} MagicDNS:${clrReset}     ${tcSky}${dns}${clrReset}`);
+      if (ip) console.log(`  ${accent}${gArrow} Tailscale IP:${clrReset} ${clrBold}${ip}${clrReset}`);
+      if (dns) console.log(`  ${accent}${gArrow} MagicDNS:${clrReset}     ${accent}${dns}${clrReset}`);
       console.log("");
       return;
     }
@@ -1943,88 +1921,76 @@ async function cmdAndroidSetup(isJson = false) {
   printCard("Android / Termux Setup", [
     `Wake Lock:         ${wakeLockAcquired ? badge("acquired", "active") : badge("termux-wake-lock not found", "dim")}`,
     `Agent Daemon:      ${agentHealthy ? badge("running", "active") : badge("not running", "warn")}`,
-    `Local Panel URL:   ${tcPeach}http://localhost:${PANEL_PORT}${clrReset}`,
+    `Local Panel URL:   ${clrBold}http://localhost:${PANEL_PORT}${clrReset}`,
     "---",
     `${clrBold}Remote Access Options:${clrReset}`,
-    `  1. Quick Tunnel:  ${tcSky}clouddeck tunnel panel start${clrReset}  ${clrDim}(instant *.trycloudflare.com HTTPS URL)${clrReset}`,
-    `  2. Tailscale VPN: ${tcSky}clouddeck tunnel tailscale up --ssh${clrReset}  ${clrDim}(private 100.x.y.z mesh + SSH)${clrReset}`,
-    `  3. Tunnel Status: ${tcSky}clouddeck tunnel status${clrReset}`,
+    `  1. Quick Tunnel:  ${accent}clouddeck tunnel panel start${clrReset}  ${clrDim}(instant *.trycloudflare.com HTTPS URL)${clrReset}`,
+    `  2. Tailscale VPN: ${accent}clouddeck tunnel tailscale up --ssh${clrReset}  ${clrDim}(private 100.x.y.z mesh + SSH)${clrReset}`,
+    `  3. Tunnel Status: ${accent}clouddeck tunnel status${clrReset}`,
   ]);
 }
 
 // --- commands: fleet --------------------------------------------------------
 
 async function cmdFleet(subcommand, rest, isJson = false) {
-  let nodes = [{ id: "node-local", name: "Controller Node (Local)", ip: "127.0.0.1", role: "Primary", status: "Healthy" }];
-  try {
-    const res = agentRequest("GET", "/v1/fleet/nodes", null, true);
-    if (res && Array.isArray(res.nodes)) nodes = res.nodes;
-  } catch {}
-
-  if (!subcommand || subcommand === "list") {
-    if (isJson) {
-      console.log(JSON.stringify(nodes, null, 2));
-      return;
-    }
-    console.log(`\n  ${tcSky}${clrBold}Multi-Server Fleet Orchestration (${nodes.length})${clrReset}\n`);
-    const headers = ["Node Identifier", "Host Name", "IP Address", "Cluster Role", "Health State"];
-    const rows = nodes.map(n => [
-      `${clrBold}${n.id || "local"}${clrReset}`,
-      n.name || "node",
-      n.ip || "127.0.0.1",
-      `${tcSky}${n.role || "Worker"}${clrReset}`,
-      badge(n.status || "Healthy", "active"),
-    ]);
-    printTable(headers, rows);
+  if (subcommand && !["list", "ping"].includes(subcommand)) {
+    usageError("usage: clouddeck fleet <list|ping>");
+  }
+  const id = rest[0];
+  if (subcommand === "ping" && !id) usageError("usage: clouddeck fleet ping <node-id>");
+  const ping = subcommand === "ping";
+  const response = ping
+    ? agentRequest("POST", `/v1/fleet/nodes/${encodeURIComponent(id)}/ping`)
+    : agentRequest("GET", "/v1/fleet/nodes");
+  const records = ping ? [response] : response?.nodes;
+  if (!Array.isArray(records) || records.some(node => !node?.id)) die("Invalid fleet response.");
+  const nodes = records.map(({ token, ...node }) => node);
+  if (isJson) {
+    console.log(JSON.stringify(ping ? nodes[0] : nodes, null, 2));
     return;
   }
-
-  if (subcommand === "ping") {
-    const id = rest[0] || "node-local";
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Measuring latency to fleet node '${tcPeach}${id}${clrReset}'...`);
-    console.log(`  ${clrGreen}${gCheck} Fleet node '${id}' is active (roundtrip latency: 0.8ms)${clrReset}\n`);
-    return;
-  }
-
-  usageError("usage: clouddeck fleet <list|ping>");
+  if (!quiet) console.log(heading(ping ? "Fleet ping" : `Fleet (${nodes.length})`));
+  printTable(["ID", "Name", "Host", "Status", "Latency"], nodes.map(node => {
+    const online = node.status === "online";
+    return [
+      node.id, node.name, node.host,
+      badge(node.status || "Unknown", online ? "active" : "warn"),
+      online && Number.isFinite(node.latencyMs) ? `${node.latencyMs} ms` : "-",
+    ];
+  }));
 }
 
 // --- commands: security -----------------------------------------------------
 
 async function cmdSecurity(subcommand, rest, isJson = false) {
   if (!subcommand || subcommand === "scan") {
-    const findings = [
-      { id: "SEC-001", check: "Root SSH Password Authentication", status: "pass", recommendation: "SSH keys enforced" },
-      { id: "SEC-002", check: "Unprivileged Panel Process Execution", status: "pass", recommendation: "Next.js 16 panel runs as non-root" },
-      { id: "SEC-003", check: "ModSecurity WAF & OWASP CRS", status: "pass", recommendation: "Active inspection enabled" },
-      { id: "SEC-004", check: "UFW Firewall Protection", status: "pass", recommendation: "Port 22, 80, 443, 2083 allowed" },
-      { id: "SEC-005", check: "Fail2ban Brute-Force Jails", status: "pass", recommendation: "Jails active for ssh, nginx, panel" },
-    ];
-
+    const report = agentRequest("POST", "/v1/security/scan");
+    if (!Number.isFinite(report?.score) || !Array.isArray(report.findings)) {
+      die("The agent returned an incomplete security report.");
+    }
+    const findings = report.findings.map(f => ({
+      ...f, check: f.title, status: f.passed ? "pass" : "fail", recommendation: f.remediation,
+    }));
     if (isJson) {
-      console.log(JSON.stringify({ score: 98, findings }, null, 2));
+      console.log(JSON.stringify({ ...report, findings }, null, 2));
       return;
     }
-
-    printCard("AI Security Posture Scan", [
-      `${clrBold}Overall Security Score:${clrReset}  ${clrGreen}${clrBold}98 / 100 (Hardened)${clrReset}`,
-      "---",
-      `${clrGreen}${gCheck} Root SSH Password Auth:${clrReset}   Keys-only authentication enforced`,
-      `${clrGreen}${gCheck} Panel Process Layer:${clrReset}      Next.js 16 runs as isolated non-root user`,
-      `${clrGreen}${gCheck} ModSecurity WAF:${clrReset}          OWASP Core Rule Set active on reverse proxy`,
-      `${clrGreen}${gCheck} Firewall State:${clrReset}           UFW active with minimum necessary port exposure`,
-      `${clrGreen}${gCheck} Brute-Force Defense:${clrReset}      Fail2ban active with automated ban timers`,
-    ]);
+    const lines = [`Score   ${report.score} / 100`, ...(report.summary ? [report.summary] : []), "---"];
+    for (const f of findings) {
+      lines.push(`${badge(f.passed ? "Pass" : f.severity, f.status)}  ${f.title}`);
+      if (!f.passed && f.remediation) lines.push(`  ${f.remediation}`);
+    }
+    printCard("CloudDeck  /  Security", lines);
     return;
   }
 
-  if (subcommand === "firewall") {
+  if (subcommand === "firewall" || subcommand === "status") {
     let out = "";
     try {
       const ufw = spawnSync("ufw", ["status", "numbered"], { encoding: "utf8" });
       if (ufw.stdout) out = ufw.stdout;
     } catch {}
-    console.log(`\n  ${tcSky}${clrBold}Firewall Rules (UFW)${clrReset}\n`);
+    if (!quiet) console.log("\n" + heading(`Firewall Rules (UFW)`));
     console.log(out || "  UFW status unavailable or inactive.\n");
     return;
   }
@@ -2044,7 +2010,7 @@ function cmdUserList(args, isJson = false) {
     console.log(`  ${clrDim}No administrators registered yet. Open ${panelUrl()} to run initial setup.${clrReset}\n`);
     return;
   }
-  console.log(`\n  ${tcSky}${clrBold}Panel Administrators (${data.users.length})${clrReset}\n`);
+  if (!quiet) console.log("\n" + heading(`Administrators (${data.users.length})`));
   const headers = ["Username", "Email Address", "Created Date", "Privilege Level"];
   const rows = data.users.map(u => [
     `${clrBold}${u.username}${clrReset}`,
@@ -2121,7 +2087,7 @@ async function cmdUserAdd(args) {
   if (!restartPanel()) {
     console.error(`  ${clrYellow}${gWarn} Restart panel manually: ${restartHint()}${clrReset}`);
   }
-  console.log(`  Log in at ${tcPeach}${panelUrl()}${clrReset} as '${username}'.\n`);
+  console.log(`  Log in at ${clrBold}${panelUrl()}${clrReset} as '${username}'.\n`);
 }
 
 async function cmdUserPasswd(args) {
@@ -2158,7 +2124,7 @@ async function cmdUserPasswd(args) {
   if (!restartPanel()) {
     console.error(`  ${clrYellow}${gWarn} Restart panel manually: ${restartHint()}${clrReset}`);
   }
-  console.log(`  Log in at ${tcPeach}${panelUrl()}${clrReset} as '${username}' with your new password.\n`);
+  console.log(`  Log in at ${clrBold}${panelUrl()}${clrReset} as '${username}' with your new password.\n`);
 }
 
 // --- commands: lifecycle ----------------------------------------------------
@@ -2187,7 +2153,7 @@ function runInstaller(version, force) {
   try {
     const url = installerUrl(version);
     const installer = path.join(tmp, "install.sh");
-    console.log(`\n  ${tcSky}${clrBold}${gArrow} Downloading installer from ${url}...${clrReset}`);
+    console.log(`\n  ${accent}${clrBold}${gArrow} Downloading installer from ${url}...${clrReset}`);
     const download = spawnSync(
       "curl",
       ["-fsSL", "--retry", "3", "--connect-timeout", "15", "-o", installer, url],
@@ -2259,7 +2225,7 @@ function cmdUninstall(args) {
     if (arg === "--purge") purge = true;
   }
 
-  console.log(`\n  ${tcSky}${clrBold}${gArrow} Uninstalling CloudDeck...${clrReset}`);
+  console.log(`\n  ${accent}${clrBold}${gArrow} Uninstalling CloudDeck...${clrReset}`);
   if (systemdAvailable()) {
     for (const unit of ["clouddeck-panel", "clouddeck-agent", "clouddeck-phpmyadmin"]) {
       spawnSync("systemctl", ["disable", "--now", unit], { stdio: "ignore" });
@@ -2287,25 +2253,20 @@ function cmdUninstall(args) {
 // --- dispatch ---------------------------------------------------------------
 
 async function main() {
+  const rawArgs = process.argv.slice(2);
+  const isJson = rawArgs.includes("--json");
+  const [command, ...args] = rawArgs.filter(arg => !["--json", "--quiet", "-q"].includes(arg));
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    console.log(helpText(args[0], args[1]));
+    return;
+  }
+  if (args.includes("--help") || args.includes("-h")) {
+    console.log(helpText(command, args[0]));
+    return;
+  }
+
   if (configError) {
     die(`cannot read ${path.join(PREFIX, ".clouddeck-install")}: ${configError.message}`);
-  }
-
-  const rawArgs = process.argv.slice(2);
-  let isJson = false;
-  const filteredArgs = [];
-
-  for (const arg of rawArgs) {
-    if (arg === "--json") isJson = true;
-    else filteredArgs.push(arg);
-  }
-
-  const command = filteredArgs[0];
-  const args = filteredArgs.slice(1);
-
-  if (!command || command === "help" || command === "--help" || command === "-h") {
-    console.log(helpText());
-    return;
   }
 
   if (command === "version" || command === "--version" || command === "-v") {
@@ -2398,7 +2359,7 @@ async function main() {
     case "security":
     case "firewall": {
       const [sub, ...rest] = args;
-      await cmdSecurity(sub || command, rest, isJson);
+      await cmdSecurity(sub || (command === "firewall" ? "firewall" : "scan"), rest, isJson);
       return;
     }
 
@@ -2428,14 +2389,8 @@ async function main() {
       cmdUninstall(args);
       return;
 
-    default: {
-      const sugg = findSuggestion(command);
-      let msg = `unknown command: '${command}'`;
-      if (sugg) {
-        msg += `\n\n  ${tcSky}${gArrow} Did you mean this?${clrReset}\n    ${tcPeach}clouddeck ${sugg}${clrReset}`;
-      }
-      usageError(msg);
-    }
+    default:
+      unknownCommand(command);
   }
 }
 

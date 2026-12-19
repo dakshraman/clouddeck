@@ -29,40 +29,12 @@ try {
     $OutputEncoding          = [System.Text.Encoding]::UTF8
 } catch {}
 
-$esc = [char]27
-$tcSky = "$esc[38;2;116;184;204m"
-$tcMarine = "$esc[38;2;35;83;97m"
-$tcPeach = "$esc[38;2;250;170;147m"
-$tcSteel = "$esc[38;2;100;148;172m"
-$clrReset = "$esc[0m"
-$clrBold = "$esc[1m"
-$clrDim = "$esc[2m"
-$clrGreen = "$esc[38;2;52;199;89m"
-$clrRed = "$esc[38;2;255;59;48m"
-
-$isModernConsole = ($env:WT_SESSION -or $env:TERM_PROGRAM -eq "vscode" -or ($Host.UI.RawUI -and [Console]::OutputEncoding.CodePage -eq 65001))
-if ($isModernConsole) {
-    $gArrow    = [char]0x276F
-    $gCheck    = [char]0x2714
-    $gBullet   = [char]0x2022
-    $gRailTop  = [string][char]0x256D + [string][char]0x2500
-    $gRailMid  = [char]0x2502
-    $gRailDiv  = [string][char]0x251C + [string][char]0x2500
-    $gRailBot  = [string][char]0x2570 + [string][char]0x2500
-} else {
-    $gArrow    = ">"
-    $gCheck    = "[OK]"
-    $gBullet   = "*"
-    $gRailTop  = "+--"
-    $gRailMid  = "|"
-    $gRailDiv  = "+--"
-    $gRailBot  = "+--"
-}
-
-function Write-Line([string]$Text = "", [ConsoleColor]$Color = [ConsoleColor]::White) {
-    try { if ([Console]::CursorLeft -gt 0) { [Console]::CursorLeft = 0 } } catch {}
-    $esc = [char]27
-    Write-Host ("`r$esc[1G" + $Text + "`r") -ForegroundColor $Color
+function Write-Line([string]$Text = "", [ConsoleColor]$Color = [ConsoleColor]::Gray) {
+    if ([Console]::IsOutputRedirected -or (Test-Path Env:NO_COLOR) -or $env:TERM -eq "dumb") {
+        Write-Output $Text
+    } else {
+        Write-Host $Text -ForegroundColor $Color
+    }
 }
 
 $configPath = Join-Path $env:USERPROFILE ".clouddeck\config.json"
@@ -100,32 +72,30 @@ if (-not $distro) {
 $cmd = if ($Arguments -and $Arguments.Count -gt 0) { $Arguments[0].ToLower() } else { "help" }
 
 switch ($cmd) {
-    { $_ -in "help", "--help", "-h" } {
+    { ($_ -in "help", "--help", "-h") -and $Arguments.Count -le 1 } {
+        Write-Line "  CloudDeck  /  Windows" Cyan
+        Write-Line "  WSL 2  $distro"
+        Write-Line "  Panel  http://localhost:$panelPort"
         Write-Line ""
-        Write-Line "  +-- CloudDeck Windows Native CLI (WSL 2 Integration)" Cyan
-        Write-Line "  |   WSL 2 Target:      $distro" White
-        Write-Line "  |   Panel URL:         http://localhost:$panelPort" White
-        Write-Line "  |   Tech Stack:        Next.js 16 + Go stdlib daemon" White
-        Write-Line "  |" DarkCyan
-        Write-Line "  +-- Available CLI Commands:" Yellow
-        Write-Line "  |   clouddeck status [--json]     Live stack services, resources & metrics card" Gray
-        Write-Line "  |   clouddeck doctor [--fix]      8-point automated health check with self-healing" Gray
-        Write-Line "  |   clouddeck open                Open web panel in default Windows browser" Gray
-        Write-Line "  |   clouddeck restart [service]   Restart panel, agent, nginx, mariadb, redis" Gray
-        Write-Line "  |   clouddeck logs [service] [-f] Stream live service logs (panel, agent, nginx)" Gray
-        Write-Line "  |   clouddeck site <subcommand>   Manage sites (list, create, delete, info)" Gray
-        Write-Line "  |   clouddeck app <list|install>  1-Click App Store (WordPress, Next.js 16, etc.)" Gray
-        Write-Line "  |   clouddeck db <subcommand>     Databases (list, create, drop, users)" Gray
-        Write-Line "  |   clouddeck cache <status|purge>FastCGI microcache & Redis cache control" Gray
-        Write-Line "  |   clouddeck ssl <list|issue>    SSL/TLS certificates & Let's Encrypt issuance" Gray
-        Write-Line "  |   clouddeck backup <list|create>Local and S3 cloud backup archives" Gray
-        Write-Line "  |   clouddeck fleet <list|ping>   Multi-server cluster nodes & latency" Gray
-        Write-Line "  |   clouddeck security <scan>     AI security posture scan & firewall status" Gray
-        Write-Line "  |   clouddeck user <list|add|passwd> Administrator account management" Gray
-        Write-Line "  |   clouddeck wsl                 Open interactive bash terminal inside WSL" Gray
-        Write-Line "  |   clouddeck version [--json]    Display Next.js 16, Go, Node, and CLI version" Gray
-        Write-Line "  |   clouddeck update [version]    Update CloudDeck to the latest release" Gray
-        Write-Line "  +------------------------------------------------------------------" Cyan
+        Write-Line "  Getting started" Cyan
+        Write-Line "    open             Open the panel"
+        Write-Line "    status           Services and resources"
+        Write-Line "    doctor           Check server health"
+        Write-Line "    logs panel -f    Follow panel logs"
+        Write-Line "    restart panel    Restart the panel"
+        Write-Line ""
+        Write-Line "  Manage your server" Cyan
+        Write-Line "    site   app     db       ssl     backup"
+        Write-Line "    cache  fleet   tunnel   user    security"
+        Write-Line "    start  stop    restart  update  version"
+        Write-Line ""
+        Write-Line "  Windows tools" Cyan
+        Write-Line "    config           Show WSL settings"
+        Write-Line "    wsl              Open the WSL shell"
+        Write-Line ""
+        Write-Line "  Examples" Cyan
+        Write-Line "    clouddeck site --help"
+        Write-Line "    clouddeck status --json"
         Write-Line ""
         exit 0
     }
@@ -144,13 +114,10 @@ switch ($cmd) {
     }
 
     "config" {
-        Write-Line ""
-        Write-Line "  +-- CloudDeck Windows Configuration" Cyan
-        Write-Line "  |   Config File:       $configPath" White
-        Write-Line "  |   WSL Distribution:  $distro" White
-        Write-Line "  |   Web Panel Port:    $panelPort" White
-        Write-Line "  +------------------------------------------------------------------" Cyan
-        Write-Line ""
+        Write-Line "  CloudDeck  /  Windows settings" Cyan
+        Write-Line "  Config     $configPath"
+        Write-Line "  WSL 2      $distro"
+        Write-Line "  Panel      http://localhost:$panelPort"
         exit 0
     }
 

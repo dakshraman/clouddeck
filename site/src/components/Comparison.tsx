@@ -68,7 +68,7 @@ export function Comparison() {
                   <th className="py-4 px-4 sm:px-6 font-semibold text-[#15332f]">Capability</th>
                   <th className="py-4 px-4 sm:px-6 font-semibold text-[#0F766E] bg-[#0F766E]/5">
                     <div className="flex items-center gap-2">
-                      <img src="/assets/favicon.svg" alt="" className="h-4 w-4 rounded" />
+                      <img src="/assets/clouddeck-192.png" alt="" className="h-4 w-4 rounded" />
                       <span>CloudDeck</span>
                     </div>
                   </th>

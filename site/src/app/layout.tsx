@@ -75,7 +75,7 @@ export const metadata: Metadata = {
   },
   manifest: "/site.webmanifest",
   icons: {
-    icon: [{ url: "/assets/favicon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/assets/favicon.svg", type: "image/svg+xml" }, { url: "/assets/clouddeck-192.png", sizes: "192x192", type: "image/png" }],
     apple: [
       { url: "/assets/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
     ],

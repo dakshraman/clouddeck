@@ -24,7 +24,7 @@ export function Navbar() {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
         }}>
         <a href="#top" onClick={() => setOpen(false)} className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-          <img src="/assets/favicon.svg" width="32" height="32" alt="" />CloudDeck
+          <img src="/assets/clouddeck-192.png" width="32" height="32" alt="" />CloudDeck
         </a>
         <button type="button" ref={toggle} aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open} aria-controls="navigation-links" onClick={() => setOpen(!open)}

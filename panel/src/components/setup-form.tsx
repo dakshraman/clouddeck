@@ -53,8 +53,8 @@ export function SetupForm() {
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center justify-center gap-2.5">
-          <CloudDeckLogo size={32} aria-hidden="true" />
-          <span className="text-lg font-medium  text-foreground">CloudDeck</span>
+          <CloudDeckLogo size={36} aria-hidden="true" />
+          <span className="text-xl font-semibold tracking-tight text-foreground">CloudDeck</span>
         </div>
 
         <div className="rounded-xl border border-border bg-muted/60 p-6 shadow-xl shadow-black/20">

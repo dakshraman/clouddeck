@@ -23,11 +23,11 @@ export function AppSidebar({ username, email }: { username: string; email: strin
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg" tooltip="CloudDeck">
               <Link href="/" aria-label="CloudDeck dashboard">
-                <CloudDeckLogo size={32} aria-hidden="true" />
+                <CloudDeckLogo size={32} className="group-data-[collapsible=icon]/sidebar:size-6" aria-hidden="true" />
                 <span className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]/sidebar:hidden">
-                  <span className="truncate text-sm font-medium ">CloudDeck</span>
+                  <span className="truncate text-base font-semibold tracking-tight">CloudDeck</span>
                   <span className="truncate text-[11px] text-sidebar-foreground/60">
-                    Hosting console
+                    Hosting panel
                   </span>
                 </span>
               </Link>

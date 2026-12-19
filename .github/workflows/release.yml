@@ -85,6 +85,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: CLI and shared branding checks
+        run: node --test scripts/clouddeck.test.cjs
+      - name: PowerShell CLI syntax
+        shell: pwsh
+        run: |
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path scripts/clouddeck.ps1).Path, [ref]$null, [ref]$parseErrors)
+          if ($parseErrors) { throw ($parseErrors -join [Environment]::NewLine) }
       - name: Shell syntax
         run: |
           bash -n scripts/install.sh
