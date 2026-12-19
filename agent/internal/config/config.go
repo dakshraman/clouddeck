@@ -218,21 +218,40 @@ func Load() (Config, error) {
 	cfg.PHPSockMap = env("AGENT_PHP_SOCK_MAP", "")
 	cfg.CronDir = env("AGENT_CRON_DIR", "/etc/cron.d")
 
+	defaultUser := "clouddeck"
+	defaultShell := "/bin/bash"
+	defaultSSHKeysFile := "/root/.ssh/authorized_keys"
+	defaultSSHKeyDir := "/root/.ssh/clouddeck-keys"
+	if runtime.GOOS == "darwin" {
+		if u := os.Getenv("USER"); validRunAs(u) {
+			defaultUser = u
+		}
+		if sh := strings.TrimSpace(os.Getenv("SHELL")); sh != "" {
+			defaultShell = sh
+		} else {
+			defaultShell = "/bin/zsh"
+		}
+		if homeDir != "" {
+			defaultSSHKeysFile = filepath.Join(homeDir, ".ssh", "authorized_keys")
+			defaultSSHKeyDir = filepath.Join(homeDir, ".ssh", "clouddeck-keys")
+		}
+	}
+
 	// v0.5 FTP accounts
 	cfg.FTPPasswdFile = env("AGENT_FTP_PASSWD_FILE", filepath.Join(cfg.StateDir, "ftp", "passwd"))
-	cfg.FTPRunAs = env("AGENT_FTP_RUNAS", "clouddeck")
+	cfg.FTPRunAs = env("AGENT_FTP_RUNAS", defaultUser)
 	cfg.FTPReloadCmd = env("AGENT_FTP_RELOAD_CMD", "")
 
 	// v0.5 hosting user (webroot ownership)
 	cfg.WebRunAs = env("AGENT_WEB_RUNAS", "")
 
 	// v0.5 web terminal
-	cfg.TermUser = env("AGENT_TERM_USER", "clouddeck")
-	cfg.TermShell = env("AGENT_TERM_SHELL", "/bin/bash")
+	cfg.TermUser = env("AGENT_TERM_USER", defaultUser)
+	cfg.TermShell = env("AGENT_TERM_SHELL", defaultShell)
 
 	// v0.5 SSH key management
-	cfg.SSHKeysFile = env("AGENT_SSH_KEYS_FILE", "/root/.ssh/authorized_keys")
-	cfg.SSHKeyDir = env("AGENT_SSH_KEY_DIR", "/root/.ssh/clouddeck-keys")
+	cfg.SSHKeysFile = env("AGENT_SSH_KEYS_FILE", defaultSSHKeysFile)
+	cfg.SSHKeyDir = env("AGENT_SSH_KEY_DIR", defaultSSHKeyDir)
 	cfg.SSHConfig = env("AGENT_SSH_CONFIG", "/etc/ssh/sshd_config")
 	cfg.SSHKeygenBin = env("AGENT_SSH_KEYGEN_BIN", "ssh-keygen")
 	cfg.ChpasswdBin = env("AGENT_CHPASSWD_BIN", "chpasswd")

@@ -396,7 +396,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.7.8"
+      VERSION="v0.7.9"
     fi
   fi
 }
@@ -1101,6 +1101,11 @@ AGENT_PHPMYADMIN_UNIT_DIR=$HOME/Library/LaunchAgents
 AGENT_PANEL_ENV_FILE=$ETCDIR/panel.env
 AGENT_PANEL_SSL_DIR=$ETCDIR/ssl
 AGENT_PANEL_RESTART_CMD=clouddeck restart panel
+AGENT_TERM_USER=$(whoami 2>/dev/null || echo "$USER")
+AGENT_TERM_SHELL=${SHELL:-/bin/zsh}
+AGENT_FTP_RUNAS=$(whoami 2>/dev/null || echo "$USER")
+AGENT_SSH_KEYS_FILE=$HOME/.ssh/authorized_keys
+AGENT_SSH_KEY_DIR=$HOME/.ssh/clouddeck-keys
 EOF
     chmod 600 "$ETCDIR/agent.env"
     item_ok "Wrote agent configuration: $ETCDIR/agent.env"
@@ -1227,6 +1232,16 @@ EOF
         <string>$ETCDIR/ssl</string>
         <key>AGENT_PANEL_RESTART_CMD</key>
         <string>clouddeck restart panel</string>
+        <key>AGENT_TERM_USER</key>
+        <string>$(whoami 2>/dev/null || echo "$USER")</string>
+        <key>AGENT_TERM_SHELL</key>
+        <string>${SHELL:-/bin/zsh}</string>
+        <key>AGENT_FTP_RUNAS</key>
+        <string>$(whoami 2>/dev/null || echo "$USER")</string>
+        <key>AGENT_SSH_KEYS_FILE</key>
+        <string>$HOME/.ssh/authorized_keys</string>
+        <key>AGENT_SSH_KEY_DIR</key>
+        <string>$HOME/.ssh/clouddeck-keys</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>

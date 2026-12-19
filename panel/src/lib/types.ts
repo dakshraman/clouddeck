@@ -648,6 +648,7 @@ export interface TermStatusResponse {
   enabled: boolean;
   user: string;
   shell: string;
+  webroot?: string;
   sessions: number;
 }
 export interface TermSession {

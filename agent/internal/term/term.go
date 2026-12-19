@@ -73,6 +73,7 @@ type Status struct {
 	Enabled  bool   `json:"enabled"`
 	User     string `json:"user"`
 	Shell    string `json:"shell"`
+	Webroot  string `json:"webroot,omitempty"`
 	Sessions int    `json:"sessions"`
 }
 
@@ -290,7 +291,7 @@ func (s *Service) Status() Status {
 	s.mu.Lock()
 	live := len(s.sessions)
 	s.mu.Unlock()
-	return Status{Enabled: !s.cfg.DryRun, User: s.cfg.TermUser, Shell: s.cfg.TermShell, Sessions: live}
+	return Status{Enabled: !s.cfg.DryRun, User: s.cfg.TermUser, Shell: s.cfg.TermShell, Webroot: s.cfg.Webroot, Sessions: live}
 }
 
 // lookup returns the live session with id, or nil.

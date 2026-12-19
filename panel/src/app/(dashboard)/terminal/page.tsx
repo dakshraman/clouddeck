@@ -748,7 +748,7 @@ function TerminalContent() {
                           <p className="mt-1 max-w-sm text-xs text-zinc-400">
                             Session launches as <span className="font-mono text-zinc-200">{status.user || "root"}</span> with{" "}
                             <span className="font-mono text-zinc-200">{status.shell || "/bin/bash"}</span> in{" "}
-                            <span className="font-mono text-zinc-200">/www/wwwroot</span>.
+                            <span className="font-mono text-zinc-200">{status.webroot || "/www/wwwroot"}</span>.
                           </p>
                         </div>
                         <Button

@@ -18,8 +18,8 @@ const marker = "clouddeck-term-marker"
 
 func requireLinux(t *testing.T) {
 	t.Helper()
-	if runtime.GOOS != "linux" {
-		t.Skip("terminal sessions require a Linux PTY")
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		t.Skip("terminal sessions require a POSIX PTY (linux or darwin)")
 	}
 }
 
@@ -382,7 +382,7 @@ func TestStartWorkingDir(t *testing.T) {
 	}
 	defer cancel()
 
-	if err := svc.Input(sess.ID, []byte("pwd\r")); err != nil {
+	if err := svc.Input(sess.ID, []byte("pwd -P\r")); err != nil {
 		t.Fatalf("input: %v", err)
 	}
 	evalTarget, err := filepath.EvalSymlinks(targetDir)
@@ -418,7 +418,7 @@ func TestStartWebroot(t *testing.T) {
 	}
 	defer cancel()
 
-	if err := svc.Input(sess.ID, []byte("pwd\r")); err != nil {
+	if err := svc.Input(sess.ID, []byte("pwd -P\r")); err != nil {
 		t.Fatalf("input: %v", err)
 	}
 	evalWebroot, err := filepath.EvalSymlinks(webroot)
