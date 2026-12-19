@@ -283,9 +283,12 @@ esac
 
 # Default directories based on OS
 if [ "$OS_TYPE" = "darwin" ]; then
-  [ -z "$PREFIX" ] && PREFIX="/usr/local/opt/clouddeck"
-  if [ ! -w "/usr/local" ] && [ "$(id -u)" != "0" ]; then
-    PREFIX="$HOME/.clouddeck"
+  if [ -z "$PREFIX" ]; then
+    if [ "$(id -u)" = "0" ] && [ -w "/usr/local" ]; then
+      PREFIX="/usr/local/opt/clouddeck"
+    else
+      PREFIX="$HOME/.clouddeck"
+    fi
   fi
   [ -z "$DATADIR" ] && DATADIR="$HOME/.clouddeck/data"
   [ -z "$ETCDIR" ] && ETCDIR="$HOME/.clouddeck/etc"
@@ -393,7 +396,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.7.6"
+      VERSION="v0.7.7"
     fi
   fi
 }
@@ -683,6 +686,8 @@ prompt_component_selection() {
           DO_EMAIL=1; DO_DNS=1; DO_SECURITY=1; DO_PHP_MULTI=1
         elif [ "$IS_WSL" = "1" ]; then
           DO_EMAIL=0; DO_DNS=0; DO_SECURITY=0; DO_PHP_MULTI=1
+        elif [ "$OS_TYPE" = "darwin" ]; then
+          DO_EMAIL=0; DO_DNS=0; DO_SECURITY=0; DO_PHP_MULTI=0
         fi
         ;;
     esac
@@ -690,7 +695,11 @@ prompt_component_selection() {
   fi
 
   say "  Choose a profile"
-  say "  1  Recommended   Full stack with multiple PHP versions"
+  if [ "$OS_TYPE" = "darwin" ]; then
+    say "  1  Recommended   Local web stack (Nginx, MariaDB, PHP, Node.js)"
+  else
+    say "  1  Recommended   Full stack with multiple PHP versions"
+  fi
   say "  2  Fast          Core web stack"
   say "  3  Custom        Choose components"
   say "  4  Minimal       Panel, agent and CLI"
@@ -839,7 +848,10 @@ fi
 # macOS ENGINE (Apple Silicon & Intel Darwin)
 # =============================================================================
 run_macos_installer() {
-  step "Running macOS Local Development Suite Engine..."
+  INSTALLED_VERSION=""
+  [ -f "$PREFIX/.clouddeck-version" ] && INSTALLED_VERSION="$(cat "$PREFIX/.clouddeck-version" 2>/dev/null || true)"
+
+  export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_ENV_HINTS=1
 
   ensure_brew() {
     if [ -x "/opt/homebrew/bin/brew" ]; then
@@ -849,7 +861,7 @@ run_macos_installer() {
     fi
 
     if ! command -v brew >/dev/null 2>&1; then
-      step "Homebrew not found. Installing Homebrew..."
+      item "Homebrew not found. Installing Homebrew..."
       /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)" || die "Homebrew installation failed"
       if [ -x "/opt/homebrew/bin/brew" ]; then
         eval "$(/opt/homebrew/bin/brew shellenv)"
@@ -857,48 +869,200 @@ run_macos_installer() {
         eval "$(/usr/local/bin/brew shellenv)"
       fi
     else
-      ok "Homebrew detected: $(brew --version | head -n1)"
+      item_ok "Homebrew detected: $(brew --version | head -n1)"
     fi
   }
 
-  ensure_brew
+  check_system_node
+  BREW_PREFIX=""
 
-  if [ "$INSTALL_PROFILE" != "minimal" ]; then
-    step "Checking Homebrew packages for local web stack..."
+  if [ "$INSTALL_PROFILE" = "minimal" ] && [ "$DO_PANEL" = "0" ]; then
+    phase 2 6 "Homebrew & packages (skipped)"
+    phase 3 6 "Web stack (skipped)"
+  else
+    phase 2 6 "Homebrew & packages"
+    ensure_brew
+    BREW_PREFIX="$(brew --prefix 2>/dev/null || echo "/opt/homebrew")"
+
     _brew_pkgs=""
-    [ "$DO_NGINX" = "1" ] && _brew_pkgs="$_brew_pkgs nginx"
-    [ "$DO_MARIADB" = "1" ] && _brew_pkgs="$_brew_pkgs mariadb"
-    [ "$DO_PHP" = "1" ] && _brew_pkgs="$_brew_pkgs php"
-    [ "$DO_NODE" = "1" ] && _brew_pkgs="$_brew_pkgs node"
-    [ "$DO_DNS" = "1" ] && _brew_pkgs="$_brew_pkgs pdns sqlite"
-
-    _needed=""
-    for _p in $_brew_pkgs; do
-      if ! brew list "$_p" >/dev/null 2>&1; then
-        _needed="$_needed $_p"
-      fi
-    done
-
-    if [ -n "$_needed" ]; then
-      step "Installing Homebrew packages:$_needed..."
-      # shellcheck disable=SC2086
-      brew install $_needed
-      ok "Packages installed successfully."
-    else
-      ok "Selected stack packages already installed in Homebrew."
+    if [ "$INSTALL_PROFILE" != "minimal" ]; then
+      [ "$DO_NGINX" = "1" ] && _brew_pkgs="$_brew_pkgs nginx"
+      [ "$DO_MARIADB" = "1" ] && _brew_pkgs="$_brew_pkgs mariadb"
+      [ "$DO_PHP" = "1" ] && _brew_pkgs="$_brew_pkgs php"
+      [ "$DO_DNS" = "1" ] && _brew_pkgs="$_brew_pkgs pdns sqlite"
+    fi
+    if { [ "$DO_NODE" = "1" ] || [ "$DO_PANEL" = "1" ]; } && [ "$USING_SYSTEM_NODE" = "0" ]; then
+      _brew_pkgs="$_brew_pkgs node"
     fi
 
-    # Start brew services
-    [ "$DO_MARIADB" = "1" ] && brew services start mariadb >/dev/null 2>&1 || true
-    [ "$DO_NGINX" = "1" ] && brew services start nginx >/dev/null 2>&1 || true
-    [ "$DO_PHP" = "1" ] && brew services start php >/dev/null 2>&1 || true
-    [ "$DO_DNS" = "1" ] && brew services start pdns >/dev/null 2>&1 || true
+    if [ -n "$_brew_pkgs" ]; then
+      _installed_formulae="$(brew list --formula 2>/dev/null || true)"
+      _needed=""
+      for _p in $_brew_pkgs; do
+        if ! printf '%s\n' "$_installed_formulae" | grep -qx "$_p"; then
+          _needed="$_needed $_p"
+        fi
+      done
+
+      if [ -n "$_needed" ]; then
+        item "Installing Homebrew packages:$_needed..."
+        # shellcheck disable=SC2086
+        brew install $_needed
+        item_ok "Packages installed:$_needed"
+      else
+        item_ok "Selected stack packages already installed."
+      fi
+    fi
+
+    phase 3 6 "Web stack"
+    if [ "$INSTALL_PROFILE" != "minimal" ]; then
+      _services_out="$(brew services list 2>/dev/null || true)"
+      _start_brew_svc() {
+        local _svc="$1"
+        if printf '%s\n' "$_services_out" | awk -v s="$_svc" '$1 == s && $2 == "started" { found=1 } END { exit !found }'; then
+          item_ok "$_svc already running"
+        elif brew services start "$_svc" >/dev/null 2>&1; then
+          item_ok "$_svc started"
+        else
+          item_warn "Could not start $_svc via brew services"
+        fi
+      }
+      if [ "$DO_MARIADB" = "1" ]; then
+        if pgrep -x mysqld >/dev/null 2>&1 && ! pgrep -x mariadbd >/dev/null 2>&1; then
+          item_warn "Existing MySQL server detected on port 3306; skipping mariadb auto-start"
+        else
+          _start_brew_svc mariadb
+        fi
+      fi
+      [ "$DO_NGINX" = "1" ] && _start_brew_svc nginx
+      [ "$DO_PHP" = "1" ] && _start_brew_svc php
+      [ "$DO_DNS" = "1" ] && _start_brew_svc pdns
+    else
+      item_ok "Minimal profile: skipping web stack services."
+    fi
   fi
 
+  [ -z "$BREW_PREFIX" ] && {
+    if [ -x "/opt/homebrew/bin/brew" ]; then
+      BREW_PREFIX="/opt/homebrew"
+    elif [ -x "/usr/local/bin/brew" ]; then
+      BREW_PREFIX="/usr/local"
+    else
+      BREW_PREFIX="$(brew --prefix 2>/dev/null || echo "/opt/homebrew")"
+    fi
+  }
+
   # Create directories
-  BREW_PREFIX="$(brew --prefix 2>/dev/null || echo "/opt/homebrew")"
   NGINX_SERVERS_DIR="$BREW_PREFIX/etc/nginx/servers"
-  mkdir -p "$PREFIX/bin" "$PREFIX/panel" "$DATADIR/agent" "$DATADIR/panel" "$ETCDIR" "$PREFIX/run" "$NGINX_SERVERS_DIR" "$HOME/Sites"
+  mkdir -p "$PREFIX/bin" "$DATADIR/agent" "$DATADIR/agent/backups" "$DATADIR/panel" "$ETCDIR" "$PREFIX/run" "$NGINX_SERVERS_DIR" "$HOME/Sites"
+  [ "$DO_PANEL" = "1" ] && mkdir -p "$PREFIX/panel"
+
+  phase 4 6 "CloudDeck downloads"
+  cache_release_metadata
+
+  _need_agent=0
+  _need_panel=0
+  if [ "$DO_AGENT" = "1" ]; then
+    if [ "$INSTALLED_VERSION" = "$VERSION" ] && [ "$FORCE" = "0" ] && [ -x "$PREFIX/bin/clouddeck-agent" ]; then
+      item_ok "Agent binary $VERSION already up to date."
+    else
+      _need_agent=1
+    fi
+  fi
+  if [ "$DO_PANEL" = "1" ]; then
+    if [ "$INSTALLED_VERSION" = "$VERSION" ] && [ "$FORCE" = "0" ] && [ -f "$PREFIX/panel/server.js" ]; then
+      item_ok "Web panel $VERSION already up to date."
+    else
+      _need_panel=1
+    fi
+  fi
+
+  # Download release assets in parallel
+  AGENT_BIN="clouddeck-agent-darwin-$ARCH_GO"
+  if [ "$_need_agent" = "1" ]; then
+    item "Downloading CloudDeck Agent ($VERSION, darwin/$ARCH_GO)..."
+    download_asset "$AGENT_BIN" "$TMP/clouddeck-agent" &
+    PID_AGENT=$!
+  fi
+  if [ "$_need_panel" = "1" ]; then
+    item "Downloading CloudDeck Web Panel bundle..."
+    download_asset "clouddeck-panel.tar.gz" "$TMP/panel.tar.gz" &
+    PID_PANEL=$!
+  fi
+  download_asset "clouddeck-cli" "$TMP/clouddeck-cli" 2>/dev/null &
+  PID_CLI=$!
+
+  if [ -n "$PID_AGENT" ]; then
+    wait "$PID_AGENT" || die "failed to download $AGENT_BIN"
+    PID_AGENT=""
+    chmod +x "$TMP/clouddeck-agent"
+    mv -f "$TMP/clouddeck-agent" "$PREFIX/bin/clouddeck-agent"
+    item_ok "Agent binary installed to $PREFIX/bin/clouddeck-agent ($(_file_size "$PREFIX/bin/clouddeck-agent"))."
+  fi
+
+  if [ -n "$PID_PANEL" ]; then
+    wait "$PID_PANEL" || die "failed to download clouddeck-panel.tar.gz"
+    PID_PANEL=""
+    rm -rf "$PREFIX/panel.new"
+    mkdir -p "$PREFIX/panel.new"
+    tar -xzf "$TMP/panel.tar.gz" -C "$PREFIX/panel.new" || die "failed to extract panel bundle"
+    rm -rf "$PREFIX/panel"
+    mv "$PREFIX/panel.new" "$PREFIX/panel"
+    item_ok "CloudDeck panel unpacked into $PREFIX/panel."
+  fi
+
+  wait "$PID_CLI" 2>/dev/null || true
+  PID_CLI=""
+  if [ ! -s "$TMP/clouddeck-cli" ] && [ -f "scripts/clouddeck" ]; then
+    cp scripts/clouddeck "$TMP/clouddeck-cli"
+  fi
+  if [ ! -s "$TMP/clouddeck-cli" ]; then
+    curl -fsSL --max-time 30 "https://raw.githubusercontent.com/$REPO/main/scripts/clouddeck" -o "$TMP/clouddeck-cli" 2>/dev/null || true
+  fi
+  if [ -s "$TMP/clouddeck-cli" ]; then
+    chmod +x "$TMP/clouddeck-cli"
+    mv -f "$TMP/clouddeck-cli" "$PREFIX/bin/clouddeck-cli"
+  fi
+
+  if [ "$USING_SYSTEM_NODE" = "1" ] && [ -n "$SYS_NODE_PATH" ]; then
+    MACOS_NODE_BIN="$SYS_NODE_PATH"
+  else
+    MACOS_NODE_BIN="$(command -v node 2>/dev/null || echo "$BREW_PREFIX/bin/node")"
+  fi
+
+  # Wrapper script in PATH
+  cat > "$PREFIX/bin/clouddeck" << EOF
+#!/bin/bash
+TARGET="\${BASH_SOURCE[0]}"
+while [ -L "\$TARGET" ]; do
+  DIR="\$(cd -P "\$(dirname "\$TARGET")" >/dev/null 2>&1 && pwd)"
+  TARGET="\$(readlink "\$TARGET")"
+  [[ \$TARGET != /* ]] && TARGET="\$DIR/\$TARGET"
+done
+DIR="\$(cd -P "\$(dirname "\$TARGET")" >/dev/null 2>&1 && pwd)"
+export PATH="$BREW_PREFIX/bin:/usr/local/bin:\$PATH"
+NODE_BIN="$MACOS_NODE_BIN"
+[ -x "\$NODE_BIN" ] || NODE_BIN="node"
+exec "\$NODE_BIN" "\$DIR/clouddeck-cli" "\$@"
+EOF
+  chmod +x "$PREFIX/bin/clouddeck"
+  if [ -w "$BREW_PREFIX/bin" ]; then
+    ln -sf "$PREFIX/bin/clouddeck" "$BREW_PREFIX/bin/clouddeck"
+    item_ok "CloudDeck CLI linked to $BREW_PREFIX/bin/clouddeck"
+  elif [ -w "/usr/local/bin" ]; then
+    ln -sf "$PREFIX/bin/clouddeck" /usr/local/bin/clouddeck
+    item_ok "CloudDeck CLI linked to /usr/local/bin/clouddeck"
+  else
+    mkdir -p "$HOME/.local/bin"
+    ln -sf "$PREFIX/bin/clouddeck" "$HOME/.local/bin/clouddeck"
+    item_ok "CloudDeck CLI linked to $HOME/.local/bin/clouddeck"
+    case ":$PATH:" in
+      *":$HOME/.local/bin:"*) ;;
+      *) item_warn "Add $HOME/.local/bin to your PATH to run 'clouddeck' directly." ;;
+    esac
+  fi
+
+  phase 5 6 "Services & LaunchAgents"
 
   # Generate or preserve tokens and secrets
   AGENT_TOKEN=""
@@ -911,7 +1075,8 @@ run_macos_installer() {
   [ -z "$PANEL_SECRET" ] && PANEL_SECRET="$(random_hex 32)"
 
   # Configuration files
-  cat > "$ETCDIR/agent.env" <<EOF
+  if [ "$DO_AGENT" = "1" ]; then
+    cat > "$ETCDIR/agent.env" <<EOF
 AGENT_LISTEN=127.0.0.1:$AGENT_PORT
 AGENT_AUTH_TOKEN=$AGENT_AUTH_TOKEN
 AGENT_STATE_DIR=$DATADIR/agent
@@ -927,10 +1092,12 @@ AGENT_PANEL_ENV_FILE=$ETCDIR/panel.env
 AGENT_PANEL_SSL_DIR=$ETCDIR/ssl
 AGENT_PANEL_RESTART_CMD=clouddeck restart panel
 EOF
-  chmod 600 "$ETCDIR/agent.env"
-  ok "Wrote agent configuration: $ETCDIR/agent.env"
+    chmod 600 "$ETCDIR/agent.env"
+    item_ok "Wrote agent configuration: $ETCDIR/agent.env"
+  fi
 
-  cat > "$ETCDIR/panel.env" <<EOF
+  if [ "$DO_PANEL" = "1" ]; then
+    cat > "$ETCDIR/panel.env" <<EOF
 PORT=$PANEL_PORT
 HOSTNAME=127.0.0.1
 NODE_ENV=production
@@ -938,10 +1105,13 @@ AGENT_URL=http://127.0.0.1:$AGENT_PORT
 AGENT_TOKEN=$AGENT_AUTH_TOKEN
 PANEL_DATA_DIR=$DATADIR/panel
 PANEL_SESSION_SECRET=$PANEL_SECRET
+PANEL_SEED_ADMIN=$PANEL_SEED_ADMIN
+PANEL_SEED_PASSWORD=$PANEL_SEED_PASSWORD
 PANEL_COOKIE_SECURE=false
 EOF
-  chmod 600 "$ETCDIR/panel.env"
-  ok "Wrote panel configuration: $ETCDIR/panel.env"
+    chmod 600 "$ETCDIR/panel.env"
+    item_ok "Wrote panel configuration: $ETCDIR/panel.env"
+  fi
 
   cat > "$PREFIX/.clouddeck-install" <<EOF
 PREFIX=$PREFIX
@@ -959,57 +1129,9 @@ PROFILE=$INSTALL_PROFILE
 EOF
   chmod 0644 "$PREFIX/.clouddeck-install"
 
-  # Download assets
-  step "Downloading CloudDeck release assets for macOS ($ARCH_GO)..."
-  AGENT_BIN="clouddeck-agent-darwin-$ARCH_GO"
-  download_asset "$AGENT_BIN" "$TMP/clouddeck-agent"
-  chmod +x "$TMP/clouddeck-agent"
-  mv -f "$TMP/clouddeck-agent" "$PREFIX/bin/clouddeck-agent"
-  ok "Agent binary installed to $PREFIX/bin/clouddeck-agent"
-
-  step "Downloading CloudDeck panel standalone bundle..."
-  download_asset "clouddeck-panel.tar.gz" "$TMP/panel.tar.gz"
-  tar -xzf "$TMP/panel.tar.gz" -C "$PREFIX/panel"
-  ok "CloudDeck panel unpacked into $PREFIX/panel"
-
-  step "Installing CloudDeck CLI..."
-  download_asset "clouddeck-cli" "$TMP/clouddeck-cli" || true
-  if [ ! -s "$TMP/clouddeck-cli" ] && [ -f "scripts/clouddeck" ]; then
-    cp scripts/clouddeck "$TMP/clouddeck-cli"
-  fi
-  if [ ! -s "$TMP/clouddeck-cli" ]; then
-    curl -fsSL "https://raw.githubusercontent.com/$REPO/main/scripts/clouddeck" -o "$TMP/clouddeck-cli" 2>/dev/null || true
-  fi
-  if [ -s "$TMP/clouddeck-cli" ]; then
-    chmod +x "$TMP/clouddeck-cli"
-    mv -f "$TMP/clouddeck-cli" "$PREFIX/bin/clouddeck-cli"
-  fi
-
-  # Wrapper script in PATH
-  cat > "$PREFIX/bin/clouddeck" << 'EOF'
-#!/bin/bash
-TARGET="${BASH_SOURCE[0]}"
-while [ -L "$TARGET" ]; do
-  DIR="$(cd -P "$(dirname "$TARGET")" >/dev/null 2>&1 && pwd)"
-  TARGET="$(readlink "$TARGET")"
-  [[ $TARGET != /* ]] && TARGET="$DIR/$TARGET"
-done
-DIR="$(cd -P "$(dirname "$TARGET")" >/dev/null 2>&1 && pwd)"
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-exec node "$DIR/clouddeck-cli" "$@"
-EOF
-  chmod +x "$PREFIX/bin/clouddeck"
-  if [ -w "$BREW_PREFIX/bin" ]; then
-    ln -sf "$PREFIX/bin/clouddeck" "$BREW_PREFIX/bin/clouddeck"
-    ok "CloudDeck CLI linked to $BREW_PREFIX/bin/clouddeck"
-  elif [ -w "/usr/local/bin" ]; then
-    ln -sf "$PREFIX/bin/clouddeck" /usr/local/bin/clouddeck
-    ok "CloudDeck CLI linked to /usr/local/bin/clouddeck"
-  fi
-
   # Local Root CA Trust Setup
   if [ "$DO_LOCAL_CA" = "1" ] && [ "$SKIP_TRUST" = "0" ]; then
-    step "Configuring Local Development Root CA for macOS..."
+    item "Configuring Local Development Root CA for macOS..."
     SSL_DIR="$ETCDIR/ssl"
     mkdir -p "$SSL_DIR"
     CA_KEY="$SSL_DIR/clouddeck-ca.key"
@@ -1023,7 +1145,6 @@ EOF
     fi
 
     if [ -f "$CA_CRT" ]; then
-      step "Adding Local Root CA to Keychain for green padlocks in Safari, Chrome & Edge..."
       if [ "$(id -u)" = "0" ]; then
         security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$CA_CRT" 2>/dev/null || true
       elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
@@ -1032,16 +1153,28 @@ EOF
         security add-trusted-cert -d -r trustRoot -k "$HOME/Library/Keychains/login.keychain-db" "$CA_CRT" 2>/dev/null \
           || security add-trusted-cert -d -r trustRoot -k "$HOME/Library/Keychains/login.keychain" "$CA_CRT" 2>/dev/null || true
       fi
-      ok "Local Root CA installed in Keychain."
+      item_ok "Local Root CA installed in Keychain."
     fi
   fi
 
   # LaunchAgents Setup
-  step "Configuring LaunchAgents for macOS background services..."
   LAUNCH_DIR="$HOME/Library/LaunchAgents"
   mkdir -p "$LAUNCH_DIR"
+  _gui_domain="gui/$(id -u)"
 
-  cat > "$LAUNCH_DIR/in.dakshraman.clouddeck-agent.plist" <<EOF
+  _launch_agent_start() {
+    local _label="$1" _plist="$2"
+    launchctl bootout "$_gui_domain/$_label" 2>/dev/null || launchctl unload "$_plist" 2>/dev/null || true
+    if launchctl bootstrap "$_gui_domain" "$_plist" 2>/dev/null; then
+      launchctl kickstart -k "$_gui_domain/$_label" 2>/dev/null || true
+    else
+      launchctl load -w "$_plist" 2>/dev/null || true
+      launchctl start "$_label" 2>/dev/null || true
+    fi
+  }
+
+  if [ "$DO_AGENT" = "1" ]; then
+    cat > "$LAUNCH_DIR/in.dakshraman.clouddeck-agent.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -1055,7 +1188,7 @@ EOF
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <string>$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
         <key>AGENT_LISTEN</key>
         <string>127.0.0.1:$AGENT_PORT</string>
         <key>AGENT_STATE_DIR</key>
@@ -1096,9 +1229,12 @@ EOF
 </dict>
 </plist>
 EOF
+    _launch_agent_start "in.dakshraman.clouddeck-agent" "$LAUNCH_DIR/in.dakshraman.clouddeck-agent.plist"
+    item_ok "LaunchAgent active: in.dakshraman.clouddeck-agent"
+  fi
 
-  MACOS_NODE_BIN="$(command -v node 2>/dev/null || echo "$BREW_PREFIX/bin/node")"
-  cat > "$LAUNCH_DIR/in.dakshraman.clouddeck-panel.plist" <<EOF
+  if [ "$DO_PANEL" = "1" ]; then
+    cat > "$LAUNCH_DIR/in.dakshraman.clouddeck-panel.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -1113,7 +1249,7 @@ EOF
     <key>EnvironmentVariables</key>
     <dict>
         <key>PATH</key>
-        <string>/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <string>$BREW_PREFIX/bin:$BREW_PREFIX/sbin:/usr/local/bin:/usr/local/sbin:/usr/bin:/bin:/usr/sbin:/sbin</string>
         <key>PORT</key>
         <string>$PANEL_PORT</string>
         <key>HOSTNAME</key>
@@ -1126,6 +1262,10 @@ EOF
         <string>$AGENT_AUTH_TOKEN</string>
         <key>PANEL_SESSION_SECRET</key>
         <string>$PANEL_SECRET</string>
+        <key>PANEL_SEED_ADMIN</key>
+        <string>$PANEL_SEED_ADMIN</string>
+        <key>PANEL_SEED_PASSWORD</key>
+        <string>$PANEL_SEED_PASSWORD</string>
         <key>PANEL_COOKIE_SECURE</key>
         <string>false</string>
         <key>NODE_ENV</key>
@@ -1144,16 +1284,9 @@ EOF
 </dict>
 </plist>
 EOF
-
-  launchctl unload "$LAUNCH_DIR/in.dakshraman.clouddeck-agent.plist" 2>/dev/null || true
-  launchctl unload "$LAUNCH_DIR/in.dakshraman.clouddeck-panel.plist" 2>/dev/null || true
-  launchctl load -w "$LAUNCH_DIR/in.dakshraman.clouddeck-agent.plist" 2>/dev/null || true
-  launchctl load -w "$LAUNCH_DIR/in.dakshraman.clouddeck-panel.plist" 2>/dev/null || true
-  launchctl start in.dakshraman.clouddeck-agent 2>/dev/null || true
-  launchctl start in.dakshraman.clouddeck-panel 2>/dev/null || true
-
-  # Save version marker
-  configure_linux_firewall
+    _launch_agent_start "in.dakshraman.clouddeck-panel" "$LAUNCH_DIR/in.dakshraman.clouddeck-panel.plist"
+    item_ok "LaunchAgent active: in.dakshraman.clouddeck-panel"
+  fi
 
   printf '%s\n' "$VERSION" > "$PREFIX/.clouddeck-version"
   STACK_PROVISIONED=1
