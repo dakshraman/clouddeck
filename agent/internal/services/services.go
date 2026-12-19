@@ -100,7 +100,7 @@ var specs = []probeSpec{
 		command:      func(cfg config.Config) string { return cfg.NginxRestartCmd },
 		stopCmd:      func(cfg config.Config) string { return cfg.NginxStopCmd },
 		startCmd:     func(cfg config.Config) string { return cfg.NginxStartCmd },
-		matchArgs:    [][]string{{"-x", "nginx"}},
+		matchArgs:    [][]string{{"-x", "nginx"}, {"-f", "nginx: master"}, {"-f", "nginx"}},
 		versionCmds:  [][]string{{"nginx", "-v"}},
 		parseVersion: nginxVersion,
 	},
@@ -389,7 +389,12 @@ func opCommandCandidates(op, name string) []string {
 		case NameNginx:
 			return []string{"brew services " + op + " nginx"}
 		case NameMySQL:
-			return []string{"brew services " + op + " mariadb", "brew services " + op + " mysql"}
+			return []string{
+				"brew services " + op + " mariadb",
+				"brew services " + op + " mysql",
+				"brew services " + op + " mysql@8.4",
+				"brew services " + op + " mysql@8.0",
+			}
 		case NamePHPFpm:
 			return []string{"brew services " + op + " php"}
 		}

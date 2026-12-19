@@ -252,7 +252,7 @@ function installedVersion() {
   try {
     return fs.readFileSync(path.join(PREFIX, ".clouddeck-version"), "utf8").trim().replace(/^v(?=\d)/i, "") || null;
   } catch {
-    return "0.7.7";
+    return "0.7.8";
   }
 }
 
@@ -318,7 +318,7 @@ const aliases = new Map([
 
 function helpText(topic, sub) {
   const key = aliases.get(topic) || topic;
-  const output = [heading(`CloudDeck  v${installedVersion() || "0.7.7"}`)];
+  const output = [heading(`CloudDeck  v${installedVersion() || "0.7.8"}`)];
   if (key && key !== "help") {
     if (!Object.hasOwn(commands, key)) unknownCommand(key);
     const [summary, ...examples] = commands[key];
@@ -768,7 +768,7 @@ function agentRequest(method, endpoint, body = null, silent = false) {
     "-fsSL",
     "--max-time", "12",
     "-X", method,
-    "-H", `Authorization: Bearer ${token}`,
+    "-H", `X-CloudDeck-Agent-Token: ${token}`,
     "-H", "Content-Type: application/json",
   ];
   if (body) {
@@ -794,7 +794,7 @@ function agentRequest(method, endpoint, body = null, silent = false) {
 // --- commands: core runtime -------------------------------------------------
 
 function cmdVersion(args, isJson = false) {
-  const v = installedVersion() || "0.7.7";
+  const v = installedVersion() || "0.7.8";
   if (isJson) {
     console.log(JSON.stringify({
       version: v,
@@ -893,7 +893,7 @@ function getSystemMetrics() {
 }
 
 function cmdStatus(args, isJson = false) {
-  const version = installedVersion() || "0.7.7";
+  const version = installedVersion() || "0.7.8";
   const metrics = getSystemMetrics();
 
   const panelSt = serviceState("clouddeck-panel", "panel.pid");

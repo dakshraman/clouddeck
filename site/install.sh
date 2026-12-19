@@ -396,7 +396,7 @@ resolve_latest() {
     if [ -n "$_tag" ]; then
       VERSION="$_tag"
     else
-      VERSION="v0.7.7"
+      VERSION="v0.7.8"
     fi
   fi
 }
@@ -884,10 +884,21 @@ run_macos_installer() {
     ensure_brew
     BREW_PREFIX="$(brew --prefix 2>/dev/null || echo "/opt/homebrew")"
 
+    _installed_formulae="$(brew list --formula 2>/dev/null || true)"
+    _db_formula="mariadb"
+    if [ "$DO_MARIADB" = "1" ]; then
+      for _cand in mysql@8.4 mysql@8.0 mysql mariadb; do
+        if printf '%s\n' "$_installed_formulae" | grep -qx "$_cand"; then
+          _db_formula="$_cand"
+          break
+        fi
+      done
+    fi
+
     _brew_pkgs=""
     if [ "$INSTALL_PROFILE" != "minimal" ]; then
       [ "$DO_NGINX" = "1" ] && _brew_pkgs="$_brew_pkgs nginx"
-      [ "$DO_MARIADB" = "1" ] && _brew_pkgs="$_brew_pkgs mariadb"
+      [ "$DO_MARIADB" = "1" ] && _brew_pkgs="$_brew_pkgs $_db_formula"
       [ "$DO_PHP" = "1" ] && _brew_pkgs="$_brew_pkgs php"
       [ "$DO_DNS" = "1" ] && _brew_pkgs="$_brew_pkgs pdns sqlite"
     fi
@@ -896,7 +907,6 @@ run_macos_installer() {
     fi
 
     if [ -n "$_brew_pkgs" ]; then
-      _installed_formulae="$(brew list --formula 2>/dev/null || true)"
       _needed=""
       for _p in $_brew_pkgs; do
         if ! printf '%s\n' "$_installed_formulae" | grep -qx "$_p"; then
@@ -929,9 +939,9 @@ run_macos_installer() {
       }
       if [ "$DO_MARIADB" = "1" ]; then
         if pgrep -x mysqld >/dev/null 2>&1 && ! pgrep -x mariadbd >/dev/null 2>&1; then
-          item_warn "Existing MySQL server detected on port 3306; skipping mariadb auto-start"
+          item_ok "MySQL already running"
         else
-          _start_brew_svc mariadb
+          _start_brew_svc "$_db_formula"
         fi
       fi
       [ "$DO_NGINX" = "1" ] && _start_brew_svc nginx
