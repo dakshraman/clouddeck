@@ -1,10 +1,10 @@
 export function Footer() {
   return (
-    <footer className="border-t border-black/10 bg-[#f1f3ed] py-10">
-      <div className="site-wrap flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#57534E]">
+    <footer className="border-t border-black/[0.06] bg-white py-12">
+      <div className="site-wrap flex flex-col items-center justify-between gap-4 text-xs text-[#52525b] sm:flex-row">
         <div className="flex flex-wrap items-center gap-2.5">
-          <img src="/assets/clouddeck-192.png" alt="CloudDeck" className="h-5 w-5 rounded" />
-          <span className="font-semibold text-[#141413]">CloudDeck</span>
+          <img src="/assets/clouddeck-192.png" alt="CloudDeck" className="h-5 w-5 rounded-md" />
+          <span className="font-semibold text-[#111113]">CloudDeck</span>
           <span>•</span>
           <span>
             Created by{" "}
@@ -12,17 +12,22 @@ export function Footer() {
               href="https://dakshraman.in"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-semibold text-[#0F766E] hover:underline"
+              className="font-semibold text-[#111113] hover:underline"
             >
               Raman Daksh
             </a>{" "}
             (dakshraman.in)
           </span>
         </div>
-        <div className="flex items-center gap-5">
-          <a href="#architecture" className="hover:text-[#141413] transition-colors">Features</a>
-          <a href="#install" className="hover:text-[#141413] transition-colors">Install</a>
-          <a href="https://github.com/dakshraman/clouddeck" target="_blank" rel="noopener noreferrer" className="hover:text-[#141413] transition-colors">
+        <div className="flex items-center gap-6">
+          <a href="#architecture" className="transition-colors hover:text-[#111113]">Features</a>
+          <a href="#install" className="transition-colors hover:text-[#111113]">Install</a>
+          <a
+            href="https://github.com/dakshraman/clouddeck"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="transition-colors hover:text-[#111113]"
+          >
             GitHub
           </a>
         </div>

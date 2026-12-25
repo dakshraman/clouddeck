@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { ScrollReveal } from "./ScrollReveal";
 
 export function Comparison() {
   const rows = [
@@ -53,52 +54,58 @@ export function Comparison() {
   ];
 
   return (
-    <section id="comparison" className="border-t border-black/10 bg-[#FAF9F6] py-16 sm:py-24">
+    <section id="comparison" className="border-t border-black/[0.06] bg-white py-20 sm:py-28">
       <div className="site-wrap">
-        <div className="section-intro">
-          <h2>Compare hosting panels</h2>
-          <p>Explore differences in licensing, runtime support and local development. Check each provider for current plans and system requirements.</p>
-        </div>
+        <ScrollReveal>
+          <div className="section-intro">
+            <h2>Compare hosting panels</h2>
+            <p>
+              Explore differences in licensing, runtime support and local development. Check each provider for current plans and system requirements.
+            </p>
+          </div>
+        </ScrollReveal>
 
-        <div className="mt-10 overflow-hidden rounded-2xl border border-black/10 bg-white shadow-sm">
+        <ScrollReveal delay={0.08}>
+          <div className="halo-card mt-12 overflow-hidden">
           <div className="overflow-x-auto" role="region" aria-label="Hosting panel comparison" tabIndex={0}>
             <table className="w-full min-w-[800px] text-left text-sm">
               <thead>
-                <tr className="border-b border-black/10 bg-[#f1f3ed] text-[#475854]">
-                  <th className="py-4 px-4 sm:px-6 font-semibold text-[#15332f]">Capability</th>
-                  <th className="py-4 px-4 sm:px-6 font-semibold text-[#0F766E] bg-[#0F766E]/5">
+                <tr className="border-b border-black/[0.06] bg-[#fafafc] text-[#52525b]">
+                  <th className="px-4 py-4 font-semibold text-[#111113] sm:px-6">Capability</th>
+                  <th className="bg-[#FF6B3D]/[0.06] px-4 py-4 font-semibold text-[#111113] sm:px-6">
                     <div className="flex items-center gap-2">
-                      <img src="/assets/clouddeck-192.png" alt="" className="h-4 w-4 rounded" />
+                      <img src="/assets/clouddeck-192.png" alt="" className="h-5 w-5 rounded-md" />
                       <span>CloudDeck</span>
                     </div>
                   </th>
-                  <th className="py-4 px-4 sm:px-6 font-medium">cPanel</th>
-                  <th className="py-4 px-4 sm:px-6 font-medium">aaPanel</th>
-                  <th className="py-4 px-4 sm:px-6 font-medium">Coolify</th>
+                  <th className="px-4 py-4 font-medium sm:px-6">cPanel</th>
+                  <th className="px-4 py-4 font-medium sm:px-6">aaPanel</th>
+                  <th className="px-4 py-4 font-medium sm:px-6">Coolify</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-black/5">
+              <tbody className="divide-y divide-black/[0.05]">
                 {rows.map((row, idx) => (
-                  <tr key={idx} className="hover:bg-[#FAF9F6] transition-colors">
-                    <td className="py-4 px-4 sm:px-6">
-                      <div className="font-semibold text-[#15332f]">{row.feature}</div>
-                      <div className="text-xs text-[#475854] mt-0.5">{row.benefit}</div>
+                  <tr key={idx} className="transition-colors hover:bg-[#fafafc]">
+                    <td className="px-4 py-4 sm:px-6">
+                      <div className="font-semibold text-[#111113]">{row.feature}</div>
+                      <div className="mt-0.5 text-xs text-[#52525b]">{row.benefit}</div>
                     </td>
-                    <td className="py-4 px-4 sm:px-6 font-medium text-[#15332f] bg-[#0F766E]/[0.03]">
+                    <td className="bg-[#FF6B3D]/[0.03] px-4 py-4 font-medium text-[#111113] sm:px-6">
                       <div className="flex items-center gap-2">
-                        <Check className="h-4 w-4 shrink-0 text-[#09695f]" />
+                        <Check className="h-4 w-4 shrink-0 text-[#FF6B3D]" />
                         <span>{row.clouddeck}</span>
                       </div>
                     </td>
-                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.cpanel}</td>
-                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.aapanel}</td>
-                    <td className="py-4 px-4 sm:px-6 text-[#475854]">{row.coolify}</td>
+                    <td className="px-4 py-4 text-[#52525b] sm:px-6">{row.cpanel}</td>
+                    <td className="px-4 py-4 text-[#52525b] sm:px-6">{row.aapanel}</td>
+                    <td className="px-4 py-4 text-[#52525b] sm:px-6">{row.coolify}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+          </div>
+        </ScrollReveal>
       </div>
     </section>
   );

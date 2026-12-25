@@ -39,8 +39,9 @@ export function JsonLd() {
         "applicationSubCategory": "Server Management Control Panel",
         "operatingSystem":
           "Linux (Ubuntu, Debian, RHEL), macOS (Apple Silicon & Intel), Windows 10/11 (WSL 2)",
+        "isAccessibleForFree": true,
         "description":
-          "Open-source hosting panel for websites, databases and mail on Linux, with local development on macOS and Windows.",
+          "Free, open-source hosting panel for websites, databases, and email on Linux, with local development on macOS and Windows.",
         "url": "https://clouddeck.dakshraman.in",
         "downloadUrl": "https://clouddeck.dakshraman.in/install.sh",
         "screenshot": "https://clouddeck.dakshraman.in/assets/og.png",
@@ -148,7 +149,7 @@ export function JsonLd() {
             "acceptedAnswer": {
               "@type": "Answer",
               "text":
-                "Yes. CloudDeck is free and open-source software under an OSI-approved license. There are no monthly per-server fees ($30–$60+/month like cPanel), no per-domain caps, and no paywalled 'Pro' or 'Enterprise' feature restrictions.",
+                "Yes. CloudDeck is free and open-source software under the MIT license. There are no monthly per-server fees, no per-domain caps, and no paywalled 'Pro' or 'Enterprise' feature restrictions.",
             },
           },
         ],

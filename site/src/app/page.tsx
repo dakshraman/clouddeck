@@ -1,3 +1,4 @@
+import { MotionProvider } from "@/components/MotionProvider";
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
 import { StackStrip } from "@/components/StackStrip";
@@ -12,20 +13,22 @@ import { Footer } from "@/components/Footer";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#15332f] antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]">
-      <Navbar />
-      <main>
-        <Hero />
-        <StackStrip />
-        <TourGallery />
-        <BentoGrid />
-        <Comparison />
-        <LocalDevSuite />
-        <InstallSection />
-        <FaqSection />
-        <CtaSection />
-      </main>
-      <Footer />
-    </div>
+    <MotionProvider>
+      <div className="min-h-screen bg-white text-[#111113] antialiased selection:bg-[#FF6B3D]/15 selection:text-[#111113]">
+        <Navbar />
+        <main>
+          <Hero />
+          <StackStrip />
+          <TourGallery />
+          <BentoGrid />
+          <Comparison />
+          <LocalDevSuite />
+          <InstallSection />
+          <FaqSection />
+          <CtaSection />
+        </main>
+        <Footer />
+      </div>
+    </MotionProvider>
   );
 }

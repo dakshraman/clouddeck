@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { ScrollReveal } from "./ScrollReveal";
 
 export function FaqSection() {
   const faqs = [
@@ -8,7 +9,7 @@ export function FaqSection() {
     },
     {
       q: "How does the Zero-Root security model protect my server?",
-      a: "The web panel runs as an unprivileged system user ('clouddeck'). It never executes root commands directly. Instead, it sends token-authenticated typed requests over 127.0.0.1:9090 to the privileged Go daemon. The agent executes external commands using explicit, typed argument arrays with strictly validated regex patterns. ",
+      a: "The web panel runs as an unprivileged system user ('clouddeck'). It never executes root commands directly. Instead, it sends token-authenticated typed requests over 127.0.0.1:9090 to the privileged Go daemon. The agent executes external commands using explicit, typed argument arrays with strictly validated regex patterns.",
     },
     {
       q: "Can I replace XAMPP / WAMP / MAMP on my Windows or Mac workstation?",
@@ -49,16 +50,17 @@ export function FaqSection() {
   ];
 
   return (
-    <section id="faq" className="border-t border-black/10 bg-[#FAF9F6] py-16 sm:py-24" aria-labelledby="faq-heading">
+    <section id="faq" className="border-t border-black/[0.06] bg-[#fafafc] py-20 sm:py-28" aria-labelledby="faq-heading">
       <div className="site-wrap">
-        {/* Section Header */}
-        <div className="section-intro">
-          <h2 id="faq-heading">Common questions</h2>
-          <p>Find answers about installation, security, backups and everyday site management.</p>
-        </div>
+        <ScrollReveal>
+          <div className="section-intro">
+            <h2 id="faq-heading">Common questions</h2>
+            <p>Find answers about installation, security, backups and everyday site management.</p>
+          </div>
+        </ScrollReveal>
 
-        {/* Native HTML Details Accordion per Modern Web Guidance */}
-        <div className="mt-10 divide-y divide-black/10 border-y border-black/10">
+        <ScrollReveal delay={0.08}>
+          <div className="halo-card mt-12 divide-y divide-black/[0.06] px-6 sm:px-8">
           {faqs.map((faq, idx) => (
             <details
               key={faq.q}
@@ -66,16 +68,17 @@ export function FaqSection() {
               className="faq-item group"
               open={idx === 0}
             >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-medium text-[#15332f] hover:text-[#0F766E] transition-colors">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-semibold text-[#111113] transition-colors hover:text-[#D94A1E]">
                 <span>{faq.q}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#475854] transition-transform duration-200 group-open:rotate-180 group-open:text-[#0F766E]" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#52525b] transition-transform duration-200 group-open:rotate-180 group-open:text-[#111113]" />
               </summary>
-              <div className="max-w-3xl break-words pb-6 leading-relaxed text-[#475854]">
+              <div className="max-w-3xl break-words pb-6 leading-relaxed text-[#52525b]">
                 <p>{faq.a}</p>
               </div>
             </details>
           ))}
-        </div>
+          </div>
+        </ScrollReveal>
       </div>
     </section>
   );

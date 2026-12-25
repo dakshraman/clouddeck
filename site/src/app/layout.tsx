@@ -19,46 +19,33 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
-  themeColor: "#FAF9F6",
+  themeColor: "#ffffff",
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://clouddeck.dakshraman.in"),
   title: {
-    default: "CloudDeck — Open-source hosting panel",
+    default: "CloudDeck — Free, Open-Source Hosting Panel",
     template: "%s | CloudDeck",
   },
   description:
-    "Host websites, databases and email on your own Linux server. Try CloudDeck locally on macOS and Windows.",
+    "CloudDeck is a free, open-source hosting panel for websites, databases, and email on Linux, with local development on macOS and Windows.",
   applicationName: "CloudDeck",
   authors: [{ name: "Daksh Raman", url: "https://github.com/dakshraman" }],
   creator: "Daksh Raman",
   publisher: "CloudDeck",
   category: "DeveloperApplication",
   keywords: [
-    "cPanel alternative",
-    "AI server control panel",
-    "AI coding agents hosting",
-    "Claude Code control panel",
-    "Ollama local LLM server",
-    "autonomous site doctor auto fix",
+    "free hosting panel",
+    "open-source hosting panel",
     "Linux control panel",
-    "open source web hosting panel",
-    "free cPanel alternative",
-    "lightweight server panel",
     "self-hosted control panel",
     "LEMP stack manager",
-    "Next.js web panel",
-    "PowerDNS manager",
     "multi-PHP control panel",
-    "visual cron job manager",
-    "PHP extensions manager",
-    "aaPanel alternative",
-    "CyberPanel alternative",
-    "Coolify alternative",
-    "VPS management panel",
+    "PowerDNS manager",
+    "local development suite",
     "WSL 2 local LEMP",
-    "macOS local LEMP development",
+    "macOS local LEMP",
   ],
   alternates: {
     canonical: "https://clouddeck.dakshraman.in",
@@ -81,9 +68,9 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: "CloudDeck — Open-source hosting panel",
+    title: "CloudDeck — Free, Open-Source Hosting Panel",
     description:
-      "Manage websites, databases and email on your own server with CloudDeck.",
+      "Free, open-source hosting panel for websites, databases, and email on Linux, with local development on macOS and Windows.",
     url: "https://clouddeck.dakshraman.in",
     siteName: "CloudDeck",
     images: [
@@ -91,7 +78,7 @@ export const metadata: Metadata = {
         url: "/assets/og.png",
         width: 1200,
         height: 630,
-        alt: "CloudDeck hosting panel",
+        alt: "CloudDeck free open-source hosting panel",
       },
     ],
     locale: "en_US",
@@ -99,9 +86,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "CloudDeck — Open-source hosting panel",
+    title: "CloudDeck — Free, Open-Source Hosting Panel",
     description:
-      "Manage websites, databases and email on your own server with CloudDeck.",
+      "Free, open-source hosting panel for websites, databases, and email on Linux, with local development on macOS and Windows.",
     images: ["/assets/og.png"],
     creator: "@dakshraman",
   },
@@ -132,26 +119,8 @@ export default function RootLayout({
       <head>
         <JsonLd />
         <link rel="help" href="/llms.txt" title="LLM Context" />
-        <link
-          rel="alternate"
-          type="text/plain"
-          href="/llms-full.txt"
-          title="Full LLM Documentation"
-        />
-        <link
-          rel="alternate"
-          type="text/markdown"
-          href="/pricing.md"
-          title="CloudDeck Pricing"
-        />
-        <link
-          rel="alternate"
-          type="text/markdown"
-          href="/AGENTS.md"
-          title="CloudDeck AI Agent Guide"
-        />
       </head>
-      <body className="min-h-screen bg-[#FAF9F6] font-sans text-[#15332f] antialiased selection:bg-[#0F766E]/15">
+      <body className="min-h-screen bg-white font-sans text-[#111113] antialiased selection:bg-[#FF6B3D]/15">
         {children}
       </body>
     </html>
